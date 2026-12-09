@@ -3,6 +3,20 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.0.1 - 2026-12-10
+
+Branding and packaging update. No library API or runtime behavior changed.
+
+- New tagline: **Modding Overlay for Singleplayer Games** in the README, NuGet
+  package pages, documentation and social preview.
+- Added the package icon, documentation navbar logo and favicon.
+- Added a single-player/no-anti-cheat warning to the README, NuGet README,
+  documentation introduction, FAQ, security page and GitHub release notes.
+- GitHub Actions updated to Node.js 24 action versions; the documentation now
+  deploys from the repository's GitHub Pages URL.
+- Releases publish through NuGet Trusted Publishing (OIDC); no long-lived API
+  key is stored.
+
 ## 1.0.0 - 2026-12-10
 
 The first stable release. Laniakea UI turns one C# settings class into a complete
