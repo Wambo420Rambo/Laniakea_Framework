@@ -2,7 +2,7 @@
 const laniakeaCode = require('./src/prism/laniakeaThemes');
 
 /** The Laniakea UI version these docs describe. Keep in step with Directory.Build.props. */
-const laniakeaVersion = '1.0.0';
+const laniakeaVersion = '1.0.1';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
