@@ -1,6 +1,6 @@
 # Laniakea UI
 
-**Overlay menus for Windows games and tools, built from one C# class.**
+**Modding Overlay for Singleplayer Games, built from one C# class.**
 
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Components](https://wambo420rambo.github.io/Laniakea_Framework/components/) ·

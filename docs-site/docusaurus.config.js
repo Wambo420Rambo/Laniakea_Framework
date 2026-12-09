@@ -7,9 +7,10 @@ const laniakeaVersion = '1.0.0';
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'Laniakea UI',
-  tagline: 'A dark overlay menu for Windows, built from one C# settings class.',
+  tagline: 'Modding Overlay for Singleplayer Games.',
   url: 'https://wambo420rambo.github.io',
   baseUrl: '/Laniakea_Framework/',
+  favicon: 'img/favicon.ico',
   onBrokenLinks: 'throw',
   markdown: {
     mermaid: true,
@@ -59,6 +60,7 @@ const config = {
       colorMode: {defaultMode: 'dark', respectPrefersColorScheme: false},
       navbar: {
         title: 'Laniakea UI',
+        logo: {alt: 'Laniakea UI', src: 'img/icon.png'},
         items: [
           {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Docs'},
           {to: '/showcase', label: 'Showcase', position: 'left'},
