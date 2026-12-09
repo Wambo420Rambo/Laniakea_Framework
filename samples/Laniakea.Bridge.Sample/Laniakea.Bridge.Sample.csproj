@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plays the game side of a bridge: run Laniakea.Sample, then this. In a real
+    game this code lives in your mod (a BepInEx plugin) and references
+    the Laniakea.Bridge package, which is netstandard2.0 so any loader takes it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea.Bridge\Laniakea.Bridge.csproj" />
+  </ItemGroup>
+
+</Project>

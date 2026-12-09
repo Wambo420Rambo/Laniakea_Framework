@@ -1,0 +1,64 @@
+---
+title: Icons
+description: The 21 built-in Icon values for pages and cards, and CustomIcons for your own picture icons.
+---
+
+import {IconsDemo} from '@site/src/components/moreDemos';
+
+# Icons
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public enum Icon</code> · <code>src/Laniakea/Icon.cs</code>, <code>src/Laniakea/Api/CustomIcons.cs</code></p>
+
+Pages and cards carry a small line icon. Laniakea UI ships 21 of them in the `Icon`
+enum, which has 22 values: `None` plus the 21 icons. When none fits, add your own from a picture file with `CustomIcons` and
+use it by name.
+
+## Live demo
+
+Every built-in icon, drawn the way the menu draws it. Click one to copy its
+`Icon.` name.
+
+<IconsDemo />
+
+```csharp
+[Page("ESP", Group = "Visuals", Icon = Icon.Eye)]
+[Section("Radar", Icon = Icon.Radar)]
+```
+
+## Where icons go
+
+| Where | Property |
+|---|---|
+| A page in the sidebar | `[Page(…, Icon = Icon.Eye)]` or `IconName = "skull"` |
+| A card heading | `[Section(…, Icon = Icon.Radar)]` or `IconName = "skull"` |
+| A code page | `menu.Pages.Add(name, draw, icon: Icon.Bolt, iconName: "skull")` |
+| Your own drawing | `painter.Icon(Icon.Eye, rect, colour)` or `painter.Icon("skull", rect, colour)` |
+
+`Icon.None` draws nothing. The 21 icons: `Aim`, `Bolt`, `Eye`, `Layers`,
+`Radar`, `Sliders`, `Shield`, `Crosshair`, `Search`, `ChevronDown`,
+`ChevronUp`, `Power`, `User`, `Globe`, `Move`, `Sun`, `Monitor`, `Cog`,
+`Folder`, `Palette`, `Picture`.
+
+## Your own icons
+
+```csharp
+CustomIcons.Add("skull", "icons/skull.png");
+
+[Page("Kills", IconName = "skull", Icon = Icon.Crosshair)]
+```
+
+| Member | Meaning |
+|---|---|
+| `Add(name, picturePath)` | Makes `name` draw the picture (PNG, JPG, BMP or GIF). Adding a name again replaces it. |
+| `Remove(name)` | Forgets it; pages using it show their `Icon` again. |
+| `Has(name)` | Whether `name` was added. |
+
+- Draw custom icons **white on a transparent background**: they take the
+  colour they are drawn with, like the built-in ones.
+- Until a name is added, the page or card shows its `Icon` instead, so set
+  both.
+
+## See also
+
+- [`[Page]`](../components/page.mdx) · [`[Section]`](../components/section.mdx)
+- [Rendering → Painter](../architecture/rendering.md#painter)

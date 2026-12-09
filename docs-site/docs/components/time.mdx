@@ -1,0 +1,74 @@
+---
+title: "[Time]"
+description: "[Time] draws a time box for a TimeOnly or TimeSpan: the user types 14:30, or 14:30:15 with Seconds."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {DateTimeDemo} from '@site/src/components/moreDemos';
+
+# `[Time]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/TimeAttribute.cs</code> · category: value control</p>
+
+A time of day: a reminder, a daily start. The user types it ("14:30", or
+"14:30:15" with `Seconds`), and the value changes as soon as the text is a
+time.
+
+## Live demo
+
+Change *Reminder*. (*Expires* is a [`[Date]`](./date.mdx).)
+
+<DateTimeDemo />
+
+```csharp
+[Section("Licence", Icon = Icon.Shield)]
+[Date] public DateOnly Expires  = new(2027, 1, 1);
+[Time] public TimeOnly Reminder = new(20, 0);
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Time]</K> <K>public TimeOnly</K> <P>name</P> <K>=</K> <P opt>default</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Time(Seconds = true)]</K> <K>public TimeOnly</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Time]</K> <K>public TimeSpan</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="default">The time at start and after Reset.</Def>
+</SyntaxDefs>
+
+(1) Hours and minutes. (2) With seconds. (3) A `TimeSpan` used as a time of
+day, under 24 hours. All take the [common properties](./index.mdx#common-properties).
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `TimeOnly` | Time box. |
+| `TimeSpan` | Time box; a value below zero or of a day or more becomes `00:00`. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Seconds` | `bool` | `false` | Shows and takes seconds too. |
+
+## Behaviour
+
+- Accepted input: `9:05`, `09:05`, `905`, `0905`, `14:30:15`.
+
+## Errors at start-up
+
+- A member that is not a `TimeOnly` or `TimeSpan`.
+
+## On a code page
+
+```csharp
+ui.Time("Reminder", ref reminder);
+```
+
+## See also
+
+- [`[Date]`](./date.mdx)

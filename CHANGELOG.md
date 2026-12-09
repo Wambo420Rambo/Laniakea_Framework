@@ -1,0 +1,120 @@
+# Changelog
+
+All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
+package. Newest first.
+
+## 1.0.0 - 2026-12-10
+
+The first stable release. Laniakea UI turns one C# settings class into a complete
+overlay menu for Windows games and tools: pages, controls, saving, configs,
+themes, HUD panels and a two-way bridge to a game-side mod.
+
+Runs on Windows 10 or 11, 64-bit, with .NET 10. The game side,
+`Laniakea.Bridge`, targets `netstandard2.0` and loads in Unity/BepInEx, Mono,
+IL2CPP and older .NET runtimes.
+
+### Menu
+
+- Pages, groups, tabs, sections and cards built from attributes on a settings
+  class.
+- Toggles, sliders, ranges, number boxes, dropdowns, flags, key binds, colours,
+  text, dates, times, volume, pictures, lists, a body-zone picker, progress bars,
+  labels, buttons and custom controls.
+- Search, undo and reset, tooltips and descriptions.
+- Per-monitor DPI scaling, UI scale, translations, custom fonts and glyph
+  coverage for Latin Extended, Greek, Cyrillic, Japanese, Chinese and Korean.
+
+### Saving and configuration
+
+- Optional settings file with debounced background writes, atomic replacement
+  and a `.bad.json` copy when a file cannot be read.
+- Versioned migration through `OnMigrate`, named configs, import/export and
+  compact `CFG1-` share codes.
+- Per-user data folder when the exe folder is not writable, with a marker so the
+  choice is remembered. An exe-folder copy is taken along once.
+- `DataDirectory` keeps every relative file in one place; `PictureFolder` and
+  `StorePickedPictures` control where picked pictures live.
+- Safe limits for settings, configs, themes and sound files before they are read
+  whole.
+
+### Overlay
+
+- DX11 overlay with a WARP software fallback, optional target-window tracking,
+  HUD panels, `OnDraw`, watermark, notifications, sounds and custom icons.
+- Click-through while closed; the game gets the keyboard back when the menu
+  closes.
+- Exclusive-fullscreen detection with a notification, a log warning and the
+  `ExclusiveFullscreen` event. Borderless or windowed mode is still required for
+  overlays to show.
+- One running menu per process by default. `SingleInstance = false` allows
+  several copies of an app; `ShowInTaskbar` gives the overlay a taskbar entry.
+- The developer decides which parts of the frame exist: Unload, close button,
+  search, undo, reset and Laniakea UI's own notices can all be turned off.
+
+### Bridge
+
+- Named-pipe transport between the menu and a game-side mod, with two-way
+  settings, buttons, live values, notes and `link.Set`.
+- The bridge beats on its own thread, so a paused game loop does not drop a live
+  game.
+- Bounded callback queues and send queues; a game that stops reading does not
+  grow memory without limit.
+- Pipe ACL, process-id check and line-size limits; a refused or broken client
+  cannot take the menu down.
+
+### Themes and appearance
+
+- Five built-in themes, an accent colour and per-control styling.
+- Theme files with inheritance, a live themes folder and an in-app colour editor.
+- Background pictures, rounded frames, custom icons and animated GIF support.
+- Font files can be replaced; missing files are reported once.
+
+### Extensibility
+
+- Custom controls through `Control<T>` and `ControlAttribute<T>`.
+- Code pages with immediate widgets, saved values and typed setting handles.
+- Conditions in code (`ShowIf`, `EnableIf`) that combine with attribute
+  conditions.
+- Typed change events, `Watch`, `Snapshot`, config codes and a documented public
+  API.
+
+### Performance and reliability
+
+- Source-generated settings metadata for trimming and Native AOT; the reflection
+  fallback is disabled in trimmed and AOT apps.
+- Frame-budget tests for hidden and open menus, sliders and code pages.
+- Errors in draw handlers, frame handlers, panel bodies, change callbacks and
+  Loaded/Closing handlers are reported and survived; an error in `OnClose` is
+  reported as fatal.
+- A log file that rolls over at its size limit; a throwing log handler does not
+  break logging.
+- Stress, fuzz, bridge, storage and lifecycle tests, plus opt-in tests against a
+  real Windows desktop.
+
+### Packaging
+
+- NuGet packages: `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates`.
+- Portable PDBs in the packages, `.snupkg` symbol packages and SourceLink, so a
+  debugger can step into the library source.
+- Package icon, README, license expression, third-party notices and the full
+  license texts.
+- Release builds are deterministic, with source paths mapped to `/_/`.
+- GitHub Actions builds and tests every push, publishes tagged releases to
+  nuget.org and deploys the documentation site.
+
+### Documentation and samples
+
+- Full documentation site with component pages, live demos, an API reference,
+  guides for saving, themes, errors, performance, shipping and the bridge.
+- Samples for a full menu, four genre-specific menus, a mock memory hook, a
+  bridge-only game, a BepInEx plugin and embedding Laniakea UI in your own ImGui
+  loop.
+- `dotnet new laniakea` template that creates a working overlay menu.
+
+### Upgrading from a preview
+
+This is the first public stable release. If you used a 1.0.0 preview, note that
+optional features are now off by default: `AutoSave`, `ConfigsPage` and
+`ThemePage` are `false`, `ThemesFolder` is `null` and `PanicKey` is `Key.None`.
+A preview-based menu should set the options it needs explicitly. The sample and
+the template show the recommended setup.

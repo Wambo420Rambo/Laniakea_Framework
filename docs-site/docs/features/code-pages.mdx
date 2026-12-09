@@ -1,0 +1,91 @@
+---
+title: Code pages
+description: "Pages drawn from code with menu.Pages.Add and the Ui widgets, for content that isn't a field: tables, graphs, trees and live lists."
+---
+
+# Code pages
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed class Ui</code>, <code>PageList</code> · <code>src/Laniakea/Api/Ui*.cs</code>, <code>src/Laniakea/Api/PageList.cs</code></p>
+
+Most menus are built from attributes. When a page shows something that is not
+a field, such as a table of players, a graph or a list that changes, draw it
+from code instead. A code page is a method that runs every frame with a `Ui`
+and draws rows with immediate widgets. It sits in the sidebar like any page
+and looks the same.
+
+```csharp
+var fps = new History(120);
+menu.Frame += () => fps.Add(CurrentFps());
+
+menu.Pages.Add("Stats", ui =>
+{
+    ui.Card("Performance", ui =>
+    {
+        ui.Graph("FPS", fps, min: 0, max: 240);
+        ui.Text($"{players.Count} players");
+    });
+    ui.Card("Players", ui =>
+    {
+        ui.Table("players", players, columns, ref selected);
+    });
+}, icon: Icon.Monitor, group: "Info");
+```
+
+## `menu.Pages`
+
+| Member | Meaning |
+|---|---|
+| `Add(name, draw, icon = Sliders, group = null, iconName = null)` | Adds a page that `draw` fills every frame. Safe from any thread. |
+| `Remove(name)` | Removes a code page. Attribute pages stay. A page of the same name can be added right after. |
+| `Names` | Every page, in sidebar order. |
+
+## Widgets
+
+Each widget draws one row and returns `true` when the user changed the value
+or clicked.
+
+| Widget | Edits |
+|---|---|
+| `Toggle(label, ref bool)` | A switch. Also takes a `Saved<bool>`. |
+| `Slider(label, ref float, min, max, step, format, suffix)` | A slider. Also an `int` form and a `Saved<float>` form. |
+| `Number(label, ref float / ref int, min, max, step, …)` | A number box. The `float` form takes a `format`; the `int` form has none. There is no `double` form: use a `float`, or a `[Number]` member for a `double`. |
+| `Dropdown(label, ref int, options)`, `Dropdown(label, ref TEnum)` | A list. |
+| `Color(label, ref Vector4)` | A colour. |
+| `Keybind(label, ref Key)` | A plain key (no mode). |
+| `TextBox(label, ref string, placeholder, maxLength)` | A text box. |
+| `TextArea(label, ref string, lines, placeholder, maxLength)` | A box of several lines. |
+| `Date(label, ref DateOnly)`, `Time(label, ref TimeOnly)` | Date and time. |
+| `Button(text)`, `Button(text, style)`, `Button(text, onClick)` | A button. |
+
+| Widget | Shows |
+|---|---|
+| `Text(text, style, colour)` | A line of text. |
+| `Picture(path, height, radius)` | A picture from a file. |
+| `Graph(label, History or values, min, max, height, format, suffix)` | A line graph. |
+| `Table(id, rows, columns, ref selected, visibleRows)` | A table; `TableColumn<T>(title, text)` per column. See [Extension API](../custom-components/extension-api.mdx) for `History` and `TableColumn<T>`. |
+| `Tree(label, openAtFirst)` … `TreeEnd()` | A foldable branch. |
+| `ContextMenu(id, items)` | A right-click menu; returns the picked index or −1. |
+
+| Layout | Does |
+|---|---|
+| `Card(title, body)` | A card around `body`. |
+| `Columns(left, right)` | Two columns. |
+| `Row(label, height)`, `Next(height)` | Reserves a row or a rectangle to draw into yourself. |
+| `Same()`, `Spacer(height)` | Next widget on the same line; empty space. |
+| `Painter` | The draw API for your own shapes. |
+
+## Rules
+
+- Widgets with the same label need a different `id`.
+- Values in local variables are lost on restart. Keep them in a
+  [`Saved<T>`](./saving.mdx#savedt-values-without-a-field) to save them.
+- The draw method runs on the menu thread every frame: no waiting, no file
+  access.
+- Some controls are attribute-only: `[Keybind]` on a `Bind`, `[Dropdown]` on a
+  `[Flags]` enum, `[Picture]`, `[ZonePicker]`, `[Profile]`, `[ListOf]`,
+  `[Volume]`, `[Progress]` and `[TextList]`. They have no `ui.*` method.
+
+## See also
+
+- [Panels](./panels.mdx): the same widgets in a window of their own.
+- [Custom components](../custom-components/overview.mdx)

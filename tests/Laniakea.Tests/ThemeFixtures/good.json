@@ -1,0 +1,10 @@
+// A whole theme: comments and trailing commas are fine.
+{
+  "name": "Ocean",
+  "parent": "Midnight",
+  "Accent": "#33AAFF",
+  "Surface": [0.05, 0.08, 0.12],
+  "Line": "#FFFFFF22",
+  "CardRadius": 9,
+  "Toggle": { "Width": 36 },
+}

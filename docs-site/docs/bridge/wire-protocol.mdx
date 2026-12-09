@@ -1,0 +1,116 @@
+---
+title: Wire protocol
+description: The lines the menu and the game send on the bridge's named pipe, protocol versions, a sample session, timing and limits.
+---
+
+# Wire protocol
+
+You never write these lines yourself; `LaniakeaLink` and `LaniakeaBridge` do. They
+are documented so you can read a log or build a client in another language.
+
+<p className="ref-header">Protocol <code>3</code> (also speaks <code>2</code>) · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
+
+## Format
+
+- One message per line, UTF-8, ending in `\n`.
+- Fields are separated by a **tab**.
+- A backslash escapes tab (`\t`), newline (`\n`), carriage return (`\r`) and
+  itself (`\\`).
+- Both sides send their protocol number first. Both speak protocols 2 and 3;
+  the menu answers in the game's protocol, so a mod built with an older
+  `Laniakea.Bridge` (2) still connects but can't use `Set`. A newer protocol than
+  a side's own is **refused** (`"… this menu 2 to 3: update the older one."`).
+  Either side's refusal ends up in `link.Problem`, and the link tries again
+  every second.
+- A line longer than 1 MB drops the connection, and the link connects again.
+  Neither side sends a line that long: the menu skips the setting and warns
+  once in `menu.Log`, so the game keeps the value it had (or its fallback);
+  the game skips the `Publish` or `Note` and warns once in `link.Log`.
+- A list value nested deeper than 64 levels is not read.
+
+## Messages
+
+| To | Line | Meaning |
+|---|---|---|
+| → menu | `hello 3 <pid>` | The game's protocol and process id. The menu checks the id against the pipe. |
+| → game | `hello 3` | The protocol both use (the game's, when it is 2 or 3). |
+| → game | `set <name> <value>` | One setting. Sent for every setting after `hello`, then for each change. |
+| → game | `ready` | Every setting has arrived. `MenuConnected` fires now. |
+| → game | `menu open` / `menu closed` | The menu was shown or hidden. `MenuToggled` fires. |
+| → game | `press <name>` | A `[Button]` was pressed. `On(name, …)` runs. |
+| → game | `error <text>` | The menu refused the game. |
+| → menu | `pub <name> <value>` | A live value from `Publish`. |
+| → menu | `note <kind> <text>` | A notification from `Note`; kind is `Info`, `Success` or `Error`. |
+| → menu | `put <name> <value>` | `link.Set`: the game asks for a change (protocol 3). The menu answers with `set`, or with `no`. |
+| → game | `no <name> <reason>` | The menu refused a `put`. Written to `link.Log`. |
+| → menu | `beat` | The game is alive. Every `HeartbeatInterval` (1 s). |
+
+## Values
+
+How a `<value>` in `set`, `pub` and `put` is written. Both sides use the same
+code (`src/Laniakea.Bridge/Values*.cs`), always with the invariant culture, so a
+German PC still writes `0.5`, not `0,5`.
+
+| Type | Written as | Example |
+|---|---|---|
+| `bool` | `true` / `false` (read case-insensitively) | `true` |
+| `int`, `float`, `double`, other numbers | Invariant culture, shortest form that reads back the same | `42`, `0.25`, `-3.5E-05` |
+| `string` | As it is; tab, newline and backslash are escaped like every field | `Head\tShot` |
+| `enum` | The member's name (read case-insensitively) | `Far` |
+| `Vector2` / `Vector3` / `Vector4` | Components joined by commas, each round-trip (`R`) | `1,0.5,0,1` |
+| Colour (`[Color]`) | A `Vector4`: red, green, blue, alpha, each 0–1 | `0.85,0.15,0.15,1` |
+| `Bind` (`[Keybind]`) | `Key:Mode`; mode is `Hold`, `Toggle`, `Always` or `Off`. Read with `LinkBind.TryParse` | `Mouse4:Hold` |
+| List or array | JSON. Strings and enum names quoted, numbers invariant, `NaN`/infinity as `null` | `["a","b"]`, `[1,2,3]` |
+| An object inside a list | A JSON object of its public fields and properties | `[{"Name":"A","Fov":30}]` |
+| `null` | An empty field | `set Target ` |
+
+A value the other side can't read as the setting's type is refused (`put`) or
+ignored and the fallback kept (`Get`). Objects nested deeper than 8 levels are
+written as `null`; a list nested deeper than 64 levels is not read.
+
+## A session
+
+```mermaid
+sequenceDiagram
+    participant G as Game (LaniakeaLink)
+    participant M as Menu (LaniakeaBridge)
+    G->>M: hello 3 4812
+    M->>G: hello 3
+    M->>G: set Immortal false
+    M->>G: set Speed 1
+    M->>G: ready
+    M->>G: menu closed
+    Note over G: MenuConnected
+    G->>M: pub Enemies 7
+    M->>G: set Immortal true
+    Note over G: Changed("Immortal", "true")
+    M->>G: press AddRevives
+    Note over G: On("AddRevives") runs in Poll
+    G->>M: note Success Revives added
+    G->>M: put Speed 2
+    M->>G: set Speed 2
+    Note over G: Changed("Speed", "2")
+    loop every second
+        G->>M: beat
+    end
+    M--xG: pipe closes (menu closed or crashed)
+    Note over G: MenuLost, every Get returns its fallback
+```
+
+## Timing
+
+| What | Value |
+|---|---|
+| Heartbeat from the game | every 1 s (`LaniakeaLink.HeartbeatInterval`) |
+| Handshake must finish within | 10 s |
+| Menu drops a game it hasn't heard from for | 15 s |
+| Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |
+| Callbacks waiting for `Poll` | at most 10,000; the oldest are dropped and the next `Poll` logs how many |
+| Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once, then every setting is sent again, in parts of 2,048 as the game reads |
+| Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
+| Longest line | 1 MB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+
+## See also
+
+- [Laniakea.Bridge](./overview.mdx) · [`LaniakeaLink`](./laniakea-link.mdx) · [`LaniakeaBridge`](./laniakea-bridge.mdx)
+- [Security](../features/security.md)

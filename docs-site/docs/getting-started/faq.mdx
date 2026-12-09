@@ -1,0 +1,233 @@
+---
+title: Good to know
+description: The questions every new Laniakea UI developer asks, answered in one place. Focus and keys, OBS and screenshots, saving, files, copies, the bridge and what you can turn off.
+---
+
+# Good to know
+
+The answers to what surprises people in their first hour with Laniakea. Each
+answer is short and links to the page with the details.
+
+## Before you start
+
+:::tip The five things that surprise most
+1. **Every extra is off until you turn it on:** saving (`AutoSave`), the
+   Configs and Theme pages, theme files and the panic key.
+2. **Exclusive fullscreen hides the menu.** Run the game borderless or windowed.
+3. **The game keeps the keyboard** until you click into the menu.
+4. **The menu shows in OBS display capture and screenshots** unless you set
+   `ExcludeFromCapture`. Game capture doesn't show it.
+5. **One copy per app, one menu per process.**
+:::
+
+### Can I use Laniakea UI in multiplayer or anti-cheat-protected games?
+
+:::warning Single-player only
+Laniakea UI is recommended only for single-player games without anti-cheat. It
+is not designed to be undetected and makes no attempt to evade anti-cheat,
+integrity checks or detection systems. Using it in multiplayer games or games
+protected by anti-cheat can get your account banned.
+:::
+
+## The overlay and the game
+
+### Does the menu show in OBS, Discord or screenshots?
+
+The overlay is its own top-most window above the game, so it depends on what
+is captured:
+
+| Capture | Default | With `ExcludeFromCapture = true` |
+|---|---|---|
+| OBS *Display Capture*, Win+Shift+S, Print Screen, Discord *share screen* | shows | hidden |
+| OBS *Game Capture* | hidden (only the game's own picture) | hidden |
+| OBS *Window Capture* of the game, Discord *share window* | hidden | hidden |
+| Xbox Game Bar and the game's own recording | usually hidden | hidden |
+
+This is how Windows treats separate windows; check it once with your own
+setup. With `ExcludeFromCapture` the menu is also missing from **your own**
+screenshots, for example in bug reports. It needs Windows 10 version 2004 or
+later. See [Options](../features/options.mdx#keys-and-window).
+
+### Why don't I see anything over my game?
+
+The game runs in **exclusive fullscreen**. Windows then gives the screen to the
+game alone and no overlay can draw there. Switch the game to *borderless* or
+*windowed*. Laniakea UI notices it, shows a notification and raises
+`menu.ExclusiveFullscreen`, so you can tell the user your own way. See
+[Options → Exclusive fullscreen](../features/options.mdx#following-a-game-window).
+
+### How does it work with several monitors?
+
+With a `Target`, the overlay sits on the game's window, on whatever monitor
+that is, and moves with it. Without one, it covers the main monitor. Set
+`Target` for a game; it is the way to pick the monitor.
+
+### Why is there no taskbar button or Alt+Tab entry?
+
+The overlay is a tool window, so it doesn't clutter the taskbar over a game.
+Open it with the menu key, close it with Unload or the panic key.
+`ShowInTaskbar = true` gives it a taskbar button and an Alt+Tab entry.
+
+### Does the overlay cost FPS?
+
+Very little. The overlay draws in its own process with VSync, allocates
+nothing per frame, and does almost no work while the menu is hidden. See
+[Performance](../features/performance.md) for the measured frame times.
+
+## Keys and focus
+
+### Why does my character keep walking while the menu is open?
+
+Opening the menu doesn't take the keyboard from the game. The overlay lets
+clicks through and never takes the focus, until the mouse is over the menu
+and you **click into it**. That click moves the keyboard to the menu; closing
+the menu gives it back to the game. Until then, the game gets every key.
+
+### Why do Ctrl+K and Ctrl+Z do nothing?
+
+They need the keyboard, so click into the menu first (see above). The same
+goes for typing into a text field.
+
+### The game pauses or mutes when I click the menu.
+
+The click moved the focus from the game to the menu, and many games pause,
+mute or release keys in the background. Laniakea UI can't stop that. If it bothers
+your users, pause the game yourself while the menu is open (through the
+bridge, `MenuToggled`) so it is at least predictable.
+
+### I can't click the menu, the mouse is gone.
+
+The game locks and hides the mouse, as most first-person games do. The menu is
+a separate window and can't take the mouse from the game. Free it on the game
+side while the menu is open. With BepInEx, see
+[the tutorial, step 4](./bepinex.mdx#4-the-mouse).
+
+### My hotkeys fire while I type in Discord.
+
+Without a `Target`, keys are read globally and count in every program. Set
+`Target` to the game; then `KeysOnlyWhenTargetFocused` (on by default) makes
+the menu key, hotkeys and binds count only while the game or the menu is in
+front. The panic key always works.
+
+### Why does a Toggle bind start off every time?
+
+A bind's key and mode are saved, its on/off state is not. A `Toggle` bind
+starts off at each start, on purpose: nothing should be on that the user
+didn't just turn on.
+
+## Setting up
+
+### Why is nothing saved? Where are the Configs and Theme pages?
+
+Every extra is off until you turn it on:
+
+```csharp
+new LaniakeaOptions
+{
+    AutoSave = true,         // save on every change, load at start
+    ConfigsPage = true,      // named configs and share codes
+    ThemePage = true,        // preset, accent, background, size, overlay
+    ThemesFolder = "themes", // theme files and the colour editor
+    PanicKey = Key.End,      // close the app at once
+}
+```
+
+See [Saving](../features/saving.mdx) and [Themes](../features/themes.mdx).
+
+### Where are my files?
+
+Next to the exe. When that folder can't be written (under `Program Files`),
+in `%LOCALAPPDATA%\<LocalAppDataFolder>\` instead, and once that folder was used
+it stays in use. `DataDirectory` puts everything in one folder of your
+choice. See [Where the files go](../features/saving.mdx#where-the-files-go).
+
+### Can I start two copies?
+
+Not of the same app from the same folder: the second one says it is already
+running. `SingleInstance = false` allows it; then give each copy its own
+`SettingsFile` or `DataDirectory`. Two **menus in one process** are never
+possible: Laniakea UI and ImGui keep global state. See
+[Menu app](../features/menu-app.mdx#one-menu-per-process).
+
+### What do I give my users?
+
+The exe and the `Fonts\` folder next to it, plus the .NET 10 Desktop Runtime
+unless you publish self-contained. See [Shipping a mod](../features/shipping.mdx).
+
+### My game is Unity or BepInEx. How do I connect it?
+
+The menu runs as its own app and the plugin connects with Laniakea.Bridge:
+
+```csharp
+// Menu app
+menu.OpenBridge("MyGame");
+
+// BepInEx plugin
+var link = LaniakeaLink.Connect("MyGame");   // Awake
+link.Poll();                               // Update, every frame
+var god = link.Get("GodMode", false);      // any setting, by member name
+```
+
+The whole walk-through is in [Tutorial: a Unity mod with BepInEx](./bepinex.mdx).
+
+### The names match, but nothing connects.
+
+- `OpenBridge` and `Connect` use exactly the same name.
+- A pipe prefix (`Identity.PipePrefix` or `Connect(name, prefix)`) is set on
+  **both** sides or on neither.
+- The plugin calls `link.Poll()` every frame.
+- Menu and game run as the same Windows user.
+- `link.LogTraffic = true` and `link.Log` show what crosses the pipe.
+
+### Can I translate the menu?
+
+Yes: `Translate` gets every text the menu draws, built-in pages included, and
+`Glyphs` adds the characters of other scripts. See
+[Translating the menu](../features/options.mdx#translating-the-menu).
+
+### What happens when my code throws?
+
+A handler, `OnDraw` or button that throws is caught: a notification shows,
+the details go to `error.log` and the menu keeps running. Only an error in
+Laniakea UI itself closes the menu. See [Errors and lifecycle](../features/errors-and-lifecycle.md).
+
+## What you decide
+
+### Can I turn off Unload, the X, right-click reset or the "ESP on" notices?
+
+Yes, each one, with `MenuParts`:
+
+```csharp
+MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices),
+```
+
+The parts are `UnloadButton`, `CloseButton`, `Search`, `Undo`,
+`ResetOnRightClick` and `Notices`. See [Options → Menu frame](../features/options.mdx#menu-frame).
+
+### Can I set notifications and the watermark without the Theme page?
+
+Yes: `Notifications`, `NotificationCorner`, `NotificationSeconds`,
+`Watermark` and `UiScale` in `LaniakeaOptions`. With the Theme page they are its
+start values. `ThemePageParts` shows only some of its cards. See
+[Options → Overlay extras](../features/options.mdx#overlay-extras).
+
+### What stays fixed, and why?
+
+| Fixed | Why |
+|---|---|
+| One menu per process | Laniakea UI and ImGui keep global state. |
+| `MenuKey` can't be `None` | It is the only way back to a hidden menu. |
+| `PanicKey` can't be Delete or Backspace | They delete text and are too easy to hit. |
+| VSync on the overlay | It paces the overlay's own window, not the game, and keeps it from burning a GPU core. |
+| The panel names "Watermark" and "Notifications" | Laniakea UI's own panels use them. |
+
+### Can I use it for online games?
+
+Laniakea UI is a UI framework for your own mods and tools. Whether a mod is allowed
+in a game is up to that game's rules and terms of service; read them before
+you use any mod online.
+
+## Next
+
+- [First menu](./first-menu.mdx) · [Tutorial: BepInEx](./bepinex.mdx) ·
+  [Options](../features/options.mdx)

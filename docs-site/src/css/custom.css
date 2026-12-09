@@ -1,0 +1,227 @@
+:root {
+  --ifm-color-primary: #6a58f0;
+  --ifm-color-primary-dark: #5843ee;
+  --ifm-color-primary-darker: #4e38ed;
+  --ifm-color-primary-darkest: #3216d6;
+  --ifm-color-primary-light: #7c6df2;
+  --ifm-color-primary-lighter: #8678f3;
+  --ifm-color-primary-lightest: #a59bf6;
+  --ifm-code-font-size: 92%;
+  --ifm-font-family-base: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #9d90ff;
+  --ifm-color-primary-dark: #7f6fff;
+  --ifm-color-primary-darker: #7060ff;
+  --ifm-color-primary-darkest: #4329ff;
+  --ifm-color-primary-light: #bbb1ff;
+  --ifm-color-primary-lighter: #cac2ff;
+  --ifm-color-primary-lightest: #f6f5ff;
+  --ifm-background-color: #0f0f14;
+  --ifm-background-surface-color: #14141a;
+  --ifm-navbar-background-color: #101015;
+  --ifm-footer-background-color: #0c0c10;
+}
+
+.laniakea-version {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+/* Reference tables in the cppreference style: compact, first column monospace. */
+.ref-table table {
+  display: table;
+  width: 100%;
+  font-size: 0.9rem;
+}
+.ref-table td:first-child {
+  white-space: nowrap;
+  font-family: var(--ifm-font-family-monospace);
+}
+.ref-header {
+  font-size: 0.85rem;
+  opacity: 0.8;
+  margin-top: -0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+/* ------------------------------------------------------------ colour */
+
+:root {
+  --vd-violet: #7c3aed;
+  --vd-teal: #0f766e;
+  --vd-pink: #db2777;
+  --vd-amber: #b45309;
+  --vd-tint: rgba(124, 107, 255, 0.1);
+  --vd-tint-strong: rgba(124, 107, 255, 0.18);
+}
+[data-theme='dark'] {
+  --vd-violet: #b4a8ff;
+  --vd-teal: #7fdbca;
+  --vd-pink: #ff7eb6;
+  --vd-amber: #ffcb6b;
+  --vd-tint: rgba(124, 107, 255, 0.1);
+  --vd-tint-strong: rgba(124, 107, 255, 0.2);
+}
+
+/* Headings: the page title gets a gradient. */
+.markdown h1 {
+  background: linear-gradient(90deg, #8f7dff, #ff7eb6 60%, #ffcb6b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.markdown h1 code {
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  font-size: 0.9em;
+}
+.markdown h2 {
+  border-left: 3px solid var(--ifm-color-primary);
+  padding-left: 0.6rem;
+}
+
+/* Inline code: violet chips. */
+.markdown :not(pre) > code {
+  background: var(--vd-tint);
+  border: 1px solid var(--vd-tint-strong);
+  color: var(--vd-violet);
+}
+
+/* Tables: coloured header, zebra rows, coloured code per column. */
+.markdown table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--vd-tint-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.markdown table thead tr {
+  background: linear-gradient(90deg, rgba(124, 107, 255, 0.28), rgba(255, 126, 182, 0.18));
+}
+.markdown table th {
+  border: 0;
+  text-align: left;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.markdown table td {
+  border: 0;
+  border-top: 1px solid var(--vd-tint-strong);
+}
+.markdown table tbody tr:nth-child(2n) { background: var(--vd-tint); }
+.markdown table tbody tr:hover { background: var(--vd-tint-strong); }
+.markdown table td:first-child { font-weight: 500; }
+.markdown table td:nth-child(1) code { color: var(--vd-pink); border-color: rgba(255, 126, 182, 0.3); background: rgba(255, 126, 182, 0.08); }
+.markdown table td:nth-child(2) code { color: var(--vd-amber); border-color: rgba(255, 203, 107, 0.3); background: rgba(255, 203, 107, 0.08); }
+.markdown table td:nth-child(n + 3) code { color: var(--vd-teal); border-color: rgba(127, 219, 202, 0.3); background: rgba(127, 219, 202, 0.08); }
+
+/* Code blocks: a soft accent frame. */
+.theme-code-block {
+  border: 1px solid var(--vd-tint-strong);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* ------------------------------------------------------------ diagrams */
+
+.vd-diagram {
+  position: relative;
+  margin-bottom: var(--ifm-leading);
+  padding: 2.4rem 1rem 1rem;
+  border: 1px solid var(--vd-tint-strong);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(124, 107, 255, 0.12), transparent 50%),
+    radial-gradient(circle at 90% 100%, rgba(255, 126, 182, 0.08), transparent 50%);
+}
+.vd-diagram .docusaurus-mermaid-container { display: flex; justify-content: center; }
+.vd-diagram-button,
+.vd-diagram-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--vd-tint-strong);
+  background: var(--ifm-background-color);
+  color: var(--ifm-color-primary);
+  cursor: pointer;
+}
+.vd-diagram-button:hover,
+.vd-diagram-close:hover { background: var(--vd-tint-strong); }
+.vd-diagram-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #0b0b10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3.5rem 2rem 2rem;
+  cursor: zoom-out;
+}
+.vd-diagram-close { top: 1rem; right: 1rem; font-size: 1rem; }
+.vd-diagram-full {
+  width: 100%;
+  height: 100%;
+  cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vd-diagram-full svg { max-width: none !important; width: 100% !important; height: 100% !important; }
+
+/* ------------------------------------------------------------ Laniakea UI's own font */
+/* The same Inter files the menu ships (src/Laniakea/Fonts, SIL OFL: static/fonts/Inter-LICENSE.txt). */
+@font-face { font-family: 'Laniakea Inter'; src: url('/fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Laniakea Inter'; src: url('/fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Laniakea Inter'; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+
+/* ------------------------------------------------------------ footer */
+/* One slim line under every page: same dark as the page, a thin accent line
+   on top, never taller than its text. */
+.footer,
+.footer--dark {
+  --ifm-footer-background-color: var(--ifm-background-color);
+  --ifm-footer-padding-vertical: 0;
+  --ifm-footer-padding-horizontal: 1rem;
+  position: relative;
+  flex: 0 0 auto;
+  height: auto;
+  padding: 0.55rem 1rem;
+  border-top: 1px solid var(--vd-tint-strong);
+  background: var(--ifm-background-color);
+}
+.footer::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #8f7dff 30%, #ff7eb6 60%, transparent);
+  opacity: 0.6;
+}
+.footer .container {
+  max-width: none;
+  padding: 0;
+}
+.footer__bottom { margin: 0; }
+.footer__copyright {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ifm-color-emphasis-600);
+}

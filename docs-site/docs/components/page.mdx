@@ -1,0 +1,97 @@
+---
+title: "[Page]"
+description: "[Page(name)] starts a page in the sidebar, with a group heading and an icon."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {PageDemo} from '@site/src/components/moreDemos';
+
+# `[Page(name)]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/PageAttribute.cs</code> · category: structure</p>
+
+A page is one entry in the sidebar and everything that shows when it is
+picked. Put `[Page]` on the first member of the page; that member and every
+member after it belong to the page until the next `[Page]`. Pages appear in
+source order (see [Behaviour](#behaviour) for base and partial classes), under the group heading you give them.
+
+## Live demo
+
+Click *Aimbot*, *Triggerbot* and *ESP* in the sidebar. Configs and Theme are
+Laniakea UI's built-in pages; they always sit under "Settings" at the end. The box
+shows the call that opens the same page from code.
+
+<PageDemo />
+
+```csharp
+[Page("Aimbot", Group = "Combat", Icon = Icon.Aim)]
+[Section("Targeting", Icon = Icon.Crosshair)]
+[Toggle(Label = "Aimbot")] public bool Aim = true;
+
+[Page("Triggerbot", Group = "Combat", Icon = Icon.Crosshair)]
+[Section("Trigger", Icon = Icon.Bolt)]
+[Slider(0, 300, Suffix = " ms")] public float Delay = 80;
+
+[Page("ESP", Group = "Visuals", Icon = Icon.Eye)]
+[Section("Boxes", Icon = Icon.Eye)]
+[Toggle(Label = "ESP")] public bool Esp = true;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Page(</K> <P>name</P> <K>)]</K> <P>member</P></SyntaxRow>
+  <SyntaxRow n={2}><K>[Page(</K> <P>name</P> <K>, Group =</K> <P>group</P> <K>, Icon = Icon.</K><P>icon</P> <K>)]</K> <P>member</P></SyntaxRow>
+  <SyntaxRow n={3}><K>[Page(</K> <P>name</P> <K>, IconName =</K> <P>custom-icon</P> <K>)]</K> <P>member</P></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">Text in the sidebar and the page title in the top bar.</Def>
+  <Def name="group">The sidebar heading the page is listed under, such as <code>"Combat"</code>.</Def>
+  <Def name="icon">One of the [built-in icons](../features/icons.mdx).</Def>
+  <Def name="custom-icon">A name added with <code>CustomIcons.Add</code>.</Def>
+  <Def name="member">The first member of the page, usually with a <code>[Section]</code> and a control attribute. A <code>[Button]</code> method works too.</Def>
+</SyntaxDefs>
+
+(1) A page with no group heading and the default icon. (2) A page under a
+heading, with a built-in icon. (3) A page with your own icon; it falls back to
+`Icon` until the custom icon is added.
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Name` | `string` | required | Text in the sidebar and the page title. |
+| `Group` | `string?` | `null` | Sidebar heading. Pages with the same group are listed together. |
+| `Icon` | `Icon` | `Icon.None` | Icon next to the name in the sidebar. |
+| `IconName` | `string?` | `null` | A [custom icon](../features/icons.mdx#your-own-icons), drawn instead of `Icon` once it is added. |
+
+## Behaviour
+
+- Members before the first `[Page]` go on a page called "Settings".
+- Order of rows and pages: members of a base class come first. A partial
+  class keeps each file's rows together, files in order of their names
+  (`Settings.cs` before `Settings.Visuals.cs`); inside a file, by line.
+- `menu.ShowPage("ESP")` opens a page from code; `menu.Pages.Names` lists them.
+- Code pages added with `menu.Pages.Add` appear after the attribute pages. See
+  [Code pages](../features/code-pages.mdx).
+- The built-in Configs, Theme and Log pages sit under "Settings" at the end.
+
+## Errors at start-up
+
+`Create` throws `InvalidOperationException`, naming the member, when:
+
+- the page has no name (`[Page("")]`);
+- two pages have the same name; the check ignores case, so `Aim` and `aim` collide;
+- a page is called `Configs`, `Theme` or `Log` while Laniakea UI adds its own page
+  of that name. Rename yours, or turn Laniakea UI's off (`ConfigsPage`, `ThemePage`,
+  `LogPage` in [options](../features/options.mdx));
+- a member with a control attribute is not public, or is static.
+
+`menu.Pages.Add` with the name of a page that already exists throws
+`ArgumentException`.
+
+## See also
+
+- [`[Tab]`](./tab.mdx) · [`[Section]`](./section.mdx) · [`[Separator]`](./separator.mdx)
+- [Icons](../features/icons.mdx)

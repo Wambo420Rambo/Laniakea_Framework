@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- From nuget.org: dotnet new install Laniakea.Templates@<version>. Local: dotnet pack templates/Laniakea.Templates -c Release, then dotnet new install Laniakea.Templates.<version>.nupkg -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>Laniakea.Templates</PackageId>
+    <Version>$(LaniakeaVersion)</Version>
+    <Title>Laniakea UI templates</Title>
+    <Description>dotnet new laniakea: a working Laniakea UI overlay menu with one page and one panel.</Description>
+    <PackageTags>dotnet-new;templates;laniakea;imgui;overlay;menu;modding</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\packaging\Laniakea.Templates.md" Pack="true" PackagePath="README.md" />
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+  </ItemGroup>
+
+</Project>

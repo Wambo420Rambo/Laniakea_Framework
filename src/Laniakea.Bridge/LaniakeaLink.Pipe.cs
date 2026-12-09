@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Text;
+using System.Threading;
+
+namespace Laniakea.Bridge;
+
+// The connection: connect, say hello, read until the menu goes, reconnect.
+public sealed partial class LaniakeaLink
+{
+    private void Run()
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            try
+            {
+                using var pipe = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                _current = pipe;
+                if (_stop.IsCancellationRequested) return;
+                try
+                {
+                    pipe.Connect(RetryMilliseconds);
+                }
+                catch (TimeoutException)
+                {
+                    if (!_saidWaiting)
+                    {
+                        _saidWaiting = true;
+                        Say($"Waiting for the menu: no bridge \"{_name}\" is open yet. The menu's OpenBridge name must be the same.");
+                    }
+
+                    throw;
+                }
+
+                Talk(pipe);
+            }
+            catch (InvalidDataException error)
+            {
+                // A line past LineFramer.MaxLineBytes: said once, then the usual reconnect.
+                Warn("line:" + error.Message, $"The menu sent a line this link can't take ({error.Message}). " +
+                    "The connection was dropped and is tried again; the menu's log names the setting.");
+            }
+            catch (Exception)
+            {
+                // No menu yet, or it went away (or Dispose closed the pipe): try again shortly.
+            }
+
+            Lose();
+            _stop.Token.WaitHandle.WaitOne(RetryMilliseconds);
+        }
+    }
+
+    private void Talk(NamedPipeClientStream pipe)
+    {
+        var lines = new LineFramer();
+        var buffer = new byte[4096];
+        var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        var hello = Wire.Line(Wire.Hello, Wire.Protocol.ToString(CultureInfo.InvariantCulture),
+            Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture));
+        writer.WriteLine(hello);
+        Traffic("→", hello);
+
+        using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var sender = new Thread(() => Send(writer, talking.Token)) { IsBackground = true, Name = "bridge send" };
+        sender.Start();
+        try
+        {
+            // Bytes are framed into whole lines before decoding (UTF-8 safe); a line
+            // over LineFramer.MaxLineBytes throws and the connection is dropped.
+            int read;
+            while (!_stop.IsCancellationRequested && (read = pipe.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                lines.Append(buffer, read);
+                while (lines.TryTake(out var line))
+                {
+                    Traffic("←", line);
+                    if (!Receive(Wire.Split(line))) return; // refused: drop the connection, try again later
+                }
+            }
+        }
+        finally
+        {
+            talking.Cancel();
+            sender.Join(RetryMilliseconds);
+        }
+    }
+
+    private void Send(StreamWriter writer, CancellationToken token)
+    {
+        try
+        {
+            // Waits at most one heartbeat for outgoing lines; when nothing was sent for
+            // that long, says "beat" itself. Independent of Poll: a paused game loop
+            // (loading screen, minimized) must not look like a stalled client.
+            _lastBeat = Environment.TickCount;
+            while (!token.IsCancellationRequested)
+            {
+                var interval = (int)Math.Max(1, Math.Min(int.MaxValue, HeartbeatInterval.TotalMilliseconds));
+                if (_outgoing.TryTake(out var line, interval, token))
+                {
+                    writer.WriteLine(line);
+                    Traffic("→", line);
+                    _lastBeat = Environment.TickCount;
+                }
+                else if (_connected && Environment.TickCount - _lastBeat >= interval)
+                {
+                    writer.WriteLine(Wire.Line(Wire.Beat));
+                    _lastBeat = Environment.TickCount;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Cancelled, or the pipe broke: the reader notices too.
+        }
+    }
+
+    // One line from the menu. False: the menu speaks another protocol, so the connection is dropped.
+    private bool Receive(List<string> fields)
+    {
+        switch (fields.At(0))
+        {
+            case Wire.Hello:
+                var agreed = Wire.Agreed(fields.At(1));
+                if (agreed == 0)
+                {
+                    _problem = $"The menu's bridge speaks protocol {(fields.At(1) is { Length: > 0 } v ? v : "?")}, this bridge {Wire.OldestProtocol} to {Wire.Protocol}: update the older one.";
+                    Warn("refused:" + _problem, "This link refused the menu: " + _problem);
+                    return false;
+                }
+
+                // The protocol is agreed; its settings follow. "ready" is what turns the features on.
+                _menuProtocol = agreed;
+                _problem = null;
+                break;
+            case Wire.Ready:
+                int count;
+                lock (_gate)
+                {
+                    _warned.Clear();
+                    count = _values.Count;
+                }
+
+                _connected = true;
+                _saidWaiting = false;
+                Say($"Connected to the menu's bridge \"{_name}\" ({count} settings).");
+                _lastBeat = Environment.TickCount;
+                Queue(() => MenuConnected?.Invoke());
+                if (_menuOpen) Queue(() => MenuToggled?.Invoke(true));
+                break;
+            case Wire.Set:
+                var (name, value) = (fields.At(1), fields.At(2));
+                lock (_gate) _values[name] = value;
+                if (_connected) Queue(() => Changed?.Invoke(name, value));
+                break;
+            case Wire.Press:
+                Action[] actions;
+                lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<Action>();
+                if (actions.Length == 0) Unhandled(fields.At(1));
+                foreach (var action in actions) Queue(action);
+                break;
+            case Wire.Menu:
+                var open = fields.At(1) == Wire.Open;
+                var changed = open != _menuOpen;
+                _menuOpen = open;
+                if (_connected && changed) Queue(() => MenuToggled?.Invoke(open));
+                break;
+            case Wire.Refused:
+                var (refused, reason) = (fields.At(1), fields.At(2));
+                Warn("no:" + refused, $"Set(\"{refused}\"): the menu refused it: {reason}.");
+                break;
+            case Wire.Error:
+                _problem = fields.At(1);
+                Warn("refused:" + _problem, "The menu refused the connection: " + _problem);
+                break;
+        }
+
+        return true;
+    }
+}

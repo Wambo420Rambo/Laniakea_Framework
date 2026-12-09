@@ -1,0 +1,263 @@
+---
+title: Options
+description: Every LaniakeaOptions property, from keys and files to the menu frame, target windows, logging and capture exclusion.
+---
+
+# Options
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed partial class LaniakeaOptions</code> · <code>src/Laniakea/LaniakeaOptions*.cs</code></p>
+
+`LaniakeaOptions` says how the menu window behaves. Every extra is **off until
+you turn it on**: no saving, no Configs or Theme page, no theme files and no
+panic key. Turn on what your menu needs:
+
+```csharp
+var options = new LaniakeaOptions
+{
+    Title = "MY MENU",
+    MenuKey = Key.Insert,
+    PanicKey = Key.End,
+    AutoSave = true,
+    ConfigsPage = true,
+    ThemePage = true,
+    ThemesFolder = "themes",
+    SettingsFile = "my-menu.json",
+    Target = "MyGame.exe",
+    LogPage = true,
+};
+```
+
+## Keys and window
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Title` | `string` | `"Overlay"` | Name at the top of the sidebar, in the window title and in the watermark. |
+| `MenuKey` | `Key` | `Insert` | Shows and hides the menu. Can't be `None`: it is the only way back to a hidden menu. |
+| `PanicKey` | `Key` | `None` | Closes the whole app at once. `None`: no panic key; `End` is a good one. Can't be `Delete` or `Backspace`. |
+| `StartHidden` | `bool` | `false` | Start with the menu closed; the overlay (`OnDraw`, HUD panels) runs. |
+| `BindsWhileMenuOpen` | `bool` | `true` | `false`: no `Bind` is active while the menu is showing. |
+| `ExcludeFromCapture` | `bool` | `false` | Leaves the overlay out of screenshots, recordings and screen sharing. Windows 10 2004 or later. |
+| `Theme` | `Theme` | `Themes.Dark` | Colours and sizes. See [Themes](./themes.mdx). |
+| `LiveScale` | `bool` | `false` | `true`: the menu resizes while the UI-scale slider is dragged. |
+| `ShowInTaskbar` | `bool` | `false` | `true`: the overlay gets a taskbar button and an Alt+Tab entry, so users can find the app. `false`: neither (a tool window). |
+| `SingleInstance` | `bool` | `true` | A second copy of the app from the same folder doesn't start. `false`: every copy starts; they then share the settings and config files, so give each its own `SettingsFile` or `DataDirectory`. |
+
+## Menu frame
+
+Laniakea UI draws a frame around your pages: the sidebar with search and the Unload
+button, the top bar with the X, and a few helpers. `MenuParts` says which of
+them show. All are on by default; take out what you don't want:
+
+```csharp
+MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices),
+```
+
+| `MenuParts` flag | What it is | Without it |
+|---|---|---|
+| `UnloadButton` | Unload at the bottom of the sidebar; a double click closes the app. | The app closes through the panic key, `Stop`, your own button or `CloseWhenTargetExits`. |
+| `CloseButton` | The X in the top bar; hides the menu. | Only the menu key (or `menu.Visible = false`) hides it. |
+| `Search` | The search field in the sidebar and Ctrl+K. | The page list starts right under the title. |
+| `Undo` | Ctrl+Z undoes the last change. | Ctrl+Z does nothing. |
+| `ResetOnRightClick` | A right-click on a row's label puts it back to its default. | Right-clicks do nothing. |
+| `Notices` | Laniakea UI's own notifications: "Fov on" when a hotkey flips a toggle, "Undid …", "… is back to its default", "Nothing to undo", "Loaded config …". | They don't show. Errors and your own `LaniakeaMenu.Notify` calls still do. |
+
+## Overlay extras
+
+These are the start values of the Theme page's fields. Without the Theme page
+(or without its card) they are simply the values; with it, the user's choice
+is saved and wins, and "Reset theme" goes back to them.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `UiScale` | `int` | `100` | The menu's size in percent, 50–200. The menu already grows with the screen's resolution and Windows' scaling. The Theme page's slider offers 80–150 %. |
+| `Notifications` | `bool` | `true` | `false`: only errors show. |
+| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). |
+| `NotificationSeconds` | `float` | `3.5` | How long each notification stays, 0.5–60. |
+| `Watermark` | `bool` | `false` | A small bar with the title, FPS and time. |
+
+## Files and built-in pages
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `AutoSave` | `bool` | `false` | `true`: save on every change and load at start-up. `false`: every start uses the class defaults. |
+| `SettingsFile` | `string` | `"settings.json"` | The settings file. A relative path goes next to the exe, or into the per-user folder when the exe's folder can't be written; once that folder was used, it stays in use. See [where files go](./saving.mdx#where-the-files-go). |
+| `DataDirectory` | `string?` | `null` | One folder for every relative file: settings, configs, themes, logs, error log, markers and pictures. `null` keeps the exe/per-user rule. See [one folder for everything](./saving.mdx#one-folder-for-everything). |
+| `PictureFolder` | `string?` | `null` | Where picked pictures are copied. Relative paths go under `DataDirectory` (or next to the exe). |
+| `StorePickedPictures` | `bool` | `true` | `false`: the picked picture's full path is saved and nothing is copied. |
+| `Identity` | `RuntimeIdentity` | neutral names | Technical names: app id, mutex, pipe, window class, marker files and the per-user folder. See [Runtime identity](./runtime-identity.mdx). |
+| `ConfigsPage` | `bool` | `false` | Adds the Configs page under "Settings". |
+| `ConfigsFolder` | `string` | `"configs"` | Folder for saved configs. Placed like `SettingsFile`. |
+| `ThemePage` | `bool` | `false` | Adds the Theme page under "Settings". |
+| `ThemePageParts` | `ThemePageParts` | `All` | Which of the Theme page's cards show: `Colours` (preset, accent, opacity, reset, share), `Background`, `Size` (UI scale), `Overlay` (watermark and notifications). A card left out keeps the [overlay extras](#overlay-extras) from these options. `None` is the same as no Theme page. |
+| `ThemesFolder` | `string?` | `null` | Theme files (`*.json`), read live. Placed like `SettingsFile`; themes shipped next to the exe are copied along once. `null`: no theme files and no editor; `"themes"` is the usual name. Can't be empty (`""`). |
+| `ExtraThemes` | `IReadOnlyDictionary<string, Theme>?` | `null` | More themes for the Theme page's list. |
+| `SettingsVersion` | `int` | `1` | Version written to the settings file. Raise it when the class changes shape. |
+| `OnMigrate` | `Func<JsonObject, int, JsonObject>?` | `null` | Upgrades a file written by an older `SettingsVersion`. See [Saving](./saving.mdx#renaming-and-migrating). |
+
+## Log
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `LogPage` | `bool` | `false` | Adds a Log page under "Settings", newest line first. |
+| `LogFile` | `string?` | `null` | A file every log line is appended to. Placed like `SettingsFile`. `null`: no log file. Can't be empty (`""`). |
+| `LogSize` | `int` | `500` | How many lines are kept in memory, clamped to 10–100,000. |
+
+## Callbacks
+
+| Property | Type | Meaning |
+|---|---|---|
+| `OnDraw` | `Action<DrawContext>?` | Runs every frame, menu open or not, to draw on the overlay behind the menu. See [Rendering](../architecture/rendering.md#drawing-over-the-game-ondraw). |
+| `OnClose` | `Action?` | Runs once after the settings are saved, on Laniakea UI's render thread (with `Attach`: the thread that draws the last frame). The process keeps running afterwards. If the menu can't start inside `LaniakeaMenu.Run`, it runs there on the caller's thread. Stop your own work here. |
+
+## Errors and text
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `ErrorDialog` | `ErrorDialog` | `Auto` | Whether an error that closes the menu shows a message box. `Auto`: with `Run`/`Start`, not with `Attach`. `Always`, `Never`. `APP_NO_DIALOGS=1` turns every box off. See [When the menu crashes](./errors-and-lifecycle.md). |
+| `Translate` | `Func<string, string?>?` | `null` | Translates the text the menu draws: built-in pages, buttons, notices, tooltips and your own labels. Return the translation, or `null` to keep the text. See [Translating the menu](#translating-the-menu). |
+| `Glyphs` | `Glyphs` | `Latin` | Scripts the fonts can draw besides Western European text: `LatinExtended`, `Greek`, `Cyrillic`, `Japanese`, `Chinese`, `Korean`. See [Scripts and fonts](#scripts-and-fonts). |
+| `Fonts` | `FontFiles?` | `null` | Your own font files instead of Inter, and a fallback font for Japanese, Chinese and Korean. |
+
+## Following a game window
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Target` | `string?` | `null` | The game's process name (`"MyGame.exe"` or `"MyGame"`). The overlay sits exactly on the game's picture, moves and resizes with it, and draws nothing while it is minimised or not running. |
+| `TargetProcessId` | `int` | `0` | The target by process id instead. |
+| `TargetWindow` | `nint` | `0` | The target by window handle instead. |
+| `TargetWindowClass` | `string?` | `null` | The window class to pick when the game has more than one window (`"UnityWndClass"`, `"UnrealWindow"`). |
+| `KeysOnlyWhenTargetFocused` | `bool` | `true` | The menu key, hotkeys, config keys, `Hold` binds and presses of `Toggle` binds only count while the game or the menu is in front. A `Toggle` bind that is on stays on in the background. The panic key always works, and an `Always` bind stays on. No effect without a target: then keys count in every program. |
+| `CloseWhenTargetExits` | `bool` | `true` | Close the menu (and save) when the game closes. `false`: wait and follow it when it starts again. |
+
+Without a `Target`, the overlay covers the main screen. When a bridge is
+connected and there is no `Target`, the overlay follows the connected game's
+window.
+
+:::caution Exclusive fullscreen
+Exclusive fullscreen hides every overlay, Laniakea UI's too: Windows gives the
+screen to the game alone, and only code running inside the game's renderer
+could draw there. Run the game in borderless or windowed mode. Laniakea UI's
+overlay notices exclusive fullscreen (Windows' own `SHQueryUserNotificationState`,
+asked once a second; with a `Target`, only while the game is in front): it
+shows a notification, writes a warning to the log and raises
+`menu.ExclusiveFullscreen` (`true` when it starts, `false` when it ends), so
+you can tell the user your own way, through the bridge for example.
+
+```csharp
+menu.ExclusiveFullscreen += on =>
+{
+    if (on) menu.Bridge?.Note("Switch the game to borderless to see the menu.");
+};
+```
+:::
+
+## Translating the menu
+
+`Translate` gets each text the menu draws, in English (or as you wrote your
+label), and returns the text to show:
+
+```csharp
+var german = new Dictionary<string, string> { ["Configs"] = "Konfigurationen", ["Save"] = "Speichern" };
+var options = new LaniakeaOptions
+{
+    Translate = text => german.TryGetValue(text, out var de) ? de : null,
+};
+```
+
+- Each text is asked for once and remembered (up to 4096 texts, then the
+  memory starts again), so a dictionary lookup is enough.
+- Text is measured translated, so rows and buttons fit the new text.
+- An exception counts as `null`.
+- Not translated: text you draw on the game (`draw.Text`, `Painter.TextAt`), text in a
+  text box while it is typed, and Windows message boxes.
+- A translation in another script needs that script in `Glyphs`, or its
+  letters show as boxes. German, French, Spanish and the other Western
+  European languages need nothing.
+
+## Scripts and fonts
+
+The fonts are baked with Western European text only (Latin-1, punctuation,
+currency, arrows), which keeps the font texture small. `Glyphs` adds more:
+
+```csharp
+var options = new LaniakeaOptions
+{
+    Translate = text => russian.TryGetValue(text, out var ru) ? ru : null,
+    Glyphs = Glyphs.LatinExtended | Glyphs.Cyrillic,
+};
+```
+
+| `Glyphs` | Adds | From |
+|---|---|---|
+| `Latin` | Nothing: Western European text is always there. The default. | |
+| `LatinExtended` | Polish, Czech, Hungarian, Romanian, Turkish, Baltic, Vietnamese (ą ł ő č ş ă ơ ...) | The menu's font |
+| `Greek` | Greek | The menu's font |
+| `Cyrillic` | Russian, Ukrainian, Bulgarian, Serbian ... | The menu's font |
+| `Japanese` | Kana and the common kanji | A second font, merged in |
+| `Chinese` | Simplified Chinese, the common characters | A second font, merged in |
+| `Korean` | Hangul | A second font, merged in |
+
+Japanese, Chinese and Korean come from `Fonts.Fallback` when it is set, or
+else from the font Windows ships for that language: Yu Gothic or Meiryo,
+Microsoft YaHei, Malgun Gothic. They make the font texture much bigger, so
+with them on, text drawn bigger than the theme's sizes (a scaled watermark,
+big labels on the game) is scaled up instead of baked a second time. A script
+without a font is reported once as a notification.
+
+`Fonts` swaps Inter for your own files. A relative path is next to the exe;
+a missing file is reported once and Inter is used instead.
+
+```csharp
+Fonts = new FontFiles
+{
+    Regular = "Fonts/MyFont-Regular.ttf",  // body text
+    Medium = "Fonts/MyFont-Medium.ttf",    // captions; null: Regular
+    SemiBold = "Fonts/MyFont-Bold.ttf",    // titles; null: Medium, then Regular
+    Fallback = "Fonts/NotoSansCJK.ttc",    // Japanese, Chinese, Korean; null: Windows' font
+},
+```
+
+Right-to-left scripts (Arabic, Hebrew) and scripts that need shaping (Thai,
+Devanagari) are not supported: ImGui draws one glyph after another.
+
+## Screen scale
+
+The menu is designed for a 1080 px tall screen at 100 %. It scales with the
+screen height, and with Windows' scaling of the monitor it is on: the larger
+of the two wins. A 1080p laptop at 125 % gets 1.25, a 1440p screen at 100 %
+gets 1.33, a 4K screen at 150 % gets 2. At 100 % only the height counts.
+Moved to another monitor, the menu follows in the next frame. The Theme
+page's UI scale multiplies all of this. With `Attach`, your backend reports
+the monitor's scaling through
+[`ILaniakeaBackend.DpiScale`](../architecture/rendering.md#your-own-imgui-program).
+
+## Errors at start-up
+
+`Create` checks the options first. Each of these throws
+`InvalidOperationException` with a message that names the option:
+
+| Check | Message starts with |
+|---|---|
+| `SettingsVersion` below 1 | `SettingsVersion must be 1 or more` |
+| `MenuKey` is `Key.None` | `LaniakeaOptions.MenuKey can't be None` |
+| `PanicKey` is `Delete` or `Backspace` | `LaniakeaOptions.PanicKey can't be Delete` |
+| `MenuKey` and `PanicKey` are the same key | `LaniakeaOptions.MenuKey and PanicKey are both …` |
+| `TargetProcessId` is negative | `LaniakeaOptions.TargetProcessId can't be negative` |
+| `Target` is set but empty (`""`) | `LaniakeaOptions.Target needs a process name` |
+| `ConfigsFolder` empty while `ConfigsPage` is on | `LaniakeaOptions.ConfigsFolder needs a folder name` |
+| `SettingsFile` empty while `AutoSave` is on | `LaniakeaOptions.SettingsFile needs a file name` |
+| `DataDirectory` is set but empty (`""`) | `LaniakeaOptions.DataDirectory can't be empty` |
+| `PictureFolder` is set but empty (`""`) | `LaniakeaOptions.PictureFolder can't be empty` |
+| `ThemesFolder` is set but empty (`""`) | `LaniakeaOptions.ThemesFolder can't be empty` |
+| `LogFile` is set but empty (`""`) | `LaniakeaOptions.LogFile can't be empty` |
+| `NotificationSeconds` outside 0.5–60, `UiScale` outside 50–200 | `LaniakeaOptions.NotificationSeconds must be between …`, `LaniakeaOptions.UiScale must be between …` |
+| `MenuParts`, `ThemePageParts` or `NotificationCorner` with an unknown value | `LaniakeaOptions.MenuParts has an unknown value` (and so on) |
+
+A `null` `Theme` throws `ArgumentNullException`. Errors in the settings class
+itself are listed on each component page, for example
+[`[Page]`](../components/page.mdx#errors-at-start-up) and
+[`[Section]`](../components/section.mdx#errors-at-start-up).
+
+## See also
+
+- [The menu app](./menu-app.mdx) · [Saving](./saving.mdx) · [Log](./log.mdx)

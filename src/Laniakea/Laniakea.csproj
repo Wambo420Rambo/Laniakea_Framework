@@ -1,0 +1,87 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Laniakea</RootNamespace>
+    <AssemblyName>$(LaniakeaMenuAssemblyName)</AssemblyName>
+    <Product>$(LaniakeaProduct)</Product>
+    <Company>$(LaniakeaCompany)</Company>
+    <Title>$(LaniakeaTitle)</Title>
+    <!-- Source paths in the PDB and [CallerFilePath]: no local folder names, in any build. -->
+    <PathMap>$(LaniakeaRepoRoot)=/_/</PathMap>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <!-- Every public type and member needs an XML doc comment (CS1591 is an error with warnings as errors). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573;CS0419</NoWarn>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
+    <!-- Trimming and Native AOT: the source generator describes settings classes at compile time.
+         The analyzers keep it that way: any new reflection shows as an IL2xxx/IL3xxx warning. -->
+    <IsAotCompatible>true</IsAotCompatible>
+
+    <!-- NuGet package: dotnet pack src/Laniakea -c Release -->
+    <PackageId>Laniakea</PackageId>
+    <Version>$(LaniakeaVersion)</Version>
+    <Description>An ImGui overlay menu for .NET on Windows: write a settings class, get a themed menu with configs, share codes, themes, panels and sounds. A source generator describes your settings class at compile time, so the app can be trimmed and published with Native AOT.</Description>
+    <PackageTags>laniakea;imgui;overlay;menu;ui;settings;dx11;directx;windows;modding;game</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- Portable PDBs beside the DLL: a debugger can step into the library and SourceLink can fetch the source. -->
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The page nuget.org shows. Not the repo README: its links are relative to the repo. -->
+    <None Include="..\..\packaging\Laniakea.md" Pack="true" PackagePath="README.md" Visible="false" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Visible="false" />
+    <!-- Turns the reflection fallback off in trimmed and Native AOT apps (see Model/Fallback.cs). -->
+    <None Include="build\Laniakea.targets" Pack="true" PackagePath="buildTransitive\Laniakea.targets;build\Laniakea.targets" />
+    <None Include="..\..\LICENSES\*.txt" Pack="true" PackagePath="LICENSES\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Inter (SIL Open Font License, see Fonts/Inter-LICENSE.txt). Copied to every app that references Laniakea. -->
+    <None Update="Fonts\**" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="contentFiles\any\any" PackageCopyToOutput="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The bridge's wire format, shared with the game side (src/Laniakea.Bridge). -->
+    <Compile Include="..\Laniakea.Bridge\Wire.cs" Link="Bridge\Wire.cs" />
+    <Compile Include="..\Laniakea.Bridge\Names.cs" Link="Bridge\Names.cs" />
+    <Compile Include="..\Laniakea.Bridge\LineFramer.cs" Link="Bridge\LineFramer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Laniakea.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compile-time checks for settings classes (LUI001-006), shipped in the package so every app gets them. -->
+    <ProjectReference Include="..\Laniakea.Analyzers\Laniakea.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+    <None Include="..\Laniakea.Analyzers\bin\$(Configuration)\netstandard2.0\Laniakea.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+    <!-- The overlay (Overlay/) draws with DX11 through Vortice. -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.5.0" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.5.0" />
+    <!--
+      Pictures (profile, [Picture], Theme background, GIFs) are read by
+      StbImageSharp (Rendering/PictureDecoder.cs): pure C#, Unlicense or MIT.
+    -->
+    <PackageReference Include="StbImageSharp" Version="2.30.16" />
+    <!-- OGG sounds (Audio/SoundDecoder.cs) are decoded by NVorbis: pure C#, MIT. WAV needs nothing. -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- Release PDBs point at the GitHub commit, so a debugger steps into the library source. -->
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="all" />
+  </ItemGroup>
+
+
+</Project>

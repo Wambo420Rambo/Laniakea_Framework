@@ -1,0 +1,72 @@
+---
+title: "[Label]"
+description: "[Label] shows any member's value as read-only text: a status line your code updates."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ProgressLabelDemo} from '@site/src/components/moreDemos';
+
+# `[Label]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/LabelAttribute.cs</code> · category: read-only</p>
+
+A row that only shows something: a status, a counter, a version, a value the
+game sent. It works on any type (its `ToString()`), including get-only
+properties, and is never saved.
+
+## Live demo
+
+*Status* is a get-only property; it follows *Loading*. With `Accent = true`
+it is drawn in the accent colour. (*Loaded* is a [`[Progress]`](./progress.mdx).)
+
+<ProgressLabelDemo />
+
+```csharp
+[Section("Status", Icon = Icon.Monitor)]
+[Toggle(Label = "Loading")]          public bool   Running = true;
+[Progress(0, 100, Suffix = "%")]     public float  Loaded;
+[Label(Accent = true)]               public string Status => Running ? "Loading maps" : "Paused";
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Label]</K> <K>public</K> <P>type</P> <P>name</P> <K>=&gt;</K> <P>expression</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Label(Format =</K> <P opt>format</P> <K>, Accent =</K> <P opt>accent</P> <K>)]</K> <K>public</K> <P>type</P> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="type">Any type. A field, a property or a get-only property.</Def>
+  <Def name="expression">What to show, read every frame.</Def>
+  <Def name="format">A .NET format for numbers and dates: <code>"0.0"</code>, <code>"HH:mm"</code>.</Def>
+  <Def name="accent"><code>true</code> draws the text in the accent colour.</Def>
+</SyntaxDefs>
+
+(1) A computed status line. (2) With a format or the accent colour. Both take
+the [common properties](./index.mdx#common-properties).
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Format` | `string?` | `null` | .NET format for numbers and dates. |
+| `Accent` | `bool` | `false` | Shows the text in the accent colour. |
+
+## Behaviour
+
+- The text is right-aligned in the control column.
+- A get-only property is read every frame while the row is visible: keep it cheap.
+- A good place to show a value the game sends over the bridge:
+  `[Label] public string Enemies => $"{_app?.Bridge?.Value("Enemies", 0)} enemies";`
+
+## On a code page
+
+```csharp
+ui.Text($"{enemies} enemies");
+```
+
+## See also
+
+- [`[Progress]`](./progress.mdx)
+- [Laniakea.Bridge](../bridge/overview.mdx): values the game publishes.

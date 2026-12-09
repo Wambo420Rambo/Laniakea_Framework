@@ -1,0 +1,87 @@
+---
+title: "[Section]"
+description: "[Section(title)] starts a card on the current page: column, icon, folded start, ShowIf and EnableIf for the whole card."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {SectionDemo} from '@site/src/components/moreDemos';
+
+# `[Section(title)]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/SectionAttribute.cs</code> · category: structure</p>
+
+A section is a card: a titled box of rows. Put `[Section]` on the first row
+of the card; that member and every member after it are rows in the card until
+the next `[Section]` or `[Page]`. Cards go in the left column unless you ask
+for the right one, and a whole card can be shown, locked or folded at once.
+
+## Live demo
+
+Turn *ESP* off: the card's other rows lock, because the card has
+`EnableIf = nameof(Esp)`. Turn *Radar* on: the Radar card appears
+(`ShowIf`). *Advanced* starts folded; click its heading.
+
+<SectionDemo />
+
+```csharp
+[Section("ESP", Icon = Icon.Eye, EnableIf = nameof(Esp))]
+[Toggle(Label = "ESP")] public bool Esp = true;
+[Toggle]                public bool Boxes = true;
+[Toggle]                public bool Names;
+[Toggle]                public bool Radar;
+
+[Section("Radar", Icon = Icon.Radar, ShowIf = nameof(Radar))]
+[Slider(20, 300, Suffix = " m", Label = "Range")] public float RadarRange = 120;
+
+[Section("Advanced", Icon = Icon.Cog, Column = 1, Collapsed = true)]
+[Toggle] public bool DebugOverlay;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Section(</K> <P>title</P> <K>)]</K> <P>member</P></SyntaxRow>
+  <SyntaxRow n={2}><K>[Section(</K> <P>title</P> <K>,</K> <P>section-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <P>member</P></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="title">The card heading, shown in capitals.</Def>
+  <Def name="section-property"><code>Icon</code>, <code>IconName</code>, <code>Column</code>, <code>ShowIf</code>, <code>EnableIf</code> or <code>Collapsed</code>.</Def>
+  <Def name="member">The first row of the card. A <code>[Button]</code> method works too.</Def>
+</SyntaxDefs>
+
+(1) A card in the left column. (2) A card with properties, comma-separated,
+in any order.
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Title` | `string` | required | Card heading. |
+| `Icon` | `Icon` | `Icon.None` | Icon before the heading. |
+| `IconName` | `string?` | `null` | A [custom icon](../features/icons.mdx#your-own-icons), drawn instead of `Icon`. |
+| `Column` | `int` | `0` | `0` left column, `1` right column. |
+| `ShowIf` | `string?` | `null` | Name of a `bool` member; the whole card shows only while it is true. `"!" + nameof(X)` inverts. |
+| `EnableIf` | `string?` | `null` | Name of a `bool` member; every row is dimmed and locked while it is false. The member's own row, if it is in the card, stays usable. |
+| `Collapsed` | `bool` | `false` | The card starts folded to its heading. |
+
+## Behaviour
+
+- Any card with a heading folds and unfolds with a click on the heading.
+- Cards hidden by `ShowIf` are left out of search.
+- A wide control such as [`[ZonePicker]`](./zonepicker.mdx) or
+  [`[Profile]`](./profile.mdx) fills its card; give it a section of its own.
+- Inside a card, [`[Separator]`](./separator.mdx) adds a line or a small heading.
+
+## Errors at start-up
+
+`Create` throws `InvalidOperationException`, naming the member, when:
+
+- `ShowIf` or `EnableIf` names a member that does not exist or is not a public `bool`;
+- `Column` is anything but `0` (left) or `1` (right).
+
+## See also
+
+- [`[Page]`](./page.mdx) · [`[Tab]`](./tab.mdx) · [`[Separator]`](./separator.mdx)
+- [Nested settings](./nested.mdx): a `[Section]` on a class-typed member makes a card from that class.
+- [Common properties](./index.mdx#common-properties): `ShowIf` and `EnableIf` on single rows.

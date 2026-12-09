@@ -1,0 +1,83 @@
+---
+title: "[Text]"
+description: "[Text] draws a text box for a string, or a box of several lines with Lines above 1."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {TextDemo} from '@site/src/components/moreDemos';
+
+# `[Text]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/TextAttribute.cs</code> · category: value control</p>
+
+A box to type into: a name, a watermark text, a note. With `Lines` above 1 it
+becomes a taller box below the label, where Enter starts a new line.
+
+## Live demo
+
+Type into both boxes. The grey text is the `Placeholder`.
+
+<TextDemo />
+
+```csharp
+[Section("Overlay", Icon = Icon.Monitor)]
+[Text(Placeholder = "LANIAKEA")]                              public string Watermark = "";
+[Text(Lines = 4, MaxLength = 500, Placeholder = "Anything you want to remember…")]
+                                                           public string Notes = "";
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Text]</K> <K>public string</K> <P>name</P> <K>=</K> <P opt>default</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Text(Lines =</K> <P>lines</P> <K>)]</K> <K>public string</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Text(</K> <P>text-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public string</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="default">The text at start and after Reset; usually <code>""</code>.</Def>
+  <Def name="lines">How many lines tall the box is.</Def>
+  <Def name="text-property"><code>Placeholder</code>, <code>MaxLength</code>, <code>Lines</code>, or one of the [common properties](./index.mdx#common-properties).</Def>
+</SyntaxDefs>
+
+(1) A one-line box. (2) A box of several lines. (3) With properties.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `string` | Text box. `null` is shown as empty. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Placeholder` | `string` | `""` | Grey hint while the box is empty. |
+| `MaxLength` | `int` | `32` | Longest text, in characters. At least 1. |
+| `Lines` | `int` | `1` | `1` is a one-line box; more is a tall box under the label where Enter starts a new line. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- While a text box has focus, no `Bind` is active, so typing a letter never fires one.
+- A one-line box sits in the control column; a box with more lines takes the
+  whole card width under its label.
+
+## Errors at start-up
+
+- `MaxLength` below 1: "needs a MaxLength of at least 1".
+- `Lines` below 1: "needs at least 1 line".
+
+## On a code page
+
+```csharp
+ui.TextBox("Watermark", ref watermark, placeholder: "LANIAKEA");
+ui.TextArea("Notes", ref notes, lines: 4, maxLength: 500);
+```
+
+## See also
+
+- [`[TextList]`](./textlist.mdx): a list of short texts.
+- [Common properties](./index.mdx#common-properties)

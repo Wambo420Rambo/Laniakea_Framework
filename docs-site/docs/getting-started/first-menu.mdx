@@ -1,0 +1,123 @@
+---
+title: First menu
+description: Write a settings class with pages, sections and controls, start the overlay, and react to changes.
+---
+
+import {FirstMenuDemo} from '@site/src/components/demos';
+
+# First menu
+
+A Laniakea UI menu is one C# class. Its fields are the settings, and attributes on
+them say where each one goes and which control it gets. This page writes that
+class, shows the menu it builds, and starts the overlay.
+
+Not installed yet? `dotnet new install Laniakea.Templates`,
+then `dotnet new laniakea -n MyMod` gives you a project to follow along in.
+See [Installation](./installation.md).
+
+## The settings class
+
+```csharp title="Settings.cs"
+using System.Numerics;
+using Laniakea;
+
+public sealed class Settings
+{
+    [Page("Aimbot", Group = "Combat", Icon = Icon.Aim)]
+    [Section("Targeting", Icon = Icon.Crosshair)]
+    [Toggle(Label = "Aimbot")]                    public bool  Enabled = true;
+    [Keybind]                                     public Bind  AimKey = new(Key.Mouse5, BindMode.Hold);
+    [Slider(0, 180, Format = "0°", Label = "Field of view")]
+                                                  public float Fov = 42;
+    [Dropdown("Closest enemy", "Lowest health", "Crosshair")]
+                                                  public int   TargetMode;
+
+    [Section("Aim point", Column = 1)]
+    [ZonePicker]                                  public Zone  AimZone = Zone.Head;
+
+    [Page("ESP", Group = "Visuals", Icon = Icon.Eye)]
+    [Section("Boxes")]
+    [Toggle]                                      public bool    Boxes = true;
+    [Color]                                       public Vector4 BoxColour = new(1, 0.36f, 0.42f, 1);
+}
+```
+
+How it maps to the menu:
+
+| In the class | In the menu |
+|---|---|
+| `[Page("Aimbot", Group = "Combat")]` | A sidebar entry "Aimbot" under the heading "Combat". |
+| `[Section("Targeting")]` | A card titled "Targeting" in the left column. |
+| `[Section("Aim point", Column = 1)]` | A card in the right column. |
+| `[Toggle] public bool Boxes` | A row labelled "Boxes" with a switch. |
+| Field initialiser (`= true`) | The default value, also used by Reset. |
+
+## The menu it builds
+
+This is the real menu that class builds, with the same sizes and colours.
+Switch between the two pages in the sidebar and change values; the box below
+shows what the settings object holds.
+
+<FirstMenuDemo />
+
+Rows appear **in source order**. With a base class or a partial class the
+order is explained on [Page](../components/page.mdx#behaviour). Labels default to the member name in words
+(`VisibleOnly` → "Visible only").
+
+## Start the overlay
+
+```csharp title="Program.cs"
+using Laniakea;
+
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
+{
+    Title = "MY MENU",
+    MenuKey = Key.Insert,   // show/hide
+    PanicKey = Key.End,     // close at once
+    AutoSave = true,        // remember the settings between starts
+});
+```
+
+`Run` returns an exit code when the app closes. Every extra is off until you
+turn it on: saving, the Configs and Theme pages, theme files and the panic
+key. See [Options](../features/options.mdx).
+
+## React to changes
+
+Use `Create` when you need events, writes from other threads or a bridge:
+
+```csharp
+var options = new LaniakeaOptions { Title = "MY MENU", MenuKey = Key.Insert, PanicKey = Key.End };
+using var menu = LaniakeaMenu.Create(new Settings(), options);
+menu.Loaded  += () => StartMyWork(menu.Settings);
+menu.Changed += change => menu.Log.Info(change.ToString());   // "Fov: 42 -> 30 (User)"
+menu.Start();          // returns; the overlay runs on its own thread
+menu.Closed.Wait();
+```
+
+:::tip Threads
+The menu edits the settings object on its **render thread**. From any other
+thread, write with `menu.Set(...)` and read a consistent copy with
+`menu.Snapshot()`. Reading a plain `bool`, `int`, `float`, enum or `Key` field
+directly is safe; copy a `Vector4`, `Bind` or list into a local first.
+:::
+
+## What you get for free
+
+- Search (Ctrl+K), undo (Ctrl+Z), and right-click a label to reset that row.
+- With `AutoSave = true` (as above): every change is saved to `settings.json`
+  500 ms after the last edit and on close, and read back at the next start.
+- With `ConfigsPage = true` and `ThemePage = true`: a **Configs** page (named
+  configs, share codes) and a **Theme** page under "Settings". Both are off
+  until you turn them on.
+- A mistake in the class (wrong type, private member, missing `ShowIf` target)
+  stops `Create` with a message naming the member.
+- Everything in the frame is yours to turn off: `MenuParts` for Unload, the X,
+  search, undo, right-click reset and Laniakea UI's own notices. See
+  [Options → Menu frame](../features/options.mdx#menu-frame).
+
+## Next
+
+- Read [Good to know](./faq.mdx) before your first session over a game.
+- Browse every control in [Components](../components/index.mdx).
+- Learn how a frame is drawn in [Rendering](../architecture/rendering.md).

@@ -1,0 +1,38 @@
+Laniakea.Bridge.LaniakeaLink.Connected : System.Boolean { get; }
+Laniakea.Bridge.LaniakeaLink.Dispose() -> System.Void
+Laniakea.Bridge.LaniakeaLink.Get(System.String name) -> System.String
+Laniakea.Bridge.LaniakeaLink.Get<T>(System.String name, T fallback = null) -> T
+Laniakea.Bridge.LaniakeaLink.GetBind(System.String name, Laniakea.Bridge.LinkBind fallback = null) -> Laniakea.Bridge.LinkBind
+Laniakea.Bridge.LaniakeaLink.HeartbeatInterval : System.TimeSpan { get; set; }
+Laniakea.Bridge.LaniakeaLink.LogTraffic : System.Boolean { get; set; }
+Laniakea.Bridge.LaniakeaLink.MenuOpen : System.Boolean { get; }
+Laniakea.Bridge.LaniakeaLink.Note(System.String text, Laniakea.Bridge.LinkNotice kind = Info) -> System.Void
+Laniakea.Bridge.LaniakeaLink.On(System.String name, System.Action action) -> System.IDisposable
+Laniakea.Bridge.LaniakeaLink.Poll() -> System.Void
+Laniakea.Bridge.LaniakeaLink.Problem : System.String { get; }
+Laniakea.Bridge.LaniakeaLink.Publish(System.String name, System.Object value) -> System.Void
+Laniakea.Bridge.LaniakeaLink.Set(System.String name, System.Object value) -> System.Void
+Laniakea.Bridge.LaniakeaLink.event CallbackFailed : System.Action<System.Exception>
+Laniakea.Bridge.LaniakeaLink.event Changed : System.Action<System.String, System.String>
+Laniakea.Bridge.LaniakeaLink.event Log : System.Action<System.String>
+Laniakea.Bridge.LaniakeaLink.event MenuConnected : System.Action
+Laniakea.Bridge.LaniakeaLink.event MenuLost : System.Action
+Laniakea.Bridge.LaniakeaLink.event MenuToggled : System.Action<System.Boolean>
+Laniakea.Bridge.LaniakeaLink.static Connect(System.String name) -> Laniakea.Bridge.LaniakeaLink
+Laniakea.Bridge.LaniakeaLink.static Connect(System.String name, System.String pipePrefix) -> Laniakea.Bridge.LaniakeaLink
+Laniakea.Bridge.LinkBind.Key : System.String { get; }
+Laniakea.Bridge.LinkBind.Mode : Laniakea.Bridge.LinkBindMode { get; }
+Laniakea.Bridge.LinkBind.ToString() -> System.String
+Laniakea.Bridge.LinkBind.ctor(System.String key, Laniakea.Bridge.LinkBindMode mode)
+Laniakea.Bridge.LinkBind.static TryParse(System.String text, out Laniakea.Bridge.LinkBind bind) -> System.Boolean
+Laniakea.Bridge.LinkBindMode.const Always : Laniakea.Bridge.LinkBindMode
+Laniakea.Bridge.LinkBindMode.const Hold : Laniakea.Bridge.LinkBindMode
+Laniakea.Bridge.LinkBindMode.const Off : Laniakea.Bridge.LinkBindMode
+Laniakea.Bridge.LinkBindMode.const Toggle : Laniakea.Bridge.LinkBindMode
+Laniakea.Bridge.LinkNotice.const Error : Laniakea.Bridge.LinkNotice
+Laniakea.Bridge.LinkNotice.const Info : Laniakea.Bridge.LinkNotice
+Laniakea.Bridge.LinkNotice.const Success : Laniakea.Bridge.LinkNotice
+enum Laniakea.Bridge.LinkBindMode : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Bridge.LinkNotice : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+sealed class Laniakea.Bridge.LaniakeaLink : System.IDisposable
+struct Laniakea.Bridge.LinkBind

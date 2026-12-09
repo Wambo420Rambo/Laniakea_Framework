@@ -1,0 +1,95 @@
+---
+title: "[Number]"
+description: "[Number] is a number box with − and + for an int, float or double, with limits, a step and a suffix."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {NumberDemo} from '@site/src/components/moreDemos';
+
+# `[Number]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/NumberAttribute.cs</code> · category: value control</p>
+
+For an exact number that someone would rather type than drag: a delay in
+milliseconds, a count, a port. The row shows − and + buttons around a box;
+type a value, or step it. A value outside the limits is pulled back in.
+
+## Live demo
+
+Type into the boxes or click − and +. *Delay* steps by 50 and stops at
+0 and 10,000.
+
+<NumberDemo />
+
+```csharp
+[Section("Trigger", Icon = Icon.Bolt)]
+[Number(0, 10000, Step = 50, Suffix = " ms")] public int Delay = 250;
+[Number(1, 20)]                               public int Shots = 3;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Number]</K> <K>public int</K> <P>name</P> <K>=</K> <P opt>default</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Number(</K> <P>min</P> <K>,</K> <P>max</P> <K>)]</K> <P>numeric-type</P> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Number(</K> <P>min</P> <K>,</K> <P>max</P> <K>,</K> <P>number-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <P>numeric-type</P> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="default">The value at start and after Reset.</Def>
+  <Def name="min, max">The limits, as <code>double</code>. Without them there is no limit.</Def>
+  <Def name="numeric-type"><code>public int</code>, <code>public float</code> or <code>public double</code>.</Def>
+  <Def name="number-property"><code>Step</code>, <code>Format</code>, <code>Suffix</code>, or one of the [common properties](./index.mdx#common-properties).</Def>
+</SyntaxDefs>
+
+(1) A box with no limits. (2) A box between two limits. (3) With properties,
+comma-separated, in any order.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `int` | Whole numbers; typed values are rounded. |
+| `float` | Decimal numbers. |
+| `double` | Decimal numbers. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `min` | `double` | no limit | The smallest value. |
+| `max` | `double` | no limit | The largest value. Must be greater than `min`. |
+| `Step` | `double` | `1` | What − and + add or take away. Must be above 0. |
+| `Format` | `string?` | as typed | .NET number format for the shown value: `"0.00"`. |
+| `Suffix` | `string?` | `""` | Text after the value: `" ms"`. Shown, not typed. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- Typed text is read with either decimal point (`1.5` or `1,5`) and applied
+  as soon as it is a number.
+- A value from a file, config, share code or `menu.Set` is clamped into
+  `[min, max]`.
+
+## Errors at start-up
+
+- `max` not greater than `min`: "Max (…) must be greater than Min (…)".
+- `Step` of 0 or less: "Step must be above 0 (…)".
+- A member that is not an `int`, `float` or `double`.
+
+## On a code page
+
+```csharp
+ui.Number("Delay", ref delay, 0, 10000, step: 50, suffix: " ms");
+ui.Number("Scale", ref scale, 0.5f, 2f, step: 0.1f, format: "0.0");
+```
+
+`ui.Number` takes a `float` (with `format`) or an `int` (without). It has no
+`double` form, unlike the attribute.
+
+## See also
+
+- [`[Slider]`](./slider.mdx): the same range, dragged instead of typed.
+- [Common properties](./index.mdx#common-properties)

@@ -1,0 +1,79 @@
+---
+title: Shipping a mod
+description: Publish a Laniakea UI overlay as an exe your users can run, with fonts and the right runtime.
+---
+
+# Shipping a mod
+
+A Laniakea UI project is an ordinary .NET 10 desktop app. You publish it with
+`dotnet publish`; what your users need depends on whether you ship the runtime
+with it.
+
+## Framework-dependent (smallest)
+
+```bash
+dotnet publish -c Release -r win-x64
+```
+
+The output in `bin\Release\net10.0-windows\win-x64\publish\` holds:
+
+- `MyMod.exe` — your mod.
+- `Fonts\` — the Inter font files Laniakea UI ships. **Keep this folder next to the exe.**
+- `MyMod.pdb` — debug symbols (optional to ship).
+
+Your users need the **.NET 10 Desktop Runtime** installed. This is the smallest
+download, but it fails to start without that runtime.
+
+## Self-contained (no runtime needed)
+
+```bash
+dotnet publish -c Release -r win-x64 --self-contained
+```
+
+This bundles the .NET runtime, so the app runs on a machine with no .NET
+installed. The folder is larger (the runtime is ~70 MB). Add
+`-p:PublishSingleFile=true` to collapse the managed files into one exe:
+
+```bash
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+```
+
+The single file still ships `Fonts\` as a loose folder beside it — font files
+are not embedded. See below.
+
+## Fonts
+
+Laniakea UI loads `Fonts\Inter-Regular.ttf`, `Inter-Medium.ttf` and
+`Inter-SemiBold.ttf` from the folder next to the exe. A normal build and
+`dotnet publish` copy `Fonts\` there for you, because the `Laniakea` package
+carries the files as content.
+
+If the folder is missing at runtime, Laniakea UI falls back to **Segoe UI**, and then
+to ImGui's built-in font — the menu still works, but the text looks different
+from your design. So **ship the `Fonts\` folder** with the exe.
+
+Shipping your own fonts instead of Inter, or more scripts than Western
+European, is a build-time choice: see
+[`LaniakeaOptions.Fonts` and `Glyphs`](./options.mdx#scripts-and-fonts).
+
+## What to hand out
+
+| You ship | Your user needs | Good for |
+|---|---|---|
+| `MyMod.exe` + `Fonts\` | .NET 10 Desktop Runtime | Smallest download |
+| Self-contained folder (incl. `Fonts\`) | Nothing | A user with no .NET |
+| Single-file exe + `Fonts\` | Nothing | One file to drop in, plus the fonts folder |
+
+## Where your mod writes
+
+A published exe keeps its settings, configs, themes and logs next to the exe,
+or in the per-user folder when the exe's folder can't be written. If your mod
+runs from a read-only location (for example inside a game folder under
+`Program Files`), point it at a per-user folder with
+[`DataDirectory`](./saving.mdx#one-folder-for-everything).
+
+## Next
+
+- [Samples](../getting-started/samples.mdx): complete programs to read.
+- [Tutorial: a Unity mod with BepInEx](../getting-started/bepinex.mdx): the
+  bridge end to end.

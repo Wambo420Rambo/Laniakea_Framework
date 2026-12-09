@@ -1,0 +1,8 @@
+{
+  "name": "Odd",
+  "Accent": "not a colour",
+  "CardRadius": "big",
+  "Acent": "#FF0000",
+  "Toggle": { "Wdth": 30, "Height": 22 },
+  "Ink": "#ABC"
+}

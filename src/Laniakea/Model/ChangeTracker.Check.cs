@@ -1,0 +1,136 @@
+namespace Laniakea.Model;
+
+// Finding changes, reporting them, and settling the changes OnChange handlers make.
+internal sealed partial class ChangeTracker
+{
+    /// <summary>Extra full passes after one check, so an OnChange that changes another setting is seen. A cycle stops here.</summary>
+    public const int MaxSideEffectPasses = 4;
+
+    /// <summary>
+    /// Finds what changed since the last check and reports it as <paramref name="reason"/>.
+    /// With <paramref name="only"/>, only those rows are looked at (the rows a user edited).
+    /// </summary>
+    public IReadOnlyList<SettingChange> Check(ChangeReason reason, IReadOnlyCollection<Row>? only = null) =>
+        CheckPass(reason, only, null, false, out _);
+
+    /// <summary>
+    /// <see cref="Check"/> once, then full passes with the same reason (G7)
+    /// until the changes an OnChange handler made have been reported too. A row
+    /// reports at most once per call, and an A↔B cycle stops at
+    /// <see cref="MaxSideEffectPasses"/> extra passes.
+    /// With <paramref name="valuesOnly"/>, the first pass looks at the plain
+    /// value slots (plus the <paramref name="only"/> rows), skipping the object
+    /// slots that would have to be JSON-serialised: a <c>Ui</c> value widget
+    /// can't edit a tracked object in place, so there is nothing to miss. The
+    /// settle passes, which run only when a value's OnChange touched something,
+    /// are full so an object changed by a handler is still caught.
+    /// </summary>
+    public IReadOnlyList<SettingChange> CheckAndSettle(ChangeReason reason, IReadOnlyCollection<Row>? only = null, bool valuesOnly = false)
+    {
+        HashSet<(Row Row, bool Hotkey)> reported = [];
+        var first = CheckPass(reason, only, reported, valuesOnly, out var hadOnChange);
+        if (first.Count == 0 || !hadOnChange) return first;
+
+        var all = new List<SettingChange>(first);
+        for (var pass = 0; pass < MaxSideEffectPasses; pass++)
+        {
+            var next = CheckPass(reason, null, reported, false, out hadOnChange);
+            if (next.Count == 0) break;
+            all.AddRange(next);
+            if (!hadOnChange) break; // nothing left that could change another setting
+        }
+
+        return all;
+    }
+
+    private List<SettingChange> CheckPass(ChangeReason reason, IReadOnlyCollection<Row>? only,
+        HashSet<(Row Row, bool Hotkey)>? reported, bool valuesOnly, out bool hadOnChange)
+    {
+        hadOnChange = false;
+        List<(Row Row, SettingChange Change, bool Hotkey)>? changes = null;
+        if (only is null && !valuesOnly)
+        {
+            foreach (var row in _slots.Keys)
+                CollectValue(row, reason, reported, ref changes);
+            foreach (var row in _hotkeys.Keys)
+                CollectHotkey(row, reason, reported, ref changes);
+        }
+        else
+        {
+            if (only is not null)
+                foreach (var row in only)
+                {
+                    if (_slots.ContainsKey(row)) CollectValue(row, reason, reported, ref changes);
+                    if (_hotkeys.ContainsKey(row)) CollectHotkey(row, reason, reported, ref changes);
+                }
+
+            if (valuesOnly)
+                foreach (var (row, slot) in _slots)
+                    if (!slot.TracksObject)
+                        CollectValue(row, reason, reported, ref changes);
+        }
+
+        if (changes is null) return [];
+        var values = new List<(Row Row, SettingChange Change)>();
+        var anyValue = false;
+        foreach (var (row, change, hotkey) in changes)
+        {
+            if (hotkey) continue;
+            values.Add((row, change));
+            anyValue = true;
+        }
+
+        Interlocked.Add(ref _version, changes.Count);
+        if (anyValue) _snapshotStale = true;
+        // Ctrl+Z takes back the user's own edits and a right-click Reset (its notice
+        // says so): not loading, undo itself, configs, the game or your code's Set
+        // (a game loop's Set would flood it).
+        if (values.Count > 0 && reason is ChangeReason.User or ChangeReason.Reset)
+            History.Record(values, Environment.TickCount64, merge: reason == ChangeReason.User);
+
+        foreach (var (row, change, hotkey) in changes)
+        {
+            try
+            {
+                if (!hotkey && row.OnChange is { } onChange)
+                {
+                    hadOnChange = true;
+                    onChange(change.NewValue);
+                }
+
+                Changed?.Invoke(change);
+            }
+            catch (Exception error) when (Fault is { } fault)
+            {
+                fault($"{change.Name} change handler", error); // the other changes are still reported
+            }
+        }
+
+        var result = new List<SettingChange>(changes.Count);
+        foreach (var (_, change, _) in changes) result.Add(change);
+        return result;
+    }
+
+    private void CollectValue(Row row, ChangeReason reason, HashSet<(Row Row, bool Hotkey)>? reported,
+        ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
+    {
+        if (!_slots[row].Refresh(out var before, out var now)) return;
+        if (reported is not null && !reported.Add((row, false))) return;
+        (changes ??= []).Add((row, new SettingChange(row.Member!.Name, before, now, reason) { Row = row }, false));
+    }
+
+    // A rebind is a synthetic "<member>.hotkey" change: it raises Changed and
+    // counts in Version, but calls no OnChange (whose parameter is the setting,
+    // not a Key). The key itself is saved beside the value by SettingsJson.
+    private void CollectHotkey(Row row, ChangeReason reason, HashSet<(Row Row, bool Hotkey)>? reported,
+        ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
+    {
+        var hotkey = row.Hotkey!;
+        var now = hotkey.Key;
+        var before = _hotkeys[row];
+        if (now == before) return;
+        _hotkeys[row] = now;
+        if (reported is not null && !reported.Add((row, true))) return;
+        (changes ??= []).Add((row, new SettingChange(row.Member!.Name + ".hotkey", before, now, reason), true));
+    }
+}

@@ -1,0 +1,97 @@
+---
+title: "[Button]"
+description: "[Button(text)] calls a public method from a button row, with Confirm, a rebindable Hotkey and a Style."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ButtonDemo} from '@site/src/components/moreDemos';
+
+# `[Button(text)]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/ButtonAttribute.cs</code> · category: action</p>
+
+An action: save a loadout, add revives, wipe progress. Put `[Button]` on a
+public method with no parameters, and a click calls it. Without a `Label` the
+button fills the row; with one, the label is on the left and the button on
+the right.
+
+## Live demo
+
+Click the buttons, or press **F5** for *Add 3*. *Wipe* asks "Click again"
+first, because it has `Confirm = true`.
+
+<ButtonDemo />
+
+```csharp
+[Section("Player", Icon = Icon.User)]
+[Button("Save loadout")]
+public void SaveLoadout() => LaniakeaMenu.Notify("Loadout saved", NoticeKind.Success);
+
+[Button("Add 3", Label = "Revives", Hotkey = Key.F5)]
+public void AddRevives() => Revives += 3;
+
+[Button("Wipe", Label = "Progress", Confirm = true, Style = ButtonStyle.Danger)]
+public void Wipe() => Revives = 0;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Button(</K> <P opt>text</P> <K>)]</K> <K>public void</K> <P>method</P> <K>()</K> <K>{'{ … }'}</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Button(</K> <P>text</P> <K>, Label =</K> <P>label</P> <K>)]</K> <K>public void</K> <P>method</P> <K>()</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Button(</K> <P>text</P> <K>,</K> <P>button-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public void</K> <P>method</P> <K>()</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="text">Text on the button. Without it, the method name in words.</Def>
+  <Def name="label">Row label on the left; the button moves to the right.</Def>
+  <Def name="method">A public instance method with no parameters. Its return value is ignored.</Def>
+  <Def name="button-property"><code>Confirm</code>, <code>Hotkey</code>, <code>Style</code>, or one of the [common properties](./index.mdx#common-properties).</Def>
+</SyntaxDefs>
+
+(1) A full-width button. (2) A button beside a label. (3) With properties,
+comma-separated, in any order.
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Text` | `string` | method name in words | Text on the button. |
+| `Confirm` | `bool` | `false` | Asks "Click again" before running. For things that can't be undone. |
+| `Hotkey` | `Key` | `Key.None` | Presses the button from anywhere, menu open or not. The row shows the key; the user can rebind it. |
+| `Style` | `ButtonStyle` | `Auto` | `Auto` (accent when it fills the row, plain beside a label), `Plain`, `Accent`, `Danger`, `Success`. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- The method runs on the menu's render thread. Keep it short and hand longer
+  work to your own thread.
+- An exception from the method is logged and shown as a red notification; the
+  menu keeps running.
+- `[Page]` and `[Section]` can sit on a button method; they start the page or
+  card for the button's row.
+- `menu.ButtonPressed` runs before the method with the button's `Name`
+  (`"Aim.Reset"` for a nested card) and `Label`. Set `Handled = true` to skip
+  the method.
+- With a bridge connected, the press goes to the game's `link.On("Name", …)`
+  and the local method is skipped; while no game is connected, the local
+  method runs. See [Laniakea.Bridge](../bridge/overview.mdx).
+
+## Errors at start-up
+
+- Both `Confirm` and a `Hotkey`: "can't have both Confirm and a Hotkey (a key press can't ask "Click again")".
+- A method that is not public, is static, or has parameters.
+
+## On a code page
+
+```csharp
+if (ui.Button("Save loadout")) SaveLoadout();
+ui.Button("Wipe", ButtonStyle.Danger);
+ui.Button("Reload", () => Reload());
+```
+
+## See also
+
+- [Notifications and sounds](../features/notifications.mdx)
+- [Menu app](../features/menu-app.mdx#events): `ButtonPressed`.

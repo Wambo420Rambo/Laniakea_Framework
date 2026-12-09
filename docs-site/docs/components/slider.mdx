@@ -1,0 +1,130 @@
+---
+title: "[Slider]"
+description: "[Slider(min, max)] draws a slider for a float or int, or a two-handle range slider for a Vector2."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {SliderDemo} from '@site/src/components/demos';
+
+# `[Slider(min, max)]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/SliderAttribute.cs</code> · category: value control</p>
+
+For any number that lives **between two limits**: a field of view, a distance,
+a delay. On a `float` or `int` you get one handle; on a `Vector2` you get two,
+for a range such as *from 10 m to 120 m*. Click the number to type a value.
+
+## Live demo
+
+Drag a handle, or click anywhere on the rail to jump there. *Smoothing* is an
+`int`, so it moves in whole steps; *Prediction* snaps to a `Step` of 2. The box
+on the right shows what your settings object holds.
+
+<SliderDemo />
+
+```csharp
+[Section("Aim")]
+[Slider(0, 180, Format = "0°", Label = "Field of view")] public float Fov = 42;
+[Slider(1, 10)]                                          public int   Smoothing = 4;
+[Slider(0, 50, Step = 2, Suffix = " ms")]                public float Prediction = 12;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Slider(</K> <P>min</P> <K>,</K> <P>max</P> <K>)]</K> <K>public float</K> <P>name</P> <K>=</K> <P opt>default</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Slider(</K> <P>min</P> <K>,</K> <P>max</P> <K>)]</K> <K>public int</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Slider(</K> <P>min</P> <K>,</K> <P>max</P> <K>)]</K> <K>public Vector2</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={4}><K>[Slider(</K> <P>min</P> <K>,</K> <P>max</P> <K>,</K> <P>slider-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <P>member</P></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="min, max">The ends of the rail, as <code>float</code>.</Def>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="default">The value at start and after Reset.</Def>
+  <Def name="slider-property"><code>Step</code>, <code>Format</code>, <code>Suffix</code>, or one of the [common properties](./index.mdx#common-properties).</Def>
+  <Def name="member">A <code>float</code>, <code>int</code> or <code>Vector2</code> field or property, as in (1) to (3).</Def>
+</SyntaxDefs>
+
+(1) A float slider. (2) Whole numbers only. (3) A range with two handles:
+<code>X</code> is the low end, <code>Y</code> the high end. (4) Any of the forms
+with properties, comma-separated, in any order.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `float` | Single slider. |
+| `int` | Single slider; values snap to whole numbers. |
+| `Vector2` | Range slider: `X` low, `Y` high. |
+
+## Properties
+
+| Name | Type | Default | Meaning |
+|---|---|---|---|
+| `min` | `float` | required | The smallest value. |
+| `max` | `float` | required | The largest value. Must be greater than `min`. |
+| `Step` | `float` | `0` | Snap to multiples of this. `0` means 1 for `int`, free for `float`. Must not be negative. |
+| `Format` | `string?` | see below | .NET number format for the value text: `"0°"`, `"0.00"`, `"0%"`. |
+| `Suffix` | `string?` | `""` | Text after the value: `" ms"`. |
+
+Default `Format`: whole numbers for `int`; for `float`, as many decimals as
+`Step` has (two if there is no step).
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- A value loaded from a file, a config, a share code or set with `menu.Set` is
+  clamped into `[min, max]` by the control's `Sanitize`. So is a field
+  initialiser outside the range when Reset runs.
+- `SliderView`, `SliderRange` and `TextCache<T>` are public, so a custom
+  control can draw exactly this slider. See
+  [Reusing the slider](../custom-components/overview.mdx#reusing-the-slider).
+
+## Errors at start-up
+
+- `max` not greater than `min`: "Max (…) must be greater than Min (…)".
+- A negative `Step`: "Step can't be negative (…)".
+- A member that is not a `float`, `int` or `Vector2`.
+
+## Example
+
+A range slider: the demo above has none. ESP draws only players between the
+two distances.
+
+```csharp
+[Section("ESP", Icon = Icon.Eye)]
+[Toggle(Label = "ESP")]                              public bool    Esp = true;
+[Slider(0, 300, Suffix = " m", Label = "Distance", EnableIf = nameof(Esp))]
+                                                     public Vector2 Distance = new(10, 120);
+```
+
+## Styling
+
+The slider reads `Theme.Slider`, a `SliderStyle`:
+
+| Field | Default |
+|---|---|
+| `TrackWidth` | 112 |
+| `RailHeight` | 4 |
+| `ThumbRadius` | 5 |
+| `ThumbHoverRadius` | 6 |
+| `ThumbGlowRadius` | 9 |
+
+```csharp
+Theme = Themes.Dark with { Slider = Themes.Dark.Slider with { TrackWidth = 128 } };
+```
+
+## On a code page
+
+```csharp
+ui.Slider("Field of view", ref fov, 0f, 180f, format: "0°");
+ui.Slider("Smoothing", ref smoothing, 1, 10);
+```
+
+## See also
+
+- [`[Toggle]`](./toggle.mdx) · [`[Dropdown]`](./dropdown.mdx)
+- [Common properties](./index.mdx#common-properties)
+- [Custom components](../custom-components/overview.mdx): reuse this slider in your own control.

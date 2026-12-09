@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for the parts of Laniakea UI that don't need a window: labels, key names,
+       building the menu from a settings class, option checks. Run: dotnet test -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <!-- Test settings classes declare fields only Laniakea UI writes to. -->
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;LUI001;LUI002;LUI003;LUI004;LUI005;LUI006</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!--
+      Tests only: makes the PNG and GIF bytes the picture tests read. Laniakea UI
+      itself doesn't use ImageSharp. Its advisories are in code these tests
+      never run on untrusted input, so they're silenced here.
+    -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+    <!-- Compiles small settings classes to run the analyzer on them (AnalyzerTests). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gwg2-r3hj-4w44" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j3p4-wp97-rph4" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j9gm-c75j-xc9q" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jjfr-hcj7-qf5w" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-v76p-62qx-wwq2" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea\Laniakea.csproj" />
+    <ProjectReference Include="..\..\src\Laniakea.Bridge\Laniakea.Bridge.csproj" />
+    <ProjectReference Include="..\..\src\Laniakea.Analyzers\Laniakea.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    <!-- The sample's settings class, so its menu is checked too. -->
+    <!-- The game side's value text (Laniakea.Bridge), compiled here so BridgeFormatTests can check both sides against each other. -->
+    <Compile Include="..\..\src\Laniakea.Bridge\Values*.cs" Link="GameSide\%(Filename)%(Extension)" />
+    <Compile Include="..\..\samples\Laniakea.Sample\Settings.cs" Link="Sample\Settings.cs" />
+    <Compile Include="..\..\samples\Laniakea.Sample\SampleTheme.cs" Link="Sample\SampleTheme.cs" />
+    <Compile Include="..\..\samples\Laniakea.Sample\ColorWheel.cs" Link="Sample\ColorWheel.cs" />
+    <Compile Include="..\..\samples\Laniakea.Sample\Waypoints.cs" Link="Sample\Waypoints.cs" />
+    <None Include="ThemeFixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\Laniakea.Sample\themes\*.json" Link="SampleThemes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

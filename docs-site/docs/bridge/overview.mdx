@@ -1,0 +1,240 @@
+---
+title: Laniakea.Bridge
+description: Run the menu as its own app and connect a game mod to it, for Unity, BepInEx and any game whose .NET is older than Laniakea UI's.
+---
+
+import {BridgeDemo} from '@site/src/components/BridgeDemo';
+
+# Laniakea.Bridge
+
+<p className="ref-header">Package <code>Laniakea.Bridge</code> · <code>netstandard2.0</code> · no dependencies · <code>src/Laniakea.Bridge/</code></p>
+
+Laniakea UI runs on .NET 10. Many games, above all Unity games modded with BepInEx,
+run an older .NET, so Laniakea UI cannot be loaded *inside* them. The bridge solves
+that: the **menu runs as its own small app** next to the game, and your mod
+talks to it through **Laniakea.Bridge**, a tiny library that loads in any .NET a
+mod loader uses.
+
+The menu does all the drawing. The mod reads the settings, reacts to button
+presses, and can send values and notices back.
+
+## When to use it
+
+| Your situation | Use |
+|---|---|
+| Your own tool or app on .NET 10 | Laniakea UI alone. No bridge. |
+| A Unity game with BepInEx (Mono or IL2CPP) | Laniakea UI for the menu, **Laniakea.Bridge** in the plugin. |
+| Any other mod loader on .NET Framework or .NET Standard | Laniakea UI for the menu, **Laniakea.Bridge** in the mod. |
+
+## Live demo
+
+On the left is the menu, on the right the game with its plugin. Flip
+*Immortal*, drag *Speed*, press *Add 3 revives*. Every change crosses the
+pipe as one line of text, shown below them, as `link.LogTraffic` (game) or
+`bridge.LogTraffic` (menu) would log it. Pull the plug to see what the
+game does when the menu goes away: every `Get` falls back to its default, so
+features that default to off are off.
+
+<BridgeDemo />
+
+:::tip See what the bridge does
+Both sides log what the real bridge does, so a typo or a lost connection never
+fails silently.
+
+```csharp
+// Game plugin: connections, and mistakes such as a Get for a setting the menu
+// doesn't have ("Did you mean "Immortal"?"), a value that doesn't convert, or
+// a button press with no On() for it. Each warning comes once per connection.
+link.Log += line => Logger.LogInfo(line);   // raised in Poll, on the game thread
+link.LogTraffic = true;                     // also every line on the pipe (→ sent, ← received)
+```
+
+The menu side writes into `menu.Log` (the Log page, with `LogPage = true`):
+the game connecting and leaving, each value name the game publishes for the
+first time, game notes, bridge failures, and a `bridge.Value` for a name the
+game hasn't published 3 s after connecting. The same failure is reported once
+until a game connects again. If the game stops reading and the menu's queue
+fills up, the menu logs it once, drops lines meanwhile, and sends every
+setting again as soon as the game reads; button presses from that time are
+lost. On the game side, `link.Log` says when the menu isn't reading (its
+`Publish` and `Note` lines are dropped) and how many `Poll` callbacks were
+dropped.
+:::
+
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph M["Menu app · .NET 10"]
+        S["Settings class"] --> V["LaniakeaApp"]
+        V --> B["LaniakeaBridge<br/>menu.OpenBridge(&quot;MyGame&quot;)"]
+    end
+    subgraph G["Game process · any .NET"]
+        L["LaniakeaLink<br/>LaniakeaLink.Connect(&quot;MyGame&quot;)"] --> P["your plugin"]
+    end
+    B <-->|"named pipe<br/>same Windows user only"| L
+    classDef menu fill:#2a2450,stroke:#8f7dff,color:#ececf2
+    classDef game fill:#173a33,stroke:#4fd6a4,color:#ececf2
+    class S,V,B menu
+    class L,P game
+```
+
+- The **names must match**: `menu.OpenBridge("MyGame")` and
+  `LaniakeaLink.Connect("MyGame")` meet on the pipe `Laniakea.Bridge.MyGame`. A
+  neutral prefix is opt-in on both sides: `menu.OpenBridge("MyGame", "mygame.bridge")`
+  and `LaniakeaLink.Connect("MyGame", "mygame.bridge")`. See
+  [Runtime identity](../features/runtime-identity.mdx#pipe-prefixes).
+- Start the game and the menu **in any order**. The link reconnects on its own.
+- Only programs of the **same Windows user** can connect.
+
+## Menu side
+
+```csharp title="Program.cs (menu app)"
+using Laniakea;
+
+var settings = new Settings();
+using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
+{
+    Title = "MY MENU",
+    Target = "MyGame.exe",   // optional: follow the game window
+    StartHidden = true,
+});
+
+var bridge = menu.OpenBridge("MyGame");          // must match LaniakeaLink.Connect
+bridge.GameConnected += () => menu.Log.Info("Game connected");
+menu.Run();
+```
+
+```csharp title="Settings.cs (menu app)"
+using Laniakea;
+
+public sealed class Settings : ILaniakeaAware
+{
+    private ILaniakeaApp? _app;
+    public void Attached(ILaniakeaApp app) => _app = app;
+
+    [Page("Player", Icon = Icon.User)]
+    [Section("Cheats")]
+    [Toggle]          public bool  Immortal;
+    [Slider(1, 3, Format = "0.0", Suffix = "×")]
+                      public float Speed = 1;
+
+    [Button("Add 3 revives")]
+    public void AddRevives()
+    {
+        // With a game connected the bridge forwards the press and skips this.
+        if (_app?.Bridge?.Connected != true)
+            LaniakeaMenu.Notify("The game isn't connected.", NoticeKind.Error);
+    }
+
+    // A value the game publishes, shown in the menu.
+    [Label] public string Enemies => $"{_app?.Bridge?.Value("Enemies", 0)} enemies";
+}
+```
+
+## Game side
+
+```csharp title="Plugin.cs (BepInEx 5, Unity Mono)"
+using BepInEx;
+using Laniakea.Bridge;
+
+[BepInPlugin("my.game.bridge", "My Game Bridge", "1.0.0")]
+public sealed class Plugin : BaseUnityPlugin
+{
+    private LaniakeaLink _link = null!;
+
+    private void Awake()
+    {
+        _link = LaniakeaLink.Connect("MyGame");
+        _link.Log += line => Logger.LogInfo(line);
+        _link.CallbackFailed += error => Logger.LogError(error);
+        _link.On("AddRevives", () => Player.Revives += 3);   // the [Button] method's name
+        _link.MenuLost += () => Time.timeScale = 1f;         // undo what Get can't
+    }
+
+    private void Update()
+    {
+        _link.Poll();                                        // callbacks run here, on the game thread
+        if (_link.Get("Immortal", false)) Player.Health = Player.MaxHealth;
+        Time.timeScale = _link.Get("Speed", 1f);
+        _link.Publish("Enemies", Enemies.Count);
+    }
+
+    private void OnDestroy() => _link.Dispose();
+}
+```
+
+```xml title="MyGame.Bridge.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Laniakea.Bridge" Version="1.0.0" />
+  </ItemGroup>
+</Project>
+```
+
+Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
+`CopyLocalLockFileAssemblies` copies it into the build output for you.
+
+## Rules that keep a game safe
+
+- **Call `Poll()` every frame.** Callbacks (`On`, `Changed`, `MenuConnected`,
+  `MenuLost`, `MenuToggled`) only run inside it, on the thread that calls it,
+  so they may touch game objects.
+- **Fallbacks while disconnected.** Before the menu connects and after it
+  closes, crashes or hits the panic key, every `Get` returns its fallback.
+- **Undo the rest in `MenuLost`.** Anything a `Get` can't switch off, such as
+  a changed time scale, is restored there.
+- **Log the link.** Subscribe to `link.Log`: a misspelt setting or button
+  name is reported there with the closest match instead of silently using the
+  fallback.
+- **A broken callback never stops the loop.** It is reported to
+  `CallbackFailed`; the other callbacks still run.
+- **Only developer settings cross.** Theme and Configs rows and members marked
+  `[NotShared]` or `[NotSaved]` are never sent, and the game can't change
+  them.
+- **Only your own programs connect.** The pipe is user-only and the menu
+  refuses a spoofed process id. See
+  [Security → The bridge pipe](../features/security.md#the-bridge-pipe).
+
+## Changing settings from the game
+
+The game can ask the menu to change a setting:
+
+```csharp
+link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
+```
+
+- The menu applies it between frames like `menu.Set`: kept in range, saved,
+  and reported as `ChangeReason.Game`. It is not added to Ctrl+Z.
+- The menu sends the new value back, so `link.Get` and `Changed` show it a
+  `Poll` or two later.
+- Only settings the game can read can be changed: saved, not `[NotShared]`
+  or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows.
+- A setting the menu shows as **locked** (its `EnableIf`, or its section's,
+  is false) is refused too, exactly as a click on it would do nothing. Once the
+  menu unlocks it, the game can change it again.
+- A refusal (no such setting, a locked setting, a value that doesn't fit the
+  setting's type, or the menu turned it off) is written to
+  `link.Log` once per name: `Set("X"): the menu refused it: …`. The menu
+  warns once in `menu.Log` too.
+- The menu can turn it off: `bridge.AllowGameChanges = false`.
+- It needs a menu with protocol 3. Against an older menu `link.Set` is
+  dropped, and `link.Log` says once: `Set("X"): the menu's bridge is older
+  (protocol 2) and can't take changes from the game. Update the menu.`
+
+## Reference
+
+- [`LaniakeaLink`](./laniakea-link.mdx): the game side, member by member, with `LinkBind`, `LinkBindMode` and `LinkNotice`.
+- [`LaniakeaBridge`](./laniakea-bridge.mdx): the menu side.
+- [Wire protocol](./wire-protocol.mdx): the lines on the pipe, a session, timing and limits.
+
+## See also
+
+- [Security](../features/security.md): what keeps the pipe to your own programs.
+- [Architecture](../architecture/overview.md)
+- [Log](../features/log.mdx): what the bridge writes into `menu.Log`.

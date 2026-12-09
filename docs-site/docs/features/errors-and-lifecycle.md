@@ -1,0 +1,105 @@
+---
+title: Errors and lifecycle
+description: What happens from Create to Closed, in order; what an error in your code or in Laniakea UI does; message boxes, error.log, ErrorDialog and ErrorReported.
+---
+
+# Errors and lifecycle
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Api/LaniakeaApp.Lifecycle*.cs</code>, <code>src/Laniakea/Host/ErrorSink.cs</code>, <code>src/Laniakea/Host/ErrorReport.cs</code></p>
+
+A Laniakea UI app goes through the same steps every time, whether it closes
+normally, through the panic key or after an error. This page lists them in
+order and says what an error does at each point.
+
+## From Create to Closed
+
+```mermaid
+flowchart LR
+    C["Create<br/>checks class + options"] --> S["Start<br/>files, settings, Loaded"]
+    S --> F["Frames<br/>Frame, Changed, OnDraw"]
+    F --> X["Closing<br/>last Set is kept"]
+    X --> V["Final save<br/>OnClose, log flushed"]
+    V --> D["Closed completes"]
+
+    classDef core fill:#2a2450,stroke:#8f7dff,color:#f1f0ff
+    class C,S,F,X,V,D core
+```
+
+| Step | What happens |
+|---|---|
+| `LaniakeaMenu.Create` | Reads the class and checks the options. Throws for a mistake (naming the member) and writes nothing to disk. |
+| `Start`, `Attach` or `Run` | Claims the app (one menu per process, one copy per app), places and copies the files (see [where files go](./saving.mdx#where-the-files-go)), reads the settings file, raises `Loaded`. |
+| Frames | `Frame`, then queued `Set` work, the menu, `Changed`, `OnDraw`, panels, notifications. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
+| Closing starts | The user pressed Unload or the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
+| `Closing` | Raised once. A `Set` here, or one already queued, is applied and saved. |
+| Final save | The settings file is written. The log is flushed (up to 2 s). |
+| `OnClose` | Your last code. Runs after the save, on the render thread (with `Attach`: the thread that drew the last frame). |
+| Closed | Sounds stop and the sound thread ends; `Closed` completes. `Run` returns `0`, or `1` after an error. |
+
+A `Set` that arrives after the final save waits for it, then is applied and
+saved on its own thread. The second app in the same process can start once
+`Closed` has completed.
+
+## Errors
+
+An exception in your own code (a handler, `[Button]`, `Draw`, a code
+condition) is caught, logged and shown as a notification; the menu keeps
+running. Every error goes into `menu.Log`. The notification and the stack
+trace in `error.log` come at most once every 5 seconds for the same
+place, so an error that repeats every frame doesn't flood the screen or the
+file.
+
+If Laniakea UI itself fails, the menu closes and `Error` holds the exception.
+`error.log` is written where the settings file goes: next to the exe,
+or in the per-user folder when that folder can't be written (see
+[where files go](./saving.mdx#where-the-files-go)). If even that file can't
+be written, it goes to the per-user folder as `error.log`.
+Whether a message box
+shows the error depends on `LaniakeaOptions.ErrorDialog`:
+
+| `ErrorDialog` | Message box |
+|---|---|
+| `Auto` (default) | With `Run` and `Start`, not with `Attach` (inside a game the box would block its render thread, and is often hidden behind a fullscreen game). |
+| `Always` | Always. |
+| `Never` | Never. |
+
+The environment variable `APP_NO_DIALOGS=1` turns every message box off,
+whatever `ErrorDialog` says; `Identity.DialogsEnvironmentVariable` names another variable.
+
+### `ErrorReported`
+
+`menu.ErrorReported` gets every error as a `LaniakeaError`:
+
+| Member | Meaning |
+|---|---|
+| `Exception` | The exception. |
+| `Message` | The text Laniakea UI shows for it (message box or notification), without the log path. |
+| `Where` | The place in your code (`"OnDraw"`, `"Changed handler"`, `"Panel \"Radar\""`), or `null` for an error that closed the menu. |
+| `Fatal` | `true` when the error closed the menu. |
+| `LogFile` | The `error.log` the details went to, or `null` when it couldn't be written. |
+
+```csharp
+menu.ErrorReported += error => MyGameLog.Write(error.Fatal ? "Menu closed: " : "Menu: ", error.Message);
+```
+
+It runs on the thread where the error happened, after `error.log` was
+written and before the message box. Caught errors come at most once every 5
+seconds per place, like the notification. A handler that throws is ignored.
+An error in `LaniakeaMenu.Run` before there is an app (a mistake in the class)
+follows `ErrorDialog` but has no event.
+
+
+## At start-up
+
+| Problem | What you see |
+|---|---|
+| A mistake in the settings class or options | `Create` throws `InvalidOperationException` naming the member. Inside `LaniakeaMenu.Run` that becomes a message box (following `ErrorDialog`), the details in `error.log`, and exit code `1`. |
+| Another Laniakea UI menu runs in this process | `Start`/`Attach` throws `InvalidOperationException`: `Another Laniakea UI menu ("My Menu") is already running in this process. …` |
+| The same app (same exe folder and `InstanceKey`, `AppId` or `Title`) runs elsewhere | `"My Menu is already running. Close the other copy first (Unload or the panic key)."` |
+| The settings file can't be read | It is moved aside (`.bad.json`) and the defaults are used. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
+
+## See also
+
+- [The menu app](./menu-app.mdx): events, `Stop`, `Closed`.
+- [Log](./log.mdx) · [Options](./options.mdx#errors-and-text)
+- [Security](./security.md)

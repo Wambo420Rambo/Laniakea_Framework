@@ -1,0 +1,56 @@
+---
+title: LaniakeaBridge
+description: The menu side of the bridge, returned by menu.OpenBridge. Connection state, grace period, game changes and published values.
+---
+
+# `LaniakeaBridge`
+
+The menu side of one bridge. `menu.OpenBridge("MyGame")` starts listening; the
+game's `LaniakeaLink.Connect("MyGame")` connects to it. Use it to see whether
+the game is there and to read the values it publishes:
+
+```csharp
+var bridge = menu.OpenBridge("MyGame");
+bridge.GameConnected += () => menu.Log.Info("Game connected.");
+var enemies = bridge.Value("Enemies", 0);   // safe from any thread
+```
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Name` | `string` | The name the game connects with. |
+| `Connected` | `bool` | True while a game is connected. |
+| `CloseWhenGameExits` | `bool` | When the game quits or crashes and doesn't come back within `GracePeriod`, the menu closes. Default `true`; `false` keeps the menu open between game sessions. |
+| `GracePeriod` | `TimeSpan` | How long a game that left may take to reconnect before the menu closes. Default 3 s. |
+| `AllowGameChanges` | `bool` | Whether the game may change settings with `link.Set`. Default `true`. A setting locked by `EnableIf` is always refused; `false` refuses every request. A refusal is a WARN line in `menu.Log` and in the game's log, with the reason. |
+| `LogTraffic` | `bool` | When true, `menu.Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default; meant for debugging. |
+| `GameConnected`, `GameDisconnected` | `event Action` | Raised on the menu thread. |
+| `Value(string name)` | `string?` | The last value the game published, as text. |
+| `Value<T>(string name, T fallback)` | `T` | The same, converted. Works from any thread. |
+| `Dispose()` | `void` | Closes the pipe; the game's `MenuLost` fires. Done for you when the menu closes. |
+
+## Watching the traffic while debugging
+
+A console window next to the overlay, only in a Debug build. In the menu
+project, make Debug a console app:
+
+```xml title="Menu.csproj"
+<OutputType>WinExe</OutputType>
+<OutputType Condition="'$(Configuration)' == 'Debug'">Exe</OutputType>
+```
+
+Then print the log there:
+
+```csharp title="Program.cs"
+var bridge = menu.OpenBridge("MyGame");
+#if DEBUG
+bridge.LogTraffic = true;
+menu.Log.Written += entry => Console.WriteLine(entry.Line);   // any thread
+#endif
+```
+
+`→` lines go to the game, `←` lines come from it. The
+[wire protocol](./wire-protocol.mdx) explains each one.
+
+## See also
+
+- [Laniakea.Bridge](./overview.mdx) · [`LaniakeaLink`](./laniakea-link.mdx) · [Wire protocol](./wire-protocol.mdx)

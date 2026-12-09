@@ -1,0 +1,73 @@
+---
+title: "[Tab]"
+description: "[Tab(name)] splits a page into tabs in the top bar; the cards after it show only while the tab is picked."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {TabDemo} from '@site/src/components/moreDemos';
+
+# `[Tab(name)]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/TabAttribute.cs</code> · category: structure</p>
+
+Tabs split one page into a few views that share a sidebar entry, such as the
+same aim settings for a rifle and a pistol. The tabs sit in the top bar next
+to the page title. The cards after a `[Tab]`, up to the next `[Tab]` or
+`[Page]`, show only while that tab is picked.
+
+## Live demo
+
+Switch between *Rifle* and *Pistol* in the top bar. Each tab has its own
+fields; the box shows both sets.
+
+<TabDemo />
+
+```csharp
+[Page("Aimbot", Group = "Combat", Icon = Icon.Aim)]
+[Tab("Rifle")]  [Section("Rifle aim", Icon = Icon.Crosshair)]
+[Slider(0, 45, Format = "0°", Label = "Field of view")] public float RifleFov = 8;
+[Slider(1, 10, Label = "Smoothing")]                     public int   RifleSmoothing = 6;
+
+[Tab("Pistol")] [Section("Pistol aim", Icon = Icon.Crosshair)]
+[Slider(0, 45, Format = "0°", Label = "Field of view")] public float PistolFov = 20;
+[Slider(1, 10, Label = "Smoothing")]                     public int   PistolSmoothing = 3;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Tab(</K> <P>name</P> <K>)]</K> <K>[Section(</K> <P>title</P> <K>)]</K> <P>member</P></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The tab's text in the top bar.</Def>
+  <Def name="title">The first card of the tab. Put <code>[Tab]</code> on the same member as that card's <code>[Section]</code>.</Def>
+  <Def name="member">The first row of the tab.</Def>
+</SyntaxDefs>
+
+(1) Starts a tab and its first card on the same member.
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Name` | `string` | required | The tab's text. |
+
+## Behaviour
+
+- The first tab is picked when the page opens.
+- `menu.ShowPage("Aimbot", "Pistol")` opens a page on a given tab.
+- Keep it to a few tabs; more than about six means the page should be split
+  into pages.
+
+## Errors at start-up
+
+`Create` throws `InvalidOperationException`, naming the member, when:
+
+- the tab has no name (`[Tab("")]`);
+- a page has two tabs with the same name. This check is **case-sensitive**:
+  `Main` and `main` are two tabs.
+
+## See also
+
+- [`[Page]`](./page.mdx) · [`[Section]`](./section.mdx)

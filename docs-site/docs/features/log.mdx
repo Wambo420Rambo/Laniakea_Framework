@@ -1,0 +1,75 @@
+---
+title: Log
+description: menu.Log with Info, Warn and Error, the Log page, the log file, and what Laniakea UI and the bridge write into it.
+---
+
+import {LogDemo} from '@site/src/components/moreDemos';
+
+# Log
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed class LaniakeaLog</code> · <code>src/Laniakea/Api/LaniakeaLog.cs</code></p>
+
+`menu.Log` is the app's log: lines with a time and a level. It keeps the last
+lines in memory, shows them on a Log page if you turn it on, and appends them
+to a file if you name one. Writing is safe from any thread and never waits
+for the disk.
+
+## Live demo
+
+Write a few lines. The Log page shows the newest first, warnings in the
+second accent colour and errors in red.
+
+<LogDemo />
+
+```csharp
+var options = new LaniakeaOptions { LogPage = true, LogFile = "my-menu.log" };
+using var menu = LaniakeaMenu.Create(new Settings(), options);
+
+menu.Log.Info("Config \"legit\" loaded");
+menu.Log.Warn("Game is slow to answer");
+menu.Log.Error("Couldn't write the file", exception);
+```
+
+## `LaniakeaLog`
+
+| Member | Meaning |
+|---|---|
+| `Info(text)` | Writes an information line. |
+| `Warn(text)` | Writes a warning. |
+| `Error(text, exception = null)` | Writes an error. With an exception, its type and message are added and the stack trace goes to `LogEntry.Details` and the log file. |
+| `Write(level, text)` | Writes a line at any `LogLevel`. |
+| `Entries` | The lines kept, oldest first. |
+| `Clear()` | Forgets the lines in memory; the file keeps them. |
+| `Written` | Event raised for every line, on the thread that wrote it. |
+
+Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
+`Details` and `Line`, the text as shown: `14:03:52  INFO   text`, `14:03:52  WARN   text` or `14:03:52  ERROR  text` (the level is always five characters wide, so lines line up).
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `LogPage` | `false` | Adds a Log page under "Settings". |
+| `LogFile` | `null` | A file every line is appended to. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
+| `LogSize` | `500` | Lines kept in memory, clamped to 10–100,000. |
+
+## What Laniakea UI writes
+
+- With a [bridge](../bridge/overview.mdx) open: the game connecting and
+  leaving, each value name the game publishes for the first time, game
+  notes, bridge failures, and a `bridge.Value` for a name the game hasn't
+  published 3 s after connecting.
+- Bridge trouble on the menu side: a setting over 1 MB as text (not sent),
+  a line over 1 MB from the game, the game not reading
+  (lines dropped, then every setting sent again in parts), a change the game
+  asked for and the menu refused, a program that claimed another process id.
+  Each failure text comes once until a game connects cleanly again.
+- An exception in your own code: "X failed" with the details. It also goes
+  to [`menu.ErrorReported`](./errors-and-lifecycle.md).
+- Crashes still go to `error.log`, placed like the settings file: next
+  to the exe, or in the per-user folder when that folder can't be
+  written. If that fails too, the per-user folder's `error.log` is used.
+
+## See also
+
+- [Notifications](./notifications.mdx) · [Laniakea.Bridge](../bridge/overview.mdx)

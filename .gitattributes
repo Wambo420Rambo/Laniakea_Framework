@@ -1,0 +1,20 @@
+# Normalize text to LF in the repository; Windows scripts keep CRLF.
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.sh  text eol=lf
+
+# Binary assets must never be converted or diffed as text.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.ttf    binary
+*.otf    binary
+*.nupkg  binary
+*.snupkg binary
+*.zip    binary
+*.bundle binary

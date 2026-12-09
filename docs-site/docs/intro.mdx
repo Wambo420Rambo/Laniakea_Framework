@@ -1,0 +1,114 @@
+---
+slug: /
+title: Introduction
+description: What Laniakea UI is, why it was built, what you need and what it can do.
+---
+
+
+# What is Laniakea UI?
+
+Laniakea UI is a framework for building **overlay menus for Windows**: the kind of
+dark, compact settings window you open over a game with one key, flip a few
+switches in, and close again.
+
+Instead of designing that window by hand, you describe *which settings exist*
+(a switch here, a slider there, a colour, a key) and Laniakea UI builds the whole
+menu from that description: the sidebar, the pages, the cards, every control,
+and everything that should simply work behind them.
+
+:::warning Single-player only
+Laniakea UI is recommended only for single-player games without anti-cheat. It
+is not designed to be undetected and makes no attempt to evade anti-cheat,
+integrity checks or detection systems. Using it in multiplayer games or games
+protected by anti-cheat can get your account banned.
+:::
+
+## Why it was built
+
+Every mod menu or tool needs the same things: a window that looks good,
+controls that feel right, settings that are remembered, hotkeys, themes, a way
+to share a setup with a friend. Writing all of that again for each project is
+slow, and it is easy to end up with a menu that feels half-finished.
+
+Laniakea UI started with a real mod menu that was rebuilt on top of it. The lesson
+from that port shaped the framework: the menu part should take minutes, and the
+hard parts (how the window sits over the game, how the menu talks to the game)
+should be solved once, in one place.
+
+## The goal
+
+- **A finished-looking menu with almost no UI work.** You decide what can be
+  set; Laniakea UI decides how it is drawn, laid out and saved.
+- **Polished by default.** Animations, search, undo, themes and notifications
+  are there from the start, not added later.
+- **Only the menu, nothing else.** Laniakea UI is a UI and communication framework.
+  The logic that does something in a game stays in your own code.
+
+:::tip Before you start
+Saving, the Configs and Theme pages, theme files and the panic key are all off
+until you turn them on; exclusive fullscreen hides the menu; the game keeps the
+keyboard until you click into the menu. The answers to these and the other
+first questions are in [Good to know](./getting-started/faq.mdx).
+:::
+
+## What you need
+
+| | |
+|---|---|
+| Operating system | Windows 10 or 11, 64-bit |
+| Development | The .NET 10 SDK and any C# editor |
+| Screen | Any resolution and Windows scaling: the menu scales with the screen height and with the monitor's scaling, whichever is larger. With a `Target` it follows the game on any monitor; without one it covers the main monitor. |
+| A game to overlay *(optional)* | Running in windowed or borderless mode. Exclusive fullscreen hides every overlay. |
+
+## What it can do
+
+- **Pages, tabs and cards** arranged for you, with a sidebar and a search box (Ctrl+K).
+- **More than twenty ready-made controls:** switches, sliders, dropdowns,
+  key binds, colour pickers, text fields, dates, pictures, lists, a body-zone
+  picker and more. See [Components](./components/index.mdx).
+- **Your own controls** when none of the built-in ones fit. See
+  [Custom components](./custom-components/overview.mdx).
+- **Saving that just works.** Turn on `AutoSave` and every change is
+  remembered, with no save code. Undo with Ctrl+Z, reset any row with a
+  right-click.
+- **Configs and share codes** (`ConfigsPage = true`). Save named setups, load one at start-up, or
+  share your settings as a short `CFG1-…` code.
+- **Themes.** Five built-in looks, your own accent colour, or theme files you
+  can edit without rebuilding.
+- **Overlays and HUDs.** Panels that stay on screen over the game, drawing
+  helpers, notifications and sounds.
+- **A bridge to the game.** A small companion library that lets a game mod
+  read the menu's settings and react to its buttons.
+
+To see all of it at once, open the [Showcase](/showcase): a working copy of a
+Laniakea UI menu in your browser, with every control, all icons, panels,
+notifications, the theme page and configs.
+
+:::info Using Laniakea UI with an older Unity game
+Laniakea UI runs on .NET 10. Unity games, including games modded with BepInEx (Mono
+or IL2CPP), run on older .NET runtimes, so Laniakea UI cannot be loaded *inside*
+them.
+
+For those games, run the Laniakea UI menu as **its own small app** next to the game
+and connect your mod to it with **Laniakea.Bridge**, a tiny library that works on
+any .NET version a mod loader uses. The mod reads the settings and receives
+button presses; the menu does all the drawing. See
+[Laniakea.Bridge](./bridge/overview.mdx).
+:::
+
+## Where to go next
+
+| If you want to… | Read |
+|---|---|
+| see every control and try it live | [Components](./components/index.mdx) |
+| build your own control | [Custom components](./custom-components/overview.mdx) |
+| save settings, theme the menu, add panels, log | [Menu features](./features/menu-app.mdx) |
+| connect a Unity or BepInEx mod to a menu | [Laniakea.Bridge](./bridge/overview.mdx) |
+| try a full menu in the browser | [Showcase](/showcase) |
+| understand how the pieces fit together | [Architecture](./architecture/overview.md) |
+| know what happens in every frame | [Rendering](./architecture/rendering.md) |
+| find out what happens on an error, or in which order the app starts and closes | [Errors and lifecycle](./features/errors-and-lifecycle.md) |
+| look up one type or member | [API reference](./api/laniakea.md) |
+| install Laniakea UI and write your first menu | [Installation](./getting-started/installation.md) · [First menu](./getting-started/first-menu.mdx) |
+| build a Unity mod with BepInEx, step by step | [Tutorial: BepInEx](./getting-started/bepinex.mdx) |
+| get answers to the usual first questions | [Good to know](./getting-started/faq.mdx) |

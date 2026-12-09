@@ -1,0 +1,68 @@
+// Adapted from ClickableTransparentOverlay (https://github.com/zaafar/ClickableTransparentOverlay),
+// Copyright (c) zaafar, Apache License 2.0. See THIRD-PARTY-NOTICES.md.
+using ImGuiNET;
+
+namespace Laniakea.Overlay;
+
+/// <summary>Windows virtual-key codes to ImGui keys.</summary>
+internal static class KeyMap
+{
+    public static ImGuiKey Of(int vk) => vk switch
+    {
+        >= 0x70 and <= 0x87 => ImGuiKey.F1 + (vk - 0x70),
+        >= 0x60 and <= 0x69 => ImGuiKey.Keypad0 + (vk - 0x60),
+        >= 0x41 and <= 0x5A => ImGuiKey.A + (vk - 0x41),
+        >= 0x30 and <= 0x39 => ImGuiKey._0 + (vk - 0x30),
+        0x09 => ImGuiKey.Tab,
+        0x25 => ImGuiKey.LeftArrow,
+        0x27 => ImGuiKey.RightArrow,
+        0x26 => ImGuiKey.UpArrow,
+        0x28 => ImGuiKey.DownArrow,
+        0x21 => ImGuiKey.PageUp,
+        0x22 => ImGuiKey.PageDown,
+        0x24 => ImGuiKey.Home,
+        0x23 => ImGuiKey.End,
+        0x2D => ImGuiKey.Insert,
+        0x2E => ImGuiKey.Delete,
+        0x08 => ImGuiKey.Backspace,
+        0x20 => ImGuiKey.Space,
+        0x0D => ImGuiKey.Enter,
+        0x1B => ImGuiKey.Escape,
+        0xDE => ImGuiKey.Apostrophe,
+        0xBC => ImGuiKey.Comma,
+        0xBD => ImGuiKey.Minus,
+        0xBE => ImGuiKey.Period,
+        0xBF => ImGuiKey.Slash,
+        0xBA => ImGuiKey.Semicolon,
+        0xBB => ImGuiKey.Equal,
+        0xDB => ImGuiKey.LeftBracket,
+        0xDC => ImGuiKey.Backslash,
+        0xDD => ImGuiKey.RightBracket,
+        0xC0 => ImGuiKey.GraveAccent,
+        0x14 => ImGuiKey.CapsLock,
+        0x91 => ImGuiKey.ScrollLock,
+        0x90 => ImGuiKey.NumLock,
+        0x2C => ImGuiKey.PrintScreen,
+        0x13 => ImGuiKey.Pause,
+        0x6E => ImGuiKey.KeypadDecimal,
+        0x6F => ImGuiKey.KeypadDivide,
+        0x6A => ImGuiKey.KeypadMultiply,
+        0x6D => ImGuiKey.KeypadSubtract,
+        0x6B => ImGuiKey.KeypadAdd,
+        0x10 => ImGuiKey.ModShift,
+        0x11 => ImGuiKey.ModCtrl,
+        0x12 => ImGuiKey.ModAlt,
+        0xA0 => ImGuiKey.LeftShift,
+        0xA2 => ImGuiKey.LeftCtrl,
+        0xA4 => ImGuiKey.LeftAlt,
+        0x5B => ImGuiKey.LeftSuper,
+        0xA1 => ImGuiKey.RightShift,
+        0xA3 => ImGuiKey.RightCtrl,
+        0xA5 => ImGuiKey.RightAlt,
+        0x5C => ImGuiKey.RightSuper,
+        0x5D => ImGuiKey.Menu,
+        0xA6 => ImGuiKey.AppBack,
+        0xA7 => ImGuiKey.AppForward,
+        _ => ImGuiKey.None,
+    };
+}

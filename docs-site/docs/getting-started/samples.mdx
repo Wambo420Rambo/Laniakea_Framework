@@ -1,0 +1,233 @@
+---
+title: Samples
+description: The sample programs in the repository, what each one shows and how to start it.
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import {SampleGrid, SampleCard, SampleShot, TryList} from '@site/src/components/Samples';
+
+# Samples
+
+The repository's `samples` folder has complete programs to read and to
+start. Each one is the quickest way to see one part of Laniakea UI working, and
+every one builds with the solution.
+
+:::tip Start any sample in two steps
+Build once with `dotnet build Laniakea.slnx`, then start a sample with the
+`dotnet run` line in its section. Every menu opens and closes with **Insert**
+(the default `MenuKey`); the samples set **End** as the panic key, which closes
+the whole app at once.
+:::
+
+<SampleGrid>
+  <SampleCard title="Laniakea.Sample" to="#laniakeasample" file="overlay.png" kinds={['menu', 'bridge']}>
+    A full menu: every control, panels, sounds, a custom control and the bridge's menu side.
+  </SampleCard>
+  <SampleCard title="Laniakea.Genres.Sample" to="#laniakeagenressample" file="genres-shooter.png" kinds={['menu']}>
+    Four complete mod menus with four themes: shooter, survival, anime gacha RPG, racing.
+  </SampleCard>
+  <SampleCard title="Laniakea.MockMemory.Sample" to="#laniakeamockmemorysample" file="mock-memory.png" kinds={['menu']}>
+    A menu wired to a pretend memory hook. No real process is touched.
+  </SampleCard>
+  <SampleCard title="Laniakea.Bridge.Sample" to="#laniakeabridgesample" kinds={['bridge', 'game']}>
+    A console "game" that connects to Laniakea.Sample over the bridge.
+  </SampleCard>
+  <SampleCard title="Laniakea.BepInEx.Sample" to="#laniakeabepinexsample" kinds={['bridge', 'game']}>
+    A minimal BepInEx 5 plugin for a Unity game.
+  </SampleCard>
+  <SampleCard title="Laniakea.Attach.Sample" to="#laniakeaattachsample" file="attach.png" kinds={['host']}>
+    Laniakea UI inside your own window, DX11 renderer and ImGui loop.
+  </SampleCard>
+</SampleGrid>
+
+## Which one to read first
+
+| If you want to… | Start with | Then |
+|---|---|---|
+| build your first menu | `Laniakea.Sample` | the menu in `Laniakea.Genres.Sample` closest to your game |
+| write a Unity or BepInEx mod | the [tutorial](./bepinex.mdx) | `Laniakea.BepInEx.Sample`, then `Laniakea.Bridge.Sample` for the smallest game side |
+| build a tool that changes a game's memory | `Laniakea.MockMemory.Sample` | [Panels](../features/panels.mdx) and [Code pages](../features/code-pages.mdx) |
+| put Laniakea UI in your own ImGui program | `Laniakea.Attach.Sample` | [Your own ImGui program](../architecture/rendering.md#your-own-imgui-program) |
+
+## Laniakea.Sample
+
+The full menu every other page of these docs is modelled on: attribute pages
+(Combat, Visuals, Misc, Settings), a code page, Radar and FPS panels, sounds, a
+custom control (`ColorWheel`), a crosshair drawn on the overlay, and the menu
+side of the bridge that `Laniakea.Bridge.Sample` and
+`Laniakea.BepInEx.Sample` connect to.
+
+<SampleShot
+  file="overlay.png"
+  alt="Laniakea.Sample: the Aimbot page with the Radar and FPS panels"
+  caption="The Aimbot page with the Radar and FPS panels open"
+/>
+
+```powershell
+dotnet run --project samples/Laniakea.Sample
+```
+
+<TryList>
+
+- Press **Ctrl+K** and type a page or setting name to jump to it.
+- Change a slider, then press **Ctrl+Z** to undo it, or right-click the row to reset it.
+- Open **Theme** and pick another look or accent colour.
+
+</TryList>
+
+## Laniakea.Genres.Sample
+
+Four complete mod menus for four kinds of game, each with its own theme. They
+are UI only: the fields are what a mod would read, nothing here touches a game.
+Every menu offers all four themes on its Theme page (`LaniakeaOptions.ExtraThemes`).
+
+<Tabs groupId="genre" queryString>
+<TabItem value="shooter" label="Shooter · Arctic Ops" default>
+
+<SampleShot
+  file="genres-shooter.png"
+  alt="Genres, shooter: the Arctic Ops menu"
+  caption="Arctic Ops: steel blue, icy cyan, sharp corners"
+/>
+
+Tabs per weapon class, zone pickers, ranges, flags dropdowns, `OptionsOf`
+cogs, a sortable scoreboard with a right-click menu, a kill-feed HUD, an FOV
+circle drawn on the overlay and a "panic" button answered with `menu.Set`.
+
+```powershell
+dotnet run --project samples/Laniakea.Genres.Sample -- shooter
+```
+
+</TabItem>
+<TabItem value="survival" label="Survival · Overgrowth">
+
+<SampleShot
+  file="genres-survival.png"
+  alt="Genres, survival: the Overgrowth menu"
+  caption="Overgrowth: moss green and amber"
+/>
+
+Loot rarity colours, an auto-craft queue (`[ListOf]` with a dropdown fed by
+code) plus instant-craft options, map markers drawn on a minimap panel,
+`[Progress]` and `[Label]` rows from code, and `menu.Watch`.
+
+```powershell
+dotnet run --project samples/Laniakea.Genres.Sample -- survival
+```
+
+</TabItem>
+<TabItem value="anime" label="Anime · Sakura Dusk">
+
+<SampleShot
+  file="genres-anime.png"
+  alt="Genres, anime: the Sakura Dusk menu"
+  caption="Sakura Dusk: plum night, sakura pink, lavender, round corners"
+/>
+
+Auto battle with a drag-to-reorder skill rotation, dungeon and daily tabs, a
+party list with member cards and an HP graph, a full gacha page (banner picker,
+free wishes, pity, auto-wish), a wish-history table, a `[Profile]` card, a code
+redeemer and falling petals drawn with the painter. The look is made from
+colours and shapes only: no pictures and no existing characters.
+
+```powershell
+dotnet run --project samples/Laniakea.Genres.Sample -- anime
+```
+
+</TabItem>
+<TabItem value="racing" label="Racing · Neon Drift">
+
+<SampleShot
+  file="genres-racing.png"
+  alt="Genres, racing: the Neon Drift menu"
+  caption="Neon Drift: synthwave, magenta and cyan, wider sliders"
+/>
+
+Engine, handling and paint tabs, handling aids, race and AI controls, ghost and
+rival settings, a time-of-day picker, live speed and RPM graphs, a lap table and
+a speedometer HUD panel.
+
+```powershell
+dotnet run --project samples/Laniakea.Genres.Sample -- racing
+```
+
+</TabItem>
+</Tabs>
+
+Without an argument the sample asks which menu to start. The themes are in
+`GenreThemes.cs`; each menu has a `<Genre>Settings.cs` for the attribute pages
+and a `<Genre>Menu.cs` for options, code pages, panels and drawing.
+
+## Laniakea.MockMemory.Sample
+
+A menu wired to a pretend memory hook, to show how a menu, feature methods and
+"game memory" fit together without any game. `MockProcess` has the shape of an
+external tool's process class (`Attach`, `Read<T>`, `Write<T>`), but its memory
+is a dictionary in the same program. No other process is opened, read or written.
+
+<SampleShot file="mock-memory.png" alt="Laniakea.MockMemory.Sample: the Hook page" caption="The Hook page" />
+
+`GameHook.cs` has one method per feature (`Esp()`, `Aimbot()`, `GodMode()`,
+`NoRecoil()`, `InfiniteAmmo()`, `SpeedHack()`). `OnDraw` calls `Esp()` every
+frame; a hook thread calls the others `TickRate` times a second.
+
+```powershell
+dotnet run --project samples/Laniakea.MockMemory.Sample
+```
+
+<TryList>
+
+- Turn on the **Aimbot** and watch the crosshair circle pull toward the nearest red box.
+- Turn on **God mode** and the HP bar stops falling.
+- Open the **Memory** page to see every read and write as it happens, and the **Log** page for each feature switching on and off.
+
+</TryList>
+
+## Laniakea.Bridge.Sample
+
+The smallest game side there is: a console loop that connects to
+`Laniakea.Sample` with `LaniakeaLink.Connect("Sample")`, calls `Poll` once a
+frame, reads settings with `Get`, answers a button with `On` and sends a value
+back with `Publish`. It has no window of its own and prints every change and
+`MenuToggled` to the console.
+
+```powershell
+dotnet run --project samples/Laniakea.Sample          # the menu
+dotnet run --project samples/Laniakea.Bridge.Sample   # second terminal
+```
+
+## Laniakea.BepInEx.Sample
+
+A minimal BepInEx 5 plugin for a Unity game: connect, poll, read settings and
+key binds, run buttons, free the mouse while the menu is open. It builds against
+the BepInEx feed and needs a game to run in, so it has no screenshot here.
+
+1. Build the sample and copy its dll and `Laniakea.Bridge.dll` into the game's `BepInEx\plugins` folder.
+2. Start `Laniakea.Sample`, then the game.
+
+The [tutorial](./bepinex.mdx) builds the same plugin step by step.
+
+## Laniakea.Attach.Sample
+
+Laniakea UI inside your own program instead of an overlay: a normal window, its
+own DX11 renderer and ImGui loop, and a whole `ILaniakeaBackend` (pictures,
+fonts, monitor scale, closing). Its data goes to
+`%LOCALAPPDATA%\LaniakeaAttachSample`.
+
+<SampleShot
+  file="attach.png"
+  alt="Laniakea.Attach.Sample: Laniakea UI inside its own window"
+  caption="The My Tool menu inside the sample's own window"
+/>
+
+```powershell
+dotnet run --project samples/Laniakea.Attach.Sample
+```
+
+## See also
+
+- [Installation](./installation.md) and [First menu](./first-menu.mdx)
+- [Tutorial: a Unity mod with BepInEx](./bepinex.mdx)
+- [Laniakea.Bridge](../bridge/overview.mdx)
+- [Rendering](../architecture/rendering.md)

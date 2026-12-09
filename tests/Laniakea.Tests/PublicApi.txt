@@ -1,0 +1,1056 @@
+Laniakea.Bind.IsActive : System.Boolean { get; }
+Laniakea.Bind.Key : Laniakea.Key { get; set; }
+Laniakea.Bind.Mode : Laniakea.BindMode { get; set; }
+Laniakea.Bind.ToString() -> System.String
+Laniakea.Bind.ctor()
+Laniakea.Bind.ctor(Laniakea.Key key, Laniakea.BindMode mode = Hold)
+Laniakea.BindMode.const Always : Laniakea.BindMode
+Laniakea.BindMode.const Hold : Laniakea.BindMode
+Laniakea.BindMode.const Off : Laniakea.BindMode
+Laniakea.BindMode.const Toggle : Laniakea.BindMode
+Laniakea.ButtonAttribute.Confirm : System.Boolean { get; set; }
+Laniakea.ButtonAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ButtonAttribute.Hotkey : Laniakea.Key { get; set; }
+Laniakea.ButtonAttribute.Style : Laniakea.ButtonStyle { get; set; }
+Laniakea.ButtonAttribute.Text : System.String { get; }
+Laniakea.ButtonAttribute.ctor(System.String text = "", System.Int32 line = 0, System.String file = "")
+Laniakea.ButtonPress.Handled : System.Boolean { get; set; }
+Laniakea.ButtonPress.Label : System.String { get; }
+Laniakea.ButtonPress.Name : System.String { get; }
+Laniakea.ButtonStyle.const Accent : Laniakea.ButtonStyle
+Laniakea.ButtonStyle.const Auto : Laniakea.ButtonStyle
+Laniakea.ButtonStyle.const Danger : Laniakea.ButtonStyle
+Laniakea.ButtonStyle.const Plain : Laniakea.ButtonStyle
+Laniakea.ButtonStyle.const Success : Laniakea.ButtonStyle
+Laniakea.ButtonView.static Draw(Laniakea.ControlContext context, Laniakea.Rendering.Rect area, System.String text, System.String part, Laniakea.ButtonStyle style) -> System.Boolean
+Laniakea.ChangeReason.const Code : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Config : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Game : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Load : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Reset : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Undo : Laniakea.ChangeReason
+Laniakea.ChangeReason.const User : Laniakea.ChangeReason
+Laniakea.Clipboard.static GetText() -> System.String
+Laniakea.Clipboard.static SetText(System.String text) -> System.Void
+Laniakea.ColorAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ColorAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ConfigCodes.FromCode(System.String code) -> Laniakea.ConfigResult
+Laniakea.ConfigCodes.Preview(System.String code) -> System.Collections.Generic.IReadOnlyList<System.String>
+Laniakea.ConfigCodes.ToCode(System.Boolean includeKeys = False) -> System.String
+Laniakea.ConfigResult.Applied : System.Boolean { get; }
+Laniakea.ConfigResult.Problem : System.String { get; }
+Laniakea.ConfigResult.ToString() -> System.String
+Laniakea.Control.FillsCard : System.Boolean { get; }
+Laniakea.Control.Hidden : System.Boolean { get; }
+Laniakea.Control.ReadOnly : System.Boolean { get; }
+Laniakea.Control.Saved : System.Boolean { get; }
+Laniakea.Control.Wide : System.Boolean { get; }
+Laniakea.Control.virtual Height(Laniakea.Theme theme) -> System.Single
+Laniakea.Control<T>.abstract Draw(Laniakea.ControlContext context, ref T value) -> System.Void
+Laniakea.Control<T>.protected ctor()
+Laniakea.Control<T>.virtual FromJson(System.Text.Json.Nodes.JsonNode json, ref T value) -> System.Boolean
+Laniakea.Control<T>.virtual Sanitize(ref T value) -> System.Void
+Laniakea.Control<T>.virtual ToJson(T value) -> System.Text.Json.Nodes.JsonNode
+Laniakea.ControlAttribute.Description : System.String { get; set; }
+Laniakea.ControlAttribute.EnableIf : System.String { get; set; }
+Laniakea.ControlAttribute.Label : System.String { get; set; }
+Laniakea.ControlAttribute.Line : System.Int32 { get; }
+Laniakea.ControlAttribute.OnChange : System.String { get; set; }
+Laniakea.ControlAttribute.OptionsOf : System.String { get; set; }
+Laniakea.ControlAttribute.ShowIf : System.String { get; set; }
+Laniakea.ControlAttribute.abstract CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ControlAttribute.protected ctor(System.Int32 line, System.String file = null)
+Laniakea.ControlAttribute.virtual CreateControl(System.Type valueType, System.Object owner) -> Laniakea.Control
+Laniakea.ControlAttribute<TControl>.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ControlAttribute<TControl>.protected ctor(System.Int32 line, System.String file = null)
+Laniakea.ControlContext.Bounds : Laniakea.Rendering.Rect { get; }
+Laniakea.ControlContext.CapturingKeys : System.Boolean { get; }
+Laniakea.ControlContext.Changed() -> System.Void
+Laniakea.ControlContext.Child(Laniakea.Rendering.Rect bounds, System.String id) -> Laniakea.ControlContext
+Laniakea.ControlContext.Clicked(Laniakea.Rendering.Rect area, out System.Boolean hovered, System.String part = "") -> System.Boolean
+Laniakea.ControlContext.Clicked(Laniakea.Rendering.Rect area, out System.Boolean hovered, out System.Boolean rightClicked, System.String part = "") -> System.Boolean
+Laniakea.ControlContext.ClosePopup() -> System.Void
+Laniakea.ControlContext.Enabled : System.Boolean { get; }
+Laniakea.ControlContext.Held(Laniakea.Rendering.Rect area, out System.Boolean hovered, System.String part = "") -> System.Boolean
+Laniakea.ControlContext.Id : System.String { get; }
+Laniakea.ControlContext.IsKeyDown(Laniakea.Key key) -> System.Boolean
+Laniakea.ControlContext.IsReserved(Laniakea.Key key) -> System.Boolean
+Laniakea.ControlContext.Label : System.String { get; }
+Laniakea.ControlContext.Mouse : System.Numerics.Vector2 { get; }
+Laniakea.ControlContext.OpenPopup() -> System.Void
+Laniakea.ControlContext.Painter : Laniakea.Rendering.Painter { get; }
+Laniakea.ControlContext.Popup(Laniakea.Rendering.Rect area) -> Laniakea.PopupContext
+Laniakea.ControlContext.PopupOpen : System.Boolean { get; }
+Laniakea.ControlContext.StartKeyCapture() -> System.Void
+Laniakea.ControlContext.StartTyping(System.String text, System.String part = "") -> System.Void
+Laniakea.ControlContext.StopKeyCapture() -> System.Void
+Laniakea.ControlContext.TextArea(Laniakea.Rendering.Rect area, ref System.String text, System.String placeholder = "", System.Int32 maxLength = 1000, System.String part = "") -> System.Boolean
+Laniakea.ControlContext.TextField(Laniakea.Rendering.Rect area, ref System.String text, System.String placeholder = "", System.Int32 maxLength = 64, System.String part = "") -> System.Boolean
+Laniakea.ControlContext.Theme : Laniakea.Theme { get; }
+Laniakea.ControlContext.TogglePopup() -> System.Void
+Laniakea.ControlContext.TypeBox(Laniakea.Rendering.Rect area, out System.String typed, System.String part = "", System.Int32 maxLength = 32) -> System.Boolean
+Laniakea.ControlContext.Typing(System.String part = "") -> System.Boolean
+Laniakea.ControlContext.Within(Laniakea.Rendering.Rect bounds) -> Laniakea.ControlContext
+Laniakea.CustomIcons.static Add(System.String name, System.String picturePath) -> System.Void
+Laniakea.CustomIcons.static Has(System.String name) -> System.Boolean
+Laniakea.CustomIcons.static Remove(System.String name) -> System.Void
+Laniakea.DateAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.DateAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.DrawContext.Box(Laniakea.Rendering.Rect area, System.Numerics.Vector4 colour, System.Single radius = 0) -> System.Void
+Laniakea.DrawContext.Circle(System.Numerics.Vector2 centre, System.Single radius, System.Numerics.Vector4 colour, System.Single thickness = 1) -> System.Void
+Laniakea.DrawContext.Clip(Laniakea.Rendering.Rect area) -> Laniakea.DrawContext.ClipScope
+Laniakea.DrawContext.ClipScope.Dispose() -> System.Void
+Laniakea.DrawContext.Dot(System.Numerics.Vector2 centre, System.Single radius, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.DrawContext.Frame(Laniakea.Rendering.Rect area, System.Numerics.Vector4 colour, System.Single radius = 0, System.Single thickness = 1) -> System.Void
+Laniakea.DrawContext.Line(System.Numerics.Vector2 from, System.Numerics.Vector2 to, System.Numerics.Vector4 colour, System.Single thickness = 1) -> System.Void
+Laniakea.DrawContext.Lines(System.ReadOnlySpan<System.Numerics.Vector2> points, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Boolean closed = False) -> System.Void
+Laniakea.DrawContext.Painter : Laniakea.Rendering.Painter { get; }
+Laniakea.DrawContext.Picture(System.String path, Laniakea.Rendering.Rect area, System.Single radius = 0, System.Single opacity = 1) -> System.Void
+Laniakea.DrawContext.Polygon(System.ReadOnlySpan<System.Numerics.Vector2> points, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.DrawContext.Screen : System.Numerics.Vector2 { get; }
+Laniakea.DrawContext.Target : Laniakea.Rendering.Rect { get; }
+Laniakea.DrawContext.Text(System.Numerics.Vector2 position, System.String text, System.Numerics.Vector4 colour, System.Single size = 0, Laniakea.Rendering.Align align = Left) -> System.Void
+Laniakea.DrawContext.Theme : Laniakea.Theme { get; }
+Laniakea.DropdownAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.DropdownAttribute.CreateControl(System.Type valueType, System.Object owner) -> Laniakea.Control
+Laniakea.DropdownAttribute.ItemsFrom : System.String { get; set; }
+Laniakea.DropdownAttribute.Options : System.Collections.Generic.IReadOnlyList<System.String> { get; }
+Laniakea.DropdownAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.String option6, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.String option6, System.String option7, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.String option6, System.String option7, System.String option8, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.String option6, System.String option7, System.String option8, System.String option9, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String option1, System.String option2, System.String option3, System.String option4, System.String option5, System.String option6, System.String option7, System.String option8, System.String option9, System.String option10, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.ctor(System.String[] options, System.Int32 line = 0, System.String file = "")
+Laniakea.DropdownAttribute.static FlagValues(System.Type enumType) -> System.Collections.Generic.IReadOnlyList<System.Object>
+Laniakea.DropdownStyle.<Clone>$() -> Laniakea.DropdownStyle
+Laniakea.DropdownStyle.ChevronSize : System.Single { get; init; }
+Laniakea.DropdownStyle.Equals(Laniakea.DropdownStyle other) -> System.Boolean
+Laniakea.DropdownStyle.Equals(System.Object obj) -> System.Boolean
+Laniakea.DropdownStyle.GetHashCode() -> System.Int32
+Laniakea.DropdownStyle.ListGap : System.Single { get; init; }
+Laniakea.DropdownStyle.ListPadding : System.Single { get; init; }
+Laniakea.DropdownStyle.OptionHeight : System.Single { get; init; }
+Laniakea.DropdownStyle.OptionRadius : System.Single { get; init; }
+Laniakea.DropdownStyle.ToString() -> System.String
+Laniakea.DropdownStyle.ctor()
+Laniakea.DropdownView.static Draw(Laniakea.ControlContext context, System.Collections.Generic.IReadOnlyList<System.String> options, ref System.Int32 selected) -> System.Void
+Laniakea.ErrorDialog.const Always : Laniakea.ErrorDialog
+Laniakea.ErrorDialog.const Auto : Laniakea.ErrorDialog
+Laniakea.ErrorDialog.const Never : Laniakea.ErrorDialog
+Laniakea.FontFiles.Fallback : System.String { get; init; }
+Laniakea.FontFiles.Medium : System.String { get; init; }
+Laniakea.FontFiles.Regular : System.String { get; init; }
+Laniakea.FontFiles.SemiBold : System.String { get; init; }
+Laniakea.FontFiles.ctor()
+Laniakea.Generated.LaniakeaShapes.static Add<T>(System.Int32 flags, System.Func<T> create, System.Func<Laniakea.Generated.ShapeMember[]> members) -> System.Void
+Laniakea.Generated.LaniakeaShapes.static Constructor(System.Type type, System.Func<System.Object[], System.Object> create, System.String[] names, System.Type[] types, System.Object[] defaults) -> System.Void
+Laniakea.Generated.LaniakeaShapes.static Items<TCollection, TItem>() -> System.Void
+Laniakea.Generated.LaniakeaShapes.static Map<TKey, TValue>() -> System.Void
+Laniakea.Generated.ShapeMember.static Method<TOwner, TArgument>(System.String name, System.Int32 flags, System.Attribute[] attributes, System.Type returnType, System.Func<TOwner, TArgument, System.Object> call) -> Laniakea.Generated.ShapeMember
+Laniakea.Generated.ShapeMember.static Method<TOwner>(System.String name, System.Int32 flags, System.Attribute[] attributes, System.Type returnType, System.Func<TOwner, System.Object> call) -> Laniakea.Generated.ShapeMember
+Laniakea.Generated.ShapeMember.static Other<TOwner>(System.String name, System.Int32 flags, System.Attribute[] attributes, System.Type returnType, System.Type[] parameters) -> Laniakea.Generated.ShapeMember
+Laniakea.Generated.ShapeMember.static Value<TOwner, TValue>(System.String name, System.Boolean isField, System.Int32 flags, System.Attribute[] attributes, System.Func<TOwner, TValue> get, System.Action<TOwner, TValue> set) -> Laniakea.Generated.ShapeMember
+Laniakea.Glyphs.const Chinese : Laniakea.Glyphs
+Laniakea.Glyphs.const Cyrillic : Laniakea.Glyphs
+Laniakea.Glyphs.const Greek : Laniakea.Glyphs
+Laniakea.Glyphs.const Japanese : Laniakea.Glyphs
+Laniakea.Glyphs.const Korean : Laniakea.Glyphs
+Laniakea.Glyphs.const Latin : Laniakea.Glyphs
+Laniakea.Glyphs.const LatinExtended : Laniakea.Glyphs
+Laniakea.History.Add(System.Single value) -> System.Void
+Laniakea.History.Capacity : System.Int32 { get; }
+Laniakea.History.Clear() -> System.Void
+Laniakea.History.CopyTo(System.Span<System.Single> into) -> System.Int32
+Laniakea.History.Count : System.Int32 { get; }
+Laniakea.History.Item : System.Single { get; }
+Laniakea.History.Latest : System.Single { get; }
+Laniakea.History.ctor(System.Int32 capacity)
+Laniakea.ILaniakeaApp.Bridge : Laniakea.LaniakeaBridge { get; }
+Laniakea.ILaniakeaApp.CanSnapshot : System.Boolean { get; }
+Laniakea.ILaniakeaApp.Config : Laniakea.ConfigCodes { get; }
+Laniakea.ILaniakeaApp.IsRunning : System.Boolean { get; }
+Laniakea.ILaniakeaApp.Log : Laniakea.LaniakeaLog { get; }
+Laniakea.ILaniakeaApp.Pages : Laniakea.PageList { get; }
+Laniakea.ILaniakeaApp.Panels : Laniakea.PanelList { get; }
+Laniakea.ILaniakeaApp.Version : System.Int64 { get; }
+Laniakea.ILaniakeaApp.Visible : System.Boolean { get; set; }
+Laniakea.ILaniakeaApp.abstract Confirm(System.String title, System.String message, System.Action onYes, System.String yes = "Yes", System.String no = "Cancel") -> System.Void
+Laniakea.ILaniakeaApp.abstract Saved<T>(System.String key, T defaultValue) -> Laniakea.Saved<T>
+Laniakea.ILaniakeaApp.abstract Set(System.String member, System.Object value) -> System.Void
+Laniakea.ILaniakeaApp.abstract ShowModal(System.String title, System.Action<Laniakea.Ui, System.Action> body) -> System.Void
+Laniakea.ILaniakeaApp.abstract ShowPage(System.String page, System.String tab = null) -> System.Void
+Laniakea.ILaniakeaApp.abstract Snapshot() -> System.Object
+Laniakea.ILaniakeaApp.abstract Stop() -> System.Void
+Laniakea.ILaniakeaApp.abstract Watch(System.String member, System.Action<System.Object> handler) -> System.IDisposable
+Laniakea.ILaniakeaApp.event ButtonPressed : System.Action<Laniakea.ButtonPress>
+Laniakea.ILaniakeaApp.event Changed : System.Action<Laniakea.SettingChange>
+Laniakea.ILaniakeaApp.event Closing : System.Action
+Laniakea.ILaniakeaApp.event Frame : System.Action
+Laniakea.ILaniakeaApp.event Hidden : System.Action
+Laniakea.ILaniakeaApp.event Loaded : System.Action
+Laniakea.ILaniakeaApp.event Shown : System.Action
+Laniakea.ILaniakeaApp.event TargetFound : System.Action
+Laniakea.ILaniakeaApp.event TargetLost : System.Action
+Laniakea.ILaniakeaAware.abstract Attached(Laniakea.ILaniakeaApp app) -> System.Void
+Laniakea.ILaniakeaBackend.DpiScale : System.Single { get; }
+Laniakea.ILaniakeaBackend.abstract Close() -> System.Void
+Laniakea.ILaniakeaBackend.abstract CreateTexture(System.ReadOnlySpan<System.Byte> rgba, System.Int32 width, System.Int32 height) -> System.IntPtr
+Laniakea.ILaniakeaBackend.abstract DestroyTexture(System.IntPtr texture) -> System.Void
+Laniakea.ILaniakeaBackend.abstract RebuildFonts(System.Action addFonts) -> System.Boolean
+Laniakea.Icon.const Aim : Laniakea.Icon
+Laniakea.Icon.const Bolt : Laniakea.Icon
+Laniakea.Icon.const ChevronDown : Laniakea.Icon
+Laniakea.Icon.const ChevronUp : Laniakea.Icon
+Laniakea.Icon.const Cog : Laniakea.Icon
+Laniakea.Icon.const Crosshair : Laniakea.Icon
+Laniakea.Icon.const Eye : Laniakea.Icon
+Laniakea.Icon.const Folder : Laniakea.Icon
+Laniakea.Icon.const Globe : Laniakea.Icon
+Laniakea.Icon.const Layers : Laniakea.Icon
+Laniakea.Icon.const Monitor : Laniakea.Icon
+Laniakea.Icon.const Move : Laniakea.Icon
+Laniakea.Icon.const None : Laniakea.Icon
+Laniakea.Icon.const Palette : Laniakea.Icon
+Laniakea.Icon.const Picture : Laniakea.Icon
+Laniakea.Icon.const Power : Laniakea.Icon
+Laniakea.Icon.const Radar : Laniakea.Icon
+Laniakea.Icon.const Search : Laniakea.Icon
+Laniakea.Icon.const Shield : Laniakea.Icon
+Laniakea.Icon.const Sliders : Laniakea.Icon
+Laniakea.Icon.const Sun : Laniakea.Icon
+Laniakea.Icon.const User : Laniakea.Icon
+Laniakea.Key.const A : Laniakea.Key
+Laniakea.Key.const Alt : Laniakea.Key
+Laniakea.Key.const B : Laniakea.Key
+Laniakea.Key.const Backslash : Laniakea.Key
+Laniakea.Key.const Backspace : Laniakea.Key
+Laniakea.Key.const Backtick : Laniakea.Key
+Laniakea.Key.const C : Laniakea.Key
+Laniakea.Key.const CapsLock : Laniakea.Key
+Laniakea.Key.const Comma : Laniakea.Key
+Laniakea.Key.const Ctrl : Laniakea.Key
+Laniakea.Key.const D : Laniakea.Key
+Laniakea.Key.const D0 : Laniakea.Key
+Laniakea.Key.const D1 : Laniakea.Key
+Laniakea.Key.const D2 : Laniakea.Key
+Laniakea.Key.const D3 : Laniakea.Key
+Laniakea.Key.const D4 : Laniakea.Key
+Laniakea.Key.const D5 : Laniakea.Key
+Laniakea.Key.const D6 : Laniakea.Key
+Laniakea.Key.const D7 : Laniakea.Key
+Laniakea.Key.const D8 : Laniakea.Key
+Laniakea.Key.const D9 : Laniakea.Key
+Laniakea.Key.const Delete : Laniakea.Key
+Laniakea.Key.const Down : Laniakea.Key
+Laniakea.Key.const E : Laniakea.Key
+Laniakea.Key.const End : Laniakea.Key
+Laniakea.Key.const Enter : Laniakea.Key
+Laniakea.Key.const Escape : Laniakea.Key
+Laniakea.Key.const F : Laniakea.Key
+Laniakea.Key.const F1 : Laniakea.Key
+Laniakea.Key.const F10 : Laniakea.Key
+Laniakea.Key.const F11 : Laniakea.Key
+Laniakea.Key.const F12 : Laniakea.Key
+Laniakea.Key.const F13 : Laniakea.Key
+Laniakea.Key.const F14 : Laniakea.Key
+Laniakea.Key.const F15 : Laniakea.Key
+Laniakea.Key.const F16 : Laniakea.Key
+Laniakea.Key.const F17 : Laniakea.Key
+Laniakea.Key.const F18 : Laniakea.Key
+Laniakea.Key.const F19 : Laniakea.Key
+Laniakea.Key.const F2 : Laniakea.Key
+Laniakea.Key.const F20 : Laniakea.Key
+Laniakea.Key.const F21 : Laniakea.Key
+Laniakea.Key.const F22 : Laniakea.Key
+Laniakea.Key.const F23 : Laniakea.Key
+Laniakea.Key.const F24 : Laniakea.Key
+Laniakea.Key.const F3 : Laniakea.Key
+Laniakea.Key.const F4 : Laniakea.Key
+Laniakea.Key.const F5 : Laniakea.Key
+Laniakea.Key.const F6 : Laniakea.Key
+Laniakea.Key.const F7 : Laniakea.Key
+Laniakea.Key.const F8 : Laniakea.Key
+Laniakea.Key.const F9 : Laniakea.Key
+Laniakea.Key.const G : Laniakea.Key
+Laniakea.Key.const H : Laniakea.Key
+Laniakea.Key.const Home : Laniakea.Key
+Laniakea.Key.const I : Laniakea.Key
+Laniakea.Key.const Insert : Laniakea.Key
+Laniakea.Key.const J : Laniakea.Key
+Laniakea.Key.const K : Laniakea.Key
+Laniakea.Key.const L : Laniakea.Key
+Laniakea.Key.const Left : Laniakea.Key
+Laniakea.Key.const LeftAlt : Laniakea.Key
+Laniakea.Key.const LeftBracket : Laniakea.Key
+Laniakea.Key.const LeftCtrl : Laniakea.Key
+Laniakea.Key.const LeftShift : Laniakea.Key
+Laniakea.Key.const M : Laniakea.Key
+Laniakea.Key.const Minus : Laniakea.Key
+Laniakea.Key.const Mouse1 : Laniakea.Key
+Laniakea.Key.const Mouse2 : Laniakea.Key
+Laniakea.Key.const Mouse3 : Laniakea.Key
+Laniakea.Key.const Mouse4 : Laniakea.Key
+Laniakea.Key.const Mouse5 : Laniakea.Key
+Laniakea.Key.const N : Laniakea.Key
+Laniakea.Key.const None : Laniakea.Key
+Laniakea.Key.const NumLock : Laniakea.Key
+Laniakea.Key.const NumPad0 : Laniakea.Key
+Laniakea.Key.const NumPad1 : Laniakea.Key
+Laniakea.Key.const NumPad2 : Laniakea.Key
+Laniakea.Key.const NumPad3 : Laniakea.Key
+Laniakea.Key.const NumPad4 : Laniakea.Key
+Laniakea.Key.const NumPad5 : Laniakea.Key
+Laniakea.Key.const NumPad6 : Laniakea.Key
+Laniakea.Key.const NumPad7 : Laniakea.Key
+Laniakea.Key.const NumPad8 : Laniakea.Key
+Laniakea.Key.const NumPad9 : Laniakea.Key
+Laniakea.Key.const NumPadAdd : Laniakea.Key
+Laniakea.Key.const NumPadDecimal : Laniakea.Key
+Laniakea.Key.const NumPadDivide : Laniakea.Key
+Laniakea.Key.const NumPadMultiply : Laniakea.Key
+Laniakea.Key.const NumPadSubtract : Laniakea.Key
+Laniakea.Key.const O : Laniakea.Key
+Laniakea.Key.const P : Laniakea.Key
+Laniakea.Key.const PageDown : Laniakea.Key
+Laniakea.Key.const PageUp : Laniakea.Key
+Laniakea.Key.const Pause : Laniakea.Key
+Laniakea.Key.const Period : Laniakea.Key
+Laniakea.Key.const Plus : Laniakea.Key
+Laniakea.Key.const PrintScreen : Laniakea.Key
+Laniakea.Key.const Q : Laniakea.Key
+Laniakea.Key.const Quote : Laniakea.Key
+Laniakea.Key.const R : Laniakea.Key
+Laniakea.Key.const Right : Laniakea.Key
+Laniakea.Key.const RightAlt : Laniakea.Key
+Laniakea.Key.const RightBracket : Laniakea.Key
+Laniakea.Key.const RightCtrl : Laniakea.Key
+Laniakea.Key.const RightShift : Laniakea.Key
+Laniakea.Key.const S : Laniakea.Key
+Laniakea.Key.const ScrollLock : Laniakea.Key
+Laniakea.Key.const Semicolon : Laniakea.Key
+Laniakea.Key.const Shift : Laniakea.Key
+Laniakea.Key.const Slash : Laniakea.Key
+Laniakea.Key.const Space : Laniakea.Key
+Laniakea.Key.const T : Laniakea.Key
+Laniakea.Key.const Tab : Laniakea.Key
+Laniakea.Key.const U : Laniakea.Key
+Laniakea.Key.const Up : Laniakea.Key
+Laniakea.Key.const V : Laniakea.Key
+Laniakea.Key.const W : Laniakea.Key
+Laniakea.Key.const X : Laniakea.Key
+Laniakea.Key.const Y : Laniakea.Key
+Laniakea.Key.const Z : Laniakea.Key
+Laniakea.KeyWatcher.Pressed() -> System.Boolean
+Laniakea.KeyWatcher.ctor(Laniakea.Key key)
+Laniakea.KeybindAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.KeybindAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.Keys.static IsDown(Laniakea.Key key) -> System.Boolean
+Laniakea.Keys.static Name(Laniakea.Key key) -> System.String
+Laniakea.LabelAttribute.Accent : System.Boolean { get; set; }
+Laniakea.LabelAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.LabelAttribute.Format : System.String { get; set; }
+Laniakea.LabelAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.LaniakeaApp<TSettings>.Attach(Laniakea.ILaniakeaBackend backend) -> Laniakea.LaniakeaFrame
+Laniakea.LaniakeaApp<TSettings>.Bridge : Laniakea.LaniakeaBridge { get; }
+Laniakea.LaniakeaApp<TSettings>.CanSnapshot : System.Boolean { get; }
+Laniakea.LaniakeaApp<TSettings>.Closed : System.Threading.Tasks.Task { get; }
+Laniakea.LaniakeaApp<TSettings>.Config : Laniakea.ConfigCodes { get; }
+Laniakea.LaniakeaApp<TSettings>.Confirm(System.String title, System.String message, System.Action onYes, System.String yes = "Yes", System.String no = "Cancel") -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Dispose() -> System.Void
+Laniakea.LaniakeaApp<TSettings>.EnableIf<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting, System.Func<TSettings, System.Boolean> condition) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Error : System.Exception { get; }
+Laniakea.LaniakeaApp<TSettings>.IsRunning : System.Boolean { get; }
+Laniakea.LaniakeaApp<TSettings>.Log : Laniakea.LaniakeaLog { get; }
+Laniakea.LaniakeaApp<TSettings>.OpenBridge(System.String name) -> Laniakea.LaniakeaBridge
+Laniakea.LaniakeaApp<TSettings>.OpenBridge(System.String name, System.String pipePrefix) -> Laniakea.LaniakeaBridge
+Laniakea.LaniakeaApp<TSettings>.Pages : Laniakea.PageList { get; }
+Laniakea.LaniakeaApp<TSettings>.Panels : Laniakea.PanelList { get; }
+Laniakea.LaniakeaApp<TSettings>.Run() -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Saved<T>(System.String key, T defaultValue) -> Laniakea.Saved<T>
+Laniakea.LaniakeaApp<TSettings>.Set(System.Action<TSettings> change) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Set(System.String member, System.Object value) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Set<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting, TValue value) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Setting<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting) -> Laniakea.Setting<TValue>
+Laniakea.LaniakeaApp<TSettings>.Settings : TSettings { get; }
+Laniakea.LaniakeaApp<TSettings>.ShowIf<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting, System.Func<TSettings, System.Boolean> condition) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.ShowModal(System.String title, System.Action<Laniakea.Ui, System.Action> body) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.ShowPage(System.String page, System.String tab = null) -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Snapshot() -> TSettings
+Laniakea.LaniakeaApp<TSettings>.Start() -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Stop() -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Version : System.Int64 { get; }
+Laniakea.LaniakeaApp<TSettings>.Visible : System.Boolean { get; set; }
+Laniakea.LaniakeaApp<TSettings>.Watch(System.String member, System.Action<System.Object> handler) -> System.IDisposable
+Laniakea.LaniakeaApp<TSettings>.Watch<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting, System.Action<TValue> handler) -> System.IDisposable
+Laniakea.LaniakeaApp<TSettings>.event ButtonPressed : System.Action<Laniakea.ButtonPress>
+Laniakea.LaniakeaApp<TSettings>.event Changed : System.Action<Laniakea.SettingChange>
+Laniakea.LaniakeaApp<TSettings>.event Closing : System.Action
+Laniakea.LaniakeaApp<TSettings>.event ErrorReported : System.Action<Laniakea.LaniakeaError>
+Laniakea.LaniakeaApp<TSettings>.event ExclusiveFullscreen : System.Action<System.Boolean>
+Laniakea.LaniakeaApp<TSettings>.event Frame : System.Action
+Laniakea.LaniakeaApp<TSettings>.event Hidden : System.Action
+Laniakea.LaniakeaApp<TSettings>.event Loaded : System.Action
+Laniakea.LaniakeaApp<TSettings>.event Shown : System.Action
+Laniakea.LaniakeaApp<TSettings>.event TargetFound : System.Action
+Laniakea.LaniakeaApp<TSettings>.event TargetLost : System.Action
+Laniakea.LaniakeaBridge.AllowGameChanges : System.Boolean { get; set; }
+Laniakea.LaniakeaBridge.CloseWhenGameExits : System.Boolean { get; set; }
+Laniakea.LaniakeaBridge.Connected : System.Boolean { get; }
+Laniakea.LaniakeaBridge.Dispose() -> System.Void
+Laniakea.LaniakeaBridge.GracePeriod : System.TimeSpan { get; set; }
+Laniakea.LaniakeaBridge.LogTraffic : System.Boolean { get; set; }
+Laniakea.LaniakeaBridge.Name : System.String { get; }
+Laniakea.LaniakeaBridge.Value(System.String name) -> System.String
+Laniakea.LaniakeaBridge.Value<T>(System.String name, T fallback = null) -> T
+Laniakea.LaniakeaBridge.event GameConnected : System.Action
+Laniakea.LaniakeaBridge.event GameDisconnected : System.Action
+Laniakea.LaniakeaError.Exception : System.Exception { get; }
+Laniakea.LaniakeaError.Fatal : System.Boolean { get; }
+Laniakea.LaniakeaError.LogFile : System.String { get; }
+Laniakea.LaniakeaError.Message : System.String { get; }
+Laniakea.LaniakeaError.ToString() -> System.String
+Laniakea.LaniakeaError.Where : System.String { get; }
+Laniakea.LaniakeaFrame.Draw() -> System.Void
+Laniakea.LaniakeaFrame.IsRunning : System.Boolean { get; }
+Laniakea.LaniakeaLog.Clear() -> System.Void
+Laniakea.LaniakeaLog.Entries : System.Collections.Generic.IReadOnlyList<Laniakea.LogEntry> { get; }
+Laniakea.LaniakeaLog.Error(System.String text, System.Exception error = null) -> System.Void
+Laniakea.LaniakeaLog.Info(System.String text) -> System.Void
+Laniakea.LaniakeaLog.Warn(System.String text) -> System.Void
+Laniakea.LaniakeaLog.Write(Laniakea.LogLevel level, System.String text) -> System.Void
+Laniakea.LaniakeaLog.event Written : System.Action<Laniakea.LogEntry>
+Laniakea.LaniakeaMenu.static Create<TSettings>(TSettings settings, Laniakea.LaniakeaOptions options = null) -> Laniakea.LaniakeaApp<TSettings>
+Laniakea.LaniakeaMenu.static Notify(System.String message, Laniakea.NoticeKind kind = Info) -> System.Void
+Laniakea.LaniakeaMenu.static Run<TSettings>(TSettings settings, Laniakea.LaniakeaOptions options = null) -> System.Int32
+Laniakea.LaniakeaOptions.AutoSave : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.BindsWhileMenuOpen : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.CloseWhenTargetExits : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.ConfigsFolder : System.String { get; init; }
+Laniakea.LaniakeaOptions.ConfigsPage : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.DataDirectory : System.String { get; init; }
+Laniakea.LaniakeaOptions.ErrorDialog : Laniakea.ErrorDialog { get; init; }
+Laniakea.LaniakeaOptions.ExcludeFromCapture : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.ExtraThemes : System.Collections.Generic.IReadOnlyDictionary<System.String, Laniakea.Theme> { get; init; }
+Laniakea.LaniakeaOptions.Fonts : Laniakea.FontFiles { get; init; }
+Laniakea.LaniakeaOptions.Glyphs : Laniakea.Glyphs { get; init; }
+Laniakea.LaniakeaOptions.Identity : Laniakea.RuntimeIdentity { get; init; }
+Laniakea.LaniakeaOptions.KeysOnlyWhenTargetFocused : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.LiveScale : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.LogFile : System.String { get; init; }
+Laniakea.LaniakeaOptions.LogPage : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.LogSize : System.Int32 { get; init; }
+Laniakea.LaniakeaOptions.MenuKey : Laniakea.Key { get; init; }
+Laniakea.LaniakeaOptions.MenuParts : Laniakea.MenuParts { get; init; }
+Laniakea.LaniakeaOptions.NotificationCorner : Laniakea.ScreenCorner { get; init; }
+Laniakea.LaniakeaOptions.NotificationSeconds : System.Single { get; init; }
+Laniakea.LaniakeaOptions.Notifications : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.OnClose : System.Action { get; init; }
+Laniakea.LaniakeaOptions.OnDraw : System.Action<Laniakea.DrawContext> { get; init; }
+Laniakea.LaniakeaOptions.OnMigrate : System.Func<System.Text.Json.Nodes.JsonObject, System.Int32, System.Text.Json.Nodes.JsonObject> { get; init; }
+Laniakea.LaniakeaOptions.PanicKey : Laniakea.Key { get; init; }
+Laniakea.LaniakeaOptions.PictureFolder : System.String { get; init; }
+Laniakea.LaniakeaOptions.SettingsFile : System.String { get; init; }
+Laniakea.LaniakeaOptions.SettingsVersion : System.Int32 { get; init; }
+Laniakea.LaniakeaOptions.ShowInTaskbar : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.SingleInstance : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.StartHidden : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.StorePickedPictures : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.Target : System.String { get; init; }
+Laniakea.LaniakeaOptions.TargetProcessId : System.Int32 { get; init; }
+Laniakea.LaniakeaOptions.TargetWindow : System.IntPtr { get; init; }
+Laniakea.LaniakeaOptions.TargetWindowClass : System.String { get; init; }
+Laniakea.LaniakeaOptions.Theme : Laniakea.Theme { get; init; }
+Laniakea.LaniakeaOptions.ThemePage : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.ThemePageParts : Laniakea.ThemePageParts { get; init; }
+Laniakea.LaniakeaOptions.ThemesFolder : System.String { get; init; }
+Laniakea.LaniakeaOptions.Title : System.String { get; init; }
+Laniakea.LaniakeaOptions.Translate : System.Func<System.String, System.String> { get; init; }
+Laniakea.LaniakeaOptions.UiScale : System.Int32 { get; init; }
+Laniakea.LaniakeaOptions.Watermark : System.Boolean { get; init; }
+Laniakea.LaniakeaOptions.ctor()
+Laniakea.ListOfAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ListOfAttribute.ItemType : System.Type { get; }
+Laniakea.ListOfAttribute.Max : System.Int32 { get; set; }
+Laniakea.ListOfAttribute.TitleFrom : System.String { get; set; }
+Laniakea.ListOfAttribute.ctor(System.Type itemType, System.Int32 line = 0, System.String file = "")
+Laniakea.LogEntry.Details : System.String { get; init; }
+Laniakea.LogEntry.Level : Laniakea.LogLevel { get; init; }
+Laniakea.LogEntry.Line : System.String { get; }
+Laniakea.LogEntry.Text : System.String { get; init; }
+Laniakea.LogEntry.Time : System.DateTime { get; init; }
+Laniakea.LogEntry.ToString() -> System.String
+Laniakea.LogEntry.ctor(System.DateTime time, Laniakea.LogLevel level, System.String text)
+Laniakea.LogLevel.const Error : Laniakea.LogLevel
+Laniakea.LogLevel.const Info : Laniakea.LogLevel
+Laniakea.LogLevel.const Warn : Laniakea.LogLevel
+Laniakea.MenuParts.const All : Laniakea.MenuParts
+Laniakea.MenuParts.const CloseButton : Laniakea.MenuParts
+Laniakea.MenuParts.const None : Laniakea.MenuParts
+Laniakea.MenuParts.const Notices : Laniakea.MenuParts
+Laniakea.MenuParts.const ResetOnRightClick : Laniakea.MenuParts
+Laniakea.MenuParts.const Search : Laniakea.MenuParts
+Laniakea.MenuParts.const Undo : Laniakea.MenuParts
+Laniakea.MenuParts.const UnloadButton : Laniakea.MenuParts
+Laniakea.Mouse.Delta : System.Numerics.Vector2 { get; }
+Laniakea.Mouse.Position : System.Numerics.Vector2 { get; }
+Laniakea.Mouse.Wheel : System.Single { get; }
+Laniakea.Mouse.static Clicked(Laniakea.MouseButton button = Left) -> System.Boolean
+Laniakea.Mouse.static Down(Laniakea.MouseButton button = Left) -> System.Boolean
+Laniakea.Mouse.static Hovered(Laniakea.Rendering.Rect area) -> System.Boolean
+Laniakea.Mouse.static Released(Laniakea.MouseButton button = Left) -> System.Boolean
+Laniakea.MouseButton.const Back : Laniakea.MouseButton
+Laniakea.MouseButton.const Forward : Laniakea.MouseButton
+Laniakea.MouseButton.const Left : Laniakea.MouseButton
+Laniakea.MouseButton.const Middle : Laniakea.MouseButton
+Laniakea.MouseButton.const Right : Laniakea.MouseButton
+Laniakea.NotSavedAttribute.ctor()
+Laniakea.NotSharedAttribute.ctor()
+Laniakea.NoticeKind.const Error : Laniakea.NoticeKind
+Laniakea.NoticeKind.const Info : Laniakea.NoticeKind
+Laniakea.NoticeKind.const Success : Laniakea.NoticeKind
+Laniakea.NumberAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.NumberAttribute.Format : System.String { get; set; }
+Laniakea.NumberAttribute.Max : System.Double { get; }
+Laniakea.NumberAttribute.Min : System.Double { get; }
+Laniakea.NumberAttribute.Step : System.Double { get; set; }
+Laniakea.NumberAttribute.Suffix : System.String { get; set; }
+Laniakea.NumberAttribute.ctor(System.Double min, System.Double max, System.Int32 line = 0, System.String file = "")
+Laniakea.NumberAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.PageAttribute.Group : System.String { get; set; }
+Laniakea.PageAttribute.Icon : Laniakea.Icon { get; set; }
+Laniakea.PageAttribute.IconName : System.String { get; set; }
+Laniakea.PageAttribute.Line : System.Int32 { get; }
+Laniakea.PageAttribute.Name : System.String { get; }
+Laniakea.PageAttribute.ctor(System.String name, System.Int32 line = 0, System.String file = "")
+Laniakea.PageList.Add(System.String name, System.Action<Laniakea.Ui> draw, Laniakea.Icon icon = Sliders, System.String group = null, System.String iconName = null) -> System.Void
+Laniakea.PageList.Names : System.Collections.Generic.IReadOnlyList<System.String> { get; }
+Laniakea.PageList.Remove(System.String name) -> System.Void
+Laniakea.Panel.Background : System.Boolean { get; set; }
+Laniakea.Panel.BringToFront() -> System.Void
+Laniakea.Panel.ClickThrough : System.Boolean { get; set; }
+Laniakea.Panel.Closable : System.Boolean { get; set; }
+Laniakea.Panel.Closed : System.Action { get; set; }
+Laniakea.Panel.FrameWhenClosed : System.Boolean { get; set; }
+Laniakea.Panel.Locked : System.Boolean { get; set; }
+Laniakea.Panel.Name : System.String { get; }
+Laniakea.Panel.Position : System.Numerics.Vector2 { get; set; }
+Laniakea.Panel.Resizable : System.Boolean { get; set; }
+Laniakea.Panel.ShowTitle : System.Boolean { get; set; }
+Laniakea.Panel.ShowsWhenClosed : System.Boolean { get; set; }
+Laniakea.Panel.Size : System.Numerics.Vector2 { get; set; }
+Laniakea.Panel.Visible : System.Boolean { get; set; }
+Laniakea.PanelList.Add(System.String name, System.Action<Laniakea.Ui> draw, System.Nullable<System.Numerics.Vector2> position = null, System.Nullable<System.Numerics.Vector2> size = null) -> Laniakea.Panel
+Laniakea.PanelList.Item : Laniakea.Panel { get; }
+Laniakea.PanelList.Names : System.Collections.Generic.IReadOnlyList<System.String> { get; }
+Laniakea.PanelList.Remove(System.String name) -> System.Void
+Laniakea.PictureAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.PictureAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.Pictures.static Choose(Laniakea.ControlContext context) -> System.Void
+Laniakea.Pictures.static Delete(System.String saved, System.String baseName) -> System.Void
+Laniakea.Pictures.static Forget(System.String path) -> System.Void
+Laniakea.Pictures.static Keep(System.String pickedPath, System.String baseName) -> System.String
+Laniakea.Pictures.static Keep(System.String pickedPath, System.String targetFolder, System.String baseName) -> System.String
+Laniakea.Pictures.static PathOf(System.String saved) -> System.String
+Laniakea.Pictures.static TryGet(System.String path, out System.IntPtr texture, out System.Numerics.Vector2 size) -> System.Boolean
+Laniakea.Pictures.static TryTakeChosen(Laniakea.ControlContext context, out System.String path) -> System.Boolean
+Laniakea.PopupContext.Bounds : Laniakea.Rendering.Rect { get; }
+Laniakea.PopupContext.Clicked(Laniakea.Rendering.Rect area, out System.Boolean hovered, System.String part = "") -> System.Boolean
+Laniakea.PopupContext.Close() -> System.Void
+Laniakea.PopupContext.Dispose() -> System.Void
+Laniakea.PopupContext.Held(Laniakea.Rendering.Rect area, out System.Boolean hovered, System.String part = "") -> System.Boolean
+Laniakea.PopupContext.Mouse : System.Numerics.Vector2 { get; }
+Laniakea.PopupContext.Painter : Laniakea.Rendering.Painter { get; }
+Laniakea.PopupContext.Theme : Laniakea.Theme { get; }
+Laniakea.ProfileAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ProfileAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ProgressAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ProgressAttribute.Format : System.String { get; set; }
+Laniakea.ProgressAttribute.Max : System.Single { get; }
+Laniakea.ProgressAttribute.Min : System.Single { get; }
+Laniakea.ProgressAttribute.Suffix : System.String { get; set; }
+Laniakea.ProgressAttribute.ctor(System.Single min, System.Single max, System.Int32 line = 0, System.String file = "")
+Laniakea.Rendering.Align.const Center : Laniakea.Rendering.Align
+Laniakea.Rendering.Align.const Left : Laniakea.Rendering.Align
+Laniakea.Rendering.Align.const Right : Laniakea.Rendering.Align
+Laniakea.Rendering.Anim.const DefaultSpeed : System.Single
+Laniakea.Rendering.Anim.static Hover(Laniakea.ControlContext context, System.Boolean hovered, System.String part = "") -> System.Single
+Laniakea.Rendering.Anim.static On(Laniakea.ControlContext context, System.Boolean on, System.String part = "") -> System.Single
+Laniakea.Rendering.Anim.static Toward(System.String id, System.Single target, System.Single speed = 0) -> System.Single
+Laniakea.Rendering.Corners.const All : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const Bottom : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const BottomLeft : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const BottomRight : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const Left : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const None : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const Right : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const Top : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const TopLeft : Laniakea.Rendering.Corners
+Laniakea.Rendering.Corners.const TopRight : Laniakea.Rendering.Corners
+Laniakea.Rendering.Direction.const Down : Laniakea.Rendering.Direction
+Laniakea.Rendering.Direction.const Left : Laniakea.Rendering.Direction
+Laniakea.Rendering.Direction.const Right : Laniakea.Rendering.Direction
+Laniakea.Rendering.Direction.const Up : Laniakea.Rendering.Direction
+Laniakea.Rendering.Painter.Arc(System.Numerics.Vector2 centre, System.Single radius, System.Single from, System.Single to, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Int32 segments = 24) -> System.Void
+Laniakea.Rendering.Painter.Border(Laniakea.Rendering.Rect r, System.Numerics.Vector4 colour, System.Single radius = 0, System.Single thickness = 1, Laniakea.Rendering.Corners corners = All) -> System.Void
+Laniakea.Rendering.Painter.Capsule(System.Numerics.Vector2 a, System.Numerics.Vector2 b, System.Single width, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Chevron(System.Numerics.Vector2 centre, System.Single size, Laniakea.Rendering.Direction direction, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Circle(System.Numerics.Vector2 centre, System.Single radius, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Int32 segments = 32) -> System.Void
+Laniakea.Rendering.Painter.CircleFill(System.Numerics.Vector2 centre, System.Single radius, System.Numerics.Vector4 colour, System.Int32 segments = 32) -> System.Void
+Laniakea.Rendering.Painter.ConvexFill(System.Numerics.Vector2[] points, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.ConvexFill(System.ReadOnlySpan<System.Numerics.Vector2> points, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Diamond(System.Numerics.Vector2 centre, System.Single radius, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Ellipse(System.Numerics.Vector2 centre, System.Numerics.Vector2 radius, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Int32 segments = 32) -> System.Void
+Laniakea.Rendering.Painter.EllipseFill(System.Numerics.Vector2 centre, System.Numerics.Vector2 radius, System.Numerics.Vector4 colour, System.Int32 segments = 32) -> System.Void
+Laniakea.Rendering.Painter.Faded(System.Single opacity) -> Laniakea.Rendering.Painter
+Laniakea.Rendering.Painter.Fill(Laniakea.Rendering.Rect r, System.Numerics.Vector4 colour, System.Single radius = 0, Laniakea.Rendering.Corners corners = All) -> System.Void
+Laniakea.Rendering.Painter.GradientFill(Laniakea.Rendering.Rect r, System.Numerics.Vector4 topLeft, System.Numerics.Vector4 topRight, System.Numerics.Vector4 bottomRight, System.Numerics.Vector4 bottomLeft) -> System.Void
+Laniakea.Rendering.Painter.Icon(Laniakea.Icon icon, Laniakea.Rendering.Rect box, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Icon(System.String name, Laniakea.Rendering.Rect box, System.Numerics.Vector4 colour) -> System.Boolean
+Laniakea.Rendering.Painter.Image(Laniakea.Rendering.Rect r, System.IntPtr texture, System.Numerics.Vector2 textureSize, System.Single radius = 0, System.Single opacity = 1, Laniakea.Rendering.Corners corners = All) -> System.Void
+Laniakea.Rendering.Painter.Line(System.Numerics.Vector2 a, System.Numerics.Vector2 b, System.Numerics.Vector4 colour, System.Single thickness = 1) -> System.Void
+Laniakea.Rendering.Painter.PolygonFill(System.Numerics.Vector2[] points, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.PolygonFill(System.ReadOnlySpan<System.Numerics.Vector2> points, System.Numerics.Vector4 colour) -> System.Void
+Laniakea.Rendering.Painter.Polyline(System.Numerics.Vector2[] points, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Boolean closed = False) -> System.Void
+Laniakea.Rendering.Painter.Polyline(System.ReadOnlySpan<System.Numerics.Vector2> points, System.Numerics.Vector4 colour, System.Single thickness = 1, System.Boolean closed = False) -> System.Void
+Laniakea.Rendering.Painter.PopClip() -> System.Void
+Laniakea.Rendering.Painter.PushClip(Laniakea.Rendering.Rect area) -> System.Void
+Laniakea.Rendering.Painter.ScreenSize : System.Numerics.Vector2 { get; }
+Laniakea.Rendering.Painter.Text(Laniakea.Rendering.TextStyle style, Laniakea.Rendering.Rect box, System.String text, System.Numerics.Vector4 colour, Laniakea.Rendering.Align align = Left) -> System.Void
+Laniakea.Rendering.Painter.TextAt(System.Numerics.Vector2 position, System.String text, System.Numerics.Vector4 colour, System.Single size = 0, Laniakea.Rendering.Align align = Left, System.Boolean outline = True) -> System.Void
+Laniakea.Rendering.Painter.VerticalGradientLeftRounded(Laniakea.Rendering.Rect r, System.Numerics.Vector4 top, System.Numerics.Vector4 middle, System.Numerics.Vector4 bottom, System.Single radius, System.Single middleAt = 0.6, System.Int32 strips = 40) -> System.Void
+Laniakea.Rendering.Painter.static Measure(Laniakea.Rendering.TextStyle style, System.String text) -> System.Numerics.Vector2
+Laniakea.Rendering.Painter.static MeasureAt(System.String text, System.Single size = 0) -> System.Numerics.Vector2
+Laniakea.Rendering.Painter.static WithAlpha(System.Numerics.Vector4 colour, System.Single alpha) -> System.Numerics.Vector4
+Laniakea.Rendering.Rect.Bottom : System.Single { get; }
+Laniakea.Rendering.Rect.Center : System.Numerics.Vector2 { get; }
+Laniakea.Rendering.Rect.Contains(System.Numerics.Vector2 point) -> System.Boolean
+Laniakea.Rendering.Rect.Deconstruct(out System.Single X, out System.Single Y, out System.Single W, out System.Single H) -> System.Void
+Laniakea.Rendering.Rect.Equals(Laniakea.Rendering.Rect other) -> System.Boolean
+Laniakea.Rendering.Rect.Equals(System.Object obj) -> System.Boolean
+Laniakea.Rendering.Rect.GetHashCode() -> System.Int32
+Laniakea.Rendering.Rect.H : System.Single { get; init; }
+Laniakea.Rendering.Rect.Inset(System.Single amount) -> Laniakea.Rendering.Rect
+Laniakea.Rendering.Rect.Intersect(Laniakea.Rendering.Rect other) -> Laniakea.Rendering.Rect
+Laniakea.Rendering.Rect.IsEmpty : System.Boolean { get; }
+Laniakea.Rendering.Rect.Max : System.Numerics.Vector2 { get; }
+Laniakea.Rendering.Rect.Min : System.Numerics.Vector2 { get; }
+Laniakea.Rendering.Rect.Offset(System.Single x, System.Single y) -> Laniakea.Rendering.Rect
+Laniakea.Rendering.Rect.Right : System.Single { get; }
+Laniakea.Rendering.Rect.Size : System.Numerics.Vector2 { get; }
+Laniakea.Rendering.Rect.ToString() -> System.String
+Laniakea.Rendering.Rect.W : System.Single { get; init; }
+Laniakea.Rendering.Rect.X : System.Single { get; init; }
+Laniakea.Rendering.Rect.Y : System.Single { get; init; }
+Laniakea.Rendering.Rect.ctor(System.Single X, System.Single Y, System.Single W, System.Single H)
+Laniakea.Rendering.Rect.static FromPoints(System.Numerics.Vector2 a, System.Numerics.Vector2 b) -> Laniakea.Rendering.Rect
+Laniakea.Rendering.TextCache<T>.Get(T value) -> System.String
+Laniakea.Rendering.TextCache<T>.ctor(System.Func<T, System.String> make)
+Laniakea.Rendering.TextStyle.const Body : Laniakea.Rendering.TextStyle
+Laniakea.Rendering.TextStyle.const Caption : Laniakea.Rendering.TextStyle
+Laniakea.Rendering.TextStyle.const Title : Laniakea.Rendering.TextStyle
+Laniakea.Rendering.Tooltip.static Show(System.String text) -> System.Void
+Laniakea.RuntimeIdentity.AppId : System.String { get; init; }
+Laniakea.RuntimeIdentity.DataMarkerName : System.String { get; init; }
+Laniakea.RuntimeIdentity.DialogsEnvironmentVariable : System.String { get; init; }
+Laniakea.RuntimeIdentity.ErrorLogFileName : System.String { get; init; }
+Laniakea.RuntimeIdentity.InstanceKey : System.String { get; init; }
+Laniakea.RuntimeIdentity.LocalAppDataFolder : System.String { get; init; }
+Laniakea.RuntimeIdentity.MutexPrefix : System.String { get; init; }
+Laniakea.RuntimeIdentity.PicturePrefix : System.String { get; init; }
+Laniakea.RuntimeIdentity.PipePrefix : System.String { get; init; }
+Laniakea.RuntimeIdentity.SettingsFileName : System.String { get; init; }
+Laniakea.RuntimeIdentity.ShippedManifestName : System.String { get; init; }
+Laniakea.RuntimeIdentity.WindowClassPrefix : System.String { get; init; }
+Laniakea.RuntimeIdentity.WriteProbePrefix : System.String { get; init; }
+Laniakea.RuntimeIdentity.ctor()
+Laniakea.Saved<T>.Default : T { get; }
+Laniakea.Saved<T>.Key : System.String { get; }
+Laniakea.Saved<T>.Value : T { get; set; }
+Laniakea.SavedAsAttribute.Name : System.String { get; }
+Laniakea.SavedAsAttribute.ctor(System.String name)
+Laniakea.SavedAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.SavedAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ScreenCorner.const BottomLeft : Laniakea.ScreenCorner
+Laniakea.ScreenCorner.const BottomRight : Laniakea.ScreenCorner
+Laniakea.ScreenCorner.const Custom : Laniakea.ScreenCorner
+Laniakea.ScreenCorner.const TopLeft : Laniakea.ScreenCorner
+Laniakea.ScreenCorner.const TopRight : Laniakea.ScreenCorner
+Laniakea.SectionAttribute.Collapsed : System.Boolean { get; set; }
+Laniakea.SectionAttribute.Column : System.Int32 { get; set; }
+Laniakea.SectionAttribute.EnableIf : System.String { get; set; }
+Laniakea.SectionAttribute.Icon : Laniakea.Icon { get; set; }
+Laniakea.SectionAttribute.IconName : System.String { get; set; }
+Laniakea.SectionAttribute.Line : System.Int32 { get; }
+Laniakea.SectionAttribute.ShowIf : System.String { get; set; }
+Laniakea.SectionAttribute.Title : System.String { get; }
+Laniakea.SectionAttribute.ctor(System.String title, System.Int32 line = 0, System.String file = "")
+Laniakea.SeparatorAttribute.Line : System.Int32 { get; }
+Laniakea.SeparatorAttribute.Title : System.String { get; }
+Laniakea.SeparatorAttribute.ctor(System.String title = "", System.Int32 line = 0, System.String file = "")
+Laniakea.Setting<TValue>.Name : System.String { get; }
+Laniakea.Setting<TValue>.Set(TValue value) -> System.Void
+Laniakea.Setting<TValue>.ToString() -> System.String
+Laniakea.Setting<TValue>.Value : TValue { get; }
+Laniakea.Setting<TValue>.Watch(System.Action<TValue> handler) -> System.IDisposable
+Laniakea.SettingChange.Name : System.String { get; init; }
+Laniakea.SettingChange.NewValue : System.Object { get; init; }
+Laniakea.SettingChange.OldValue : System.Object { get; init; }
+Laniakea.SettingChange.Reason : Laniakea.ChangeReason { get; init; }
+Laniakea.SettingChange.ToString() -> System.String
+Laniakea.SettingChange.ctor(System.String name, System.Object oldValue, System.Object newValue, Laniakea.ChangeReason reason)
+Laniakea.Shared<T>.Age : System.TimeSpan { get; }
+Laniakea.Shared<T>.Latest : T { get; }
+Laniakea.Shared<T>.Publish(T value) -> System.Void
+Laniakea.Shared<T>.ctor(T initial)
+Laniakea.SliderAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.SliderAttribute.Format : System.String { get; set; }
+Laniakea.SliderAttribute.Max : System.Single { get; }
+Laniakea.SliderAttribute.Min : System.Single { get; }
+Laniakea.SliderAttribute.Step : System.Single { get; set; }
+Laniakea.SliderAttribute.Suffix : System.String { get; set; }
+Laniakea.SliderAttribute.ctor(System.Single min, System.Single max, System.Int32 line = 0, System.String file = "")
+Laniakea.SliderRange.<Clone>$() -> Laniakea.SliderRange
+Laniakea.SliderRange.Deconstruct(out System.Single Min, out System.Single Max, out System.Single Step, out System.String Format, out System.String Suffix) -> System.Void
+Laniakea.SliderRange.Equals(Laniakea.SliderRange other) -> System.Boolean
+Laniakea.SliderRange.Equals(System.Object obj) -> System.Boolean
+Laniakea.SliderRange.Format : System.String { get; init; }
+Laniakea.SliderRange.GetHashCode() -> System.Int32
+Laniakea.SliderRange.Max : System.Single { get; init; }
+Laniakea.SliderRange.Min : System.Single { get; init; }
+Laniakea.SliderRange.Number(System.Single value) -> System.String
+Laniakea.SliderRange.Snap(System.Single value) -> System.Single
+Laniakea.SliderRange.Step : System.Single { get; init; }
+Laniakea.SliderRange.Suffix : System.String { get; init; }
+Laniakea.SliderRange.Text(System.Single value) -> System.String
+Laniakea.SliderRange.ToString() -> System.String
+Laniakea.SliderRange.TryParse(System.String text, out System.Single value) -> System.Boolean
+Laniakea.SliderRange.ctor(System.Single Min, System.Single Max, System.Single Step, System.String Format, System.String Suffix)
+Laniakea.SliderStyle.<Clone>$() -> Laniakea.SliderStyle
+Laniakea.SliderStyle.Equals(Laniakea.SliderStyle other) -> System.Boolean
+Laniakea.SliderStyle.Equals(System.Object obj) -> System.Boolean
+Laniakea.SliderStyle.GetHashCode() -> System.Int32
+Laniakea.SliderStyle.RailHeight : System.Single { get; init; }
+Laniakea.SliderStyle.ThumbGlowRadius : System.Single { get; init; }
+Laniakea.SliderStyle.ThumbHoverRadius : System.Single { get; init; }
+Laniakea.SliderStyle.ThumbRadius : System.Single { get; init; }
+Laniakea.SliderStyle.ToString() -> System.String
+Laniakea.SliderStyle.TrackWidth : System.Single { get; init; }
+Laniakea.SliderStyle.ctor()
+Laniakea.SliderView.static Draw(Laniakea.ControlContext context, Laniakea.SliderRange range, ref System.Single value, Laniakea.Rendering.TextCache<System.Single> text) -> System.Void
+Laniakea.Sound.Master : System.Single { get; set; }
+Laniakea.Sound.static Play(System.String path, System.Single volume = 1) -> System.Void
+Laniakea.Sound.static Preload(System.String path) -> System.Void
+Laniakea.Sound.static StopAll() -> System.Void
+Laniakea.TabAttribute.Line : System.Int32 { get; }
+Laniakea.TabAttribute.Name : System.String { get; }
+Laniakea.TabAttribute.ctor(System.String name, System.Int32 line = 0, System.String file = "")
+Laniakea.TableColumn<T>.AlignRight : System.Boolean { get; init; }
+Laniakea.TableColumn<T>.SortBy : System.Func<T, System.IComparable> { get; init; }
+Laniakea.TableColumn<T>.Text : System.Func<T, System.String> { get; init; }
+Laniakea.TableColumn<T>.Title : System.String { get; init; }
+Laniakea.TableColumn<T>.Width : System.Single { get; init; }
+Laniakea.TableColumn<T>.ctor(System.String title, System.Func<T, System.String> text)
+Laniakea.TextAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.TextAttribute.Lines : System.Int32 { get; set; }
+Laniakea.TextAttribute.MaxLength : System.Int32 { get; set; }
+Laniakea.TextAttribute.Placeholder : System.String { get; set; }
+Laniakea.TextAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.TextListAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.TextListAttribute.MaxItems : System.Int32 { get; set; }
+Laniakea.TextListAttribute.MaxLength : System.Int32 { get; set; }
+Laniakea.TextListAttribute.Placeholder : System.String { get; set; }
+Laniakea.TextListAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.Theme.<Clone>$() -> Laniakea.Theme
+Laniakea.Theme.Accent : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Accent2 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Accent2Line : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.AccentGlow : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.AccentLine : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.AccentTint : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.AccentTintStrong : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.AnimationSpeed : System.Single { get; init; }
+Laniakea.Theme.BadgeHeight : System.Single { get; init; }
+Laniakea.Theme.BadgeRadius : System.Single { get; init; }
+Laniakea.Theme.Base : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.BodyFontSize : System.Single { get; init; }
+Laniakea.Theme.BrandHeight : System.Single { get; init; }
+Laniakea.Theme.BreadcrumbTop : System.Single { get; init; }
+Laniakea.Theme.ButtonHeight : System.Single { get; init; }
+Laniakea.Theme.CaptionFontSize : System.Single { get; init; }
+Laniakea.Theme.CardHeaderHeight : System.Single { get; init; }
+Laniakea.Theme.CardHighlight : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.CardIconSize : System.Single { get; init; }
+Laniakea.Theme.CardPaddingBottom : System.Single { get; init; }
+Laniakea.Theme.CardPaddingX : System.Single { get; init; }
+Laniakea.Theme.CardRadius : System.Single { get; init; }
+Laniakea.Theme.CloseButtonMargin : System.Single { get; init; }
+Laniakea.Theme.CloseButtonSize : System.Single { get; init; }
+Laniakea.Theme.ColumnGap : System.Single { get; init; }
+Laniakea.Theme.CompactHeadingHeight : System.Single { get; init; }
+Laniakea.Theme.ControlWidth : System.Single { get; init; }
+Laniakea.Theme.Danger : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.DragStripHeight : System.Single { get; init; }
+Laniakea.Theme.Dropdown : Laniakea.DropdownStyle { get; init; }
+Laniakea.Theme.Equals(Laniakea.Theme other) -> System.Boolean
+Laniakea.Theme.Equals(System.Object obj) -> System.Boolean
+Laniakea.Theme.FrameHighlight : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.FrameRadius : System.Single { get; init; }
+Laniakea.Theme.GetHashCode() -> System.Int32
+Laniakea.Theme.GroupGap : System.Single { get; init; }
+Laniakea.Theme.GroupLabelGap : System.Single { get; init; }
+Laniakea.Theme.GroupLabelHeight : System.Single { get; init; }
+Laniakea.Theme.Hover : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.HoverStrong : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Ink : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Ink2 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Ink3 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.ItemInset : System.Single { get; init; }
+Laniakea.Theme.LeftColumnWidth : System.Single { get; init; }
+Laniakea.Theme.Line : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Line2 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.ListIndent : System.Single { get; init; }
+Laniakea.Theme.Mint : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.NavIconSize : System.Single { get; init; }
+Laniakea.Theme.NavItemGap : System.Single { get; init; }
+Laniakea.Theme.NavItemHeight : System.Single { get; init; }
+Laniakea.Theme.NavTop : System.Single { get; init; }
+Laniakea.Theme.PageTitleTop : System.Single { get; init; }
+Laniakea.Theme.PanelPadding : System.Single { get; init; }
+Laniakea.Theme.PanelTitleHeight : System.Single { get; init; }
+Laniakea.Theme.Popup : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.ProfileCardHeight : System.Single { get; init; }
+Laniakea.Theme.Rail : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.RailHover : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.RowGap : System.Single { get; init; }
+Laniakea.Theme.RowHeight : System.Single { get; init; }
+Laniakea.Theme.Scrim : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.ScrollBarWidth : System.Single { get; init; }
+Laniakea.Theme.ScrollStep : System.Single { get; init; }
+Laniakea.Theme.SearchHeight : System.Single { get; init; }
+Laniakea.Theme.SearchTop : System.Single { get; init; }
+Laniakea.Theme.SectionGap : System.Single { get; init; }
+Laniakea.Theme.Sidebar : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.SidebarBottom : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.SidebarPadding : System.Single { get; init; }
+Laniakea.Theme.SidebarPaddingY : System.Single { get; init; }
+Laniakea.Theme.SidebarTop : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.SidebarWidth : System.Single { get; init; }
+Laniakea.Theme.Slider : Laniakea.SliderStyle { get; init; }
+Laniakea.Theme.SmallIconSize : System.Single { get; init; }
+Laniakea.Theme.Surface : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Surface2 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.Surface3 : System.Numerics.Vector4 { get; init; }
+Laniakea.Theme.TitleFontSize : System.Single { get; init; }
+Laniakea.Theme.ToString() -> System.String
+Laniakea.Theme.Toggle : Laniakea.ToggleStyle { get; init; }
+Laniakea.Theme.TopBarHeight : System.Single { get; init; }
+Laniakea.Theme.WindowHeight : System.Single { get; init; }
+Laniakea.Theme.WindowRadius : System.Single { get; init; }
+Laniakea.Theme.WindowWidth : System.Single { get; init; }
+Laniakea.Theme.WithAccent(System.Numerics.Vector4 accent) -> Laniakea.Theme
+Laniakea.Theme.WorkspacePaddingBottom : System.Single { get; init; }
+Laniakea.Theme.WorkspacePaddingTop : System.Single { get; init; }
+Laniakea.Theme.WorkspacePaddingX : System.Single { get; init; }
+Laniakea.Theme.ZonePicker : Laniakea.ZonePickerStyle { get; init; }
+Laniakea.Theme.ctor()
+Laniakea.Theme.static Rgb(System.UInt32 rgb, System.Single alpha = 1) -> System.Numerics.Vector4
+Laniakea.ThemePageParts.const All : Laniakea.ThemePageParts
+Laniakea.ThemePageParts.const Background : Laniakea.ThemePageParts
+Laniakea.ThemePageParts.const Colours : Laniakea.ThemePageParts
+Laniakea.ThemePageParts.const None : Laniakea.ThemePageParts
+Laniakea.ThemePageParts.const Overlay : Laniakea.ThemePageParts
+Laniakea.ThemePageParts.const Size : Laniakea.ThemePageParts
+Laniakea.Themes.Dark : Laniakea.Theme { get; }
+Laniakea.TimeAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.TimeAttribute.Seconds : System.Boolean { get; set; }
+Laniakea.TimeAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ToggleAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ToggleAttribute.Hotkey : Laniakea.Key { get; set; }
+Laniakea.ToggleAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ToggleStyle.<Clone>$() -> Laniakea.ToggleStyle
+Laniakea.ToggleStyle.Equals(Laniakea.ToggleStyle other) -> System.Boolean
+Laniakea.ToggleStyle.Equals(System.Object obj) -> System.Boolean
+Laniakea.ToggleStyle.GetHashCode() -> System.Int32
+Laniakea.ToggleStyle.GlowSize : System.Single { get; init; }
+Laniakea.ToggleStyle.Height : System.Single { get; init; }
+Laniakea.ToggleStyle.KnobRadius : System.Single { get; init; }
+Laniakea.ToggleStyle.ToString() -> System.String
+Laniakea.ToggleStyle.Width : System.Single { get; init; }
+Laniakea.ToggleStyle.ctor()
+Laniakea.Ui.Button(System.String text, Laniakea.ButtonStyle style, System.String id = null) -> System.Boolean
+Laniakea.Ui.Button(System.String text, System.Action onClick, System.String id = null) -> System.Boolean
+Laniakea.Ui.Button(System.String text, System.String id = null) -> System.Boolean
+Laniakea.Ui.Card(System.String title, System.Action<Laniakea.Ui> body, System.String id = null) -> System.Void
+Laniakea.Ui.Color(System.String label, ref System.Numerics.Vector4 value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Columns(System.Action<Laniakea.Ui> left, System.Action<Laniakea.Ui> right) -> System.Void
+Laniakea.Ui.ContextMenu(System.String id, System.Collections.Generic.IReadOnlyList<System.String> items) -> System.Int32
+Laniakea.Ui.Cursor : System.Numerics.Vector2 { get; }
+Laniakea.Ui.Date(System.String label, ref System.DateOnly value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Dropdown(System.String label, ref System.Int32 selected, System.Collections.Generic.IReadOnlyList<System.String> options, System.String id = null) -> System.Boolean
+Laniakea.Ui.Dropdown<TEnum>(System.String label, ref TEnum value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Graph(System.String label, Laniakea.History values, System.Single min = NaN, System.Single max = NaN, System.Single height = 60, System.String format = "0", System.String suffix = "", System.String id = null) -> System.Void
+Laniakea.Ui.Graph(System.String label, System.ReadOnlySpan<System.Single> values, System.Single min = NaN, System.Single max = NaN, System.Single height = 60, System.String format = "0", System.String suffix = "", System.String id = null) -> System.Void
+Laniakea.Ui.Keybind(System.String label, ref Laniakea.Key value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Next(System.Single height) -> Laniakea.Rendering.Rect
+Laniakea.Ui.Number(System.String label, ref System.Int32 value, System.Int32 min = -2147483648, System.Int32 max = 2147483647, System.Int32 step = 1, System.String suffix = "", System.String id = null) -> System.Boolean
+Laniakea.Ui.Number(System.String label, ref System.Single value, System.Single min = -3.4028235E+38, System.Single max = 3.4028235E+38, System.Single step = 1, System.String format = null, System.String suffix = "", System.String id = null) -> System.Boolean
+Laniakea.Ui.Painter : Laniakea.Rendering.Painter { get; }
+Laniakea.Ui.Picture(System.String path, System.Single height, System.Single radius = 6) -> System.Void
+Laniakea.Ui.Row(System.String label, System.Single height = 0) -> Laniakea.Rendering.Rect
+Laniakea.Ui.Same() -> System.Void
+Laniakea.Ui.Slider(System.String label, Laniakea.Saved<System.Single> value, System.Single min, System.Single max, System.Single step = 0, System.String format = null, System.String suffix = "", System.String id = null) -> System.Boolean
+Laniakea.Ui.Slider(System.String label, ref System.Int32 value, System.Int32 min, System.Int32 max, System.String suffix = "", System.String id = null) -> System.Boolean
+Laniakea.Ui.Slider(System.String label, ref System.Single value, System.Single min, System.Single max, System.Single step = 0, System.String format = null, System.String suffix = "", System.String id = null) -> System.Boolean
+Laniakea.Ui.Spacer(System.Single height = 8) -> System.Void
+Laniakea.Ui.Table<T>(System.String id, System.Collections.Generic.IReadOnlyList<T> rows, System.Collections.Generic.IReadOnlyList<Laniakea.TableColumn<T>> columns, ref System.Int32 selected, System.Int32 visibleRows = 8) -> System.Boolean
+Laniakea.Ui.Text(System.String text, Laniakea.Rendering.TextStyle style = Body, System.Nullable<System.Numerics.Vector4> colour = null) -> System.Void
+Laniakea.Ui.TextArea(System.String label, ref System.String value, System.Int32 lines = 4, System.String placeholder = "", System.Int32 maxLength = 1000, System.String id = null) -> System.Boolean
+Laniakea.Ui.TextBox(System.String label, ref System.String value, System.String placeholder = "", System.Int32 maxLength = 64, System.String id = null) -> System.Boolean
+Laniakea.Ui.Theme : Laniakea.Theme { get; }
+Laniakea.Ui.Time(System.String label, ref System.TimeOnly value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Toggle(System.String label, Laniakea.Saved<System.Boolean> value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Toggle(System.String label, ref System.Boolean value, System.String id = null) -> System.Boolean
+Laniakea.Ui.Tree(System.String label, System.Boolean openAtFirst = False, System.String id = null) -> System.Boolean
+Laniakea.Ui.TreeEnd() -> System.Void
+Laniakea.Ui.Width : System.Single { get; }
+Laniakea.UserProfile.Name : System.String { get; set; }
+Laniakea.UserProfile.Picture : System.String { get; set; }
+Laniakea.UserProfile.Tagline : System.String { get; set; }
+Laniakea.UserProfile.ctor()
+Laniakea.VolumeAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.VolumeAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.Zone.const Arms : Laniakea.Zone
+Laniakea.Zone.const Chest : Laniakea.Zone
+Laniakea.Zone.const Head : Laniakea.Zone
+Laniakea.Zone.const Legs : Laniakea.Zone
+Laniakea.Zone.const Neck : Laniakea.Zone
+Laniakea.Zone.const Pelvis : Laniakea.Zone
+Laniakea.Zone.const Stomach : Laniakea.Zone
+Laniakea.ZonePickerAttribute.CreateControl(System.Type valueType) -> Laniakea.Control
+Laniakea.ZonePickerAttribute.Zones : Laniakea.Zone[] { get; set; }
+Laniakea.ZonePickerAttribute.ctor(System.Int32 line = 0, System.String file = "")
+Laniakea.ZonePickerStyle.<Clone>$() -> Laniakea.ZonePickerStyle
+Laniakea.ZonePickerStyle.BodyFill : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.BodyLine : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.Equals(Laniakea.ZonePickerStyle other) -> System.Boolean
+Laniakea.ZonePickerStyle.Equals(System.Object obj) -> System.Boolean
+Laniakea.ZonePickerStyle.Frame : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.GetHashCode() -> System.Int32
+Laniakea.ZonePickerStyle.Ground : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.Guide : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.LimbFill : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.LimbHot : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.LimbSelected : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.PlateHot : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.PlateSelected : System.Numerics.Vector4 { get; init; }
+Laniakea.ZonePickerStyle.ToString() -> System.String
+Laniakea.ZonePickerStyle.ctor()
+abstract class Laniakea.Control
+abstract class Laniakea.Control<T> : Laniakea.Control
+abstract class Laniakea.ControlAttribute : System.Attribute
+abstract class Laniakea.ControlAttribute<TControl> : Laniakea.ControlAttribute
+enum Laniakea.BindMode : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.ButtonStyle : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.ChangeReason : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.ErrorDialog : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Glyphs : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Icon : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Key : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.LogLevel : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.MenuParts : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.MouseButton : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.NoticeKind : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Rendering.Align : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Rendering.Corners : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Rendering.Direction : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Rendering.TextStyle : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.ScreenCorner : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.ThemePageParts : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+enum Laniakea.Zone : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+interface Laniakea.ILaniakeaApp
+interface Laniakea.ILaniakeaAware
+interface Laniakea.ILaniakeaBackend
+sealed class Laniakea.Bind
+sealed class Laniakea.ButtonAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ButtonPress
+sealed class Laniakea.ColorAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ConfigCodes
+sealed class Laniakea.ConfigResult
+sealed class Laniakea.DateAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.DropdownAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.DropdownStyle : System.IEquatable<Laniakea.DropdownStyle>
+sealed class Laniakea.FontFiles
+sealed class Laniakea.Generated.ShapeMember
+sealed class Laniakea.History
+sealed class Laniakea.KeyWatcher
+sealed class Laniakea.KeybindAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.LabelAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.LaniakeaApp<TSettings> : Laniakea.ILaniakeaApp, System.IDisposable
+sealed class Laniakea.LaniakeaBridge : System.IDisposable
+sealed class Laniakea.LaniakeaError
+sealed class Laniakea.LaniakeaFrame
+sealed class Laniakea.LaniakeaLog
+sealed class Laniakea.LaniakeaOptions
+sealed class Laniakea.ListOfAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.LogEntry
+sealed class Laniakea.NotSavedAttribute : System.Attribute
+sealed class Laniakea.NotSharedAttribute : System.Attribute
+sealed class Laniakea.NumberAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.PageAttribute : System.Attribute
+sealed class Laniakea.PageList
+sealed class Laniakea.Panel
+sealed class Laniakea.PanelList
+sealed class Laniakea.PictureAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ProfileAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ProgressAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.Rendering.TextCache<T>
+sealed class Laniakea.RuntimeIdentity
+sealed class Laniakea.Saved<T>
+sealed class Laniakea.SavedAsAttribute : System.Attribute
+sealed class Laniakea.SavedAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.SectionAttribute : System.Attribute
+sealed class Laniakea.SeparatorAttribute : System.Attribute
+sealed class Laniakea.Setting<TValue>
+sealed class Laniakea.SettingChange
+sealed class Laniakea.Shared<T>
+sealed class Laniakea.SliderAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.SliderRange : System.IEquatable<Laniakea.SliderRange>
+sealed class Laniakea.SliderStyle : System.IEquatable<Laniakea.SliderStyle>
+sealed class Laniakea.TabAttribute : System.Attribute
+sealed class Laniakea.TableColumn<T>
+sealed class Laniakea.TextAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.TextListAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.Theme : System.IEquatable<Laniakea.Theme>
+sealed class Laniakea.TimeAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ToggleAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ToggleStyle : System.IEquatable<Laniakea.ToggleStyle>
+sealed class Laniakea.Ui
+sealed class Laniakea.UserProfile
+sealed class Laniakea.VolumeAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ZonePickerAttribute : Laniakea.ControlAttribute
+sealed class Laniakea.ZonePickerStyle : System.IEquatable<Laniakea.ZonePickerStyle>
+static class Laniakea.ButtonView
+static class Laniakea.Clipboard
+static class Laniakea.CustomIcons
+static class Laniakea.DropdownView
+static class Laniakea.Generated.LaniakeaShapes
+static class Laniakea.Keys
+static class Laniakea.LaniakeaMenu
+static class Laniakea.Mouse
+static class Laniakea.Pictures
+static class Laniakea.Rendering.Anim
+static class Laniakea.Rendering.Tooltip
+static class Laniakea.SliderView
+static class Laniakea.Sound
+static class Laniakea.Themes
+struct Laniakea.ControlContext
+struct Laniakea.DrawContext
+struct Laniakea.DrawContext.ClipScope : System.IDisposable
+struct Laniakea.PopupContext
+struct Laniakea.Rendering.Painter
+struct Laniakea.Rendering.Rect : System.IEquatable<Laniakea.Rendering.Rect>

@@ -1,0 +1,90 @@
+---
+title: Nested settings
+description: "A [Page] or [Section] on a member whose type is a class: that class's members become a page or card, saved as Aim.Fov."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+
+# Nested settings
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Model/Nested.cs</code>, <code>src/Laniakea/Model/MenuModel.cs</code> · category: structure</p>
+
+A big settings class can be split into smaller classes. Put `[Section]` or
+`[Page]` on a member whose type is a class: its members become the rows of
+that card or page, exactly as if they were written in place. Each class stays
+short, and the same class can be used twice.
+
+```csharp
+public sealed class AimSettings
+{
+    [Toggle]                              public bool  On;
+    [Slider(0, 180, ShowIf = nameof(On))] public float Fov = 42;
+    [Keybind]                             public Bind  Key = new(Key.Mouse2, BindMode.Hold);
+}
+
+public sealed class Settings
+{
+    [Page("Combat", Icon = Icon.Crosshair)]
+    [Section("Aim")]                  public AimSettings Aim = new();
+    [Section("Trigger", Column = 1)]  public AimSettings Trigger = new();
+
+    [Page("Visuals")]
+    [Section("ESP")]
+    [Toggle(Label = "ESP")]           public bool Esp = true;
+}
+```
+
+The Combat page gets two cards with the same three rows. Your code reads
+`settings.Aim.Fov` and `settings.Trigger.Fov`.
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Section(</K> <P>title</P> <K>)] public</K> <P>Class</P> <P>member</P> <K>= new();</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Page(</K> <P>name</P> <K>)] public</K> <P>Class</P> <P>member</P> <K>= new();</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="title / name">The card heading or page name, as on <code>[Section]</code> and <code>[Page]</code>. All their properties work.</Def>
+  <Def name="Class">Any class (not <code>string</code>) with Laniakea UI attributes on its members. A field or a property.</Def>
+  <Def name="member">The member holding the object. It must not be <code>null</code>.</Def>
+</SyntaxDefs>
+
+(1) The class's members become one card. (2) The class's members start a new
+page; a `[Section]` inside the class then starts cards on that page.
+
+## Names
+
+Rows inside a nested class are named `Member.Inner`:
+
+| Where | Name |
+|---|---|
+| Settings file, configs, share codes | `"Aim.Fov"` |
+| `menu.Set("Aim.Fov", 30f)`, `menu.Watch("Aim.Fov", …)` | `"Aim.Fov"` |
+| `SettingChange.Name` | `"Aim.Fov"` |
+| Bridge: `link.Get("Aim.Fov", 0f)` | `"Aim.Fov"` |
+| `ShowIf`, `EnableIf`, `OnChange`, `OptionsOf` inside the class | the inner name (`nameof(On)`) |
+
+Renaming or moving a member changes its saved name. Keep users' values with
+`[SavedAs]` or [`OnMigrate`](../features/saving.mdx#renaming-and-migrating).
+
+## Behaviour
+
+- The nested object is read when the menu is built. Replacing it later
+  (`settings.Aim = new AimSettings()`) is fine: rows, conditions and
+  `OnChange` follow the new object.
+- Setting the member to `null` while the menu runs is not an error, but
+  nothing reaches the object any more: `menu.Set("Aim.Fov", 30f)` does
+  nothing and doesn't throw. Give it a new object again to go on.
+- The card ends with the nested class. Rows of the outer class that follow
+  without a new `[Section]` go into an untitled card.
+- Classes can nest inside each other up to 8 levels deep.
+
+## Errors at start-up
+
+- A `null` member: "Settings.Aim is null. Give it a value, for example "= new()"."
+- Deeper than 8 levels: "settings classes are nested more than 8 deep. Is a class holding itself?"
+
+## See also
+
+- [`[Section]`](./section.mdx) · [`[Page]`](./page.mdx) · [Saving](../features/saving.mdx)

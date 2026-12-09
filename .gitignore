@@ -1,0 +1,24 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+settings*.json
+error.log
+.app-data
+.app-shipped
+app-avatar.*
+app-background.*
+try/
+
+# release.ps1 package output
+/packages/
+
+# Phase 0: archived working consumer builds (binaries, not source)
+/baseline/
+
+tests/Laniakea.Tests/*.received.txt
+/release/
+# Local AOT publish output
+/aot/
+TestResults/

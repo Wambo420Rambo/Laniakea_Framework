@@ -1,0 +1,52 @@
+<Project>
+
+  <!--
+    One version for Laniakea, Laniakea.Bridge and Laniakea.Templates. release.ps1 raises it
+    (and the template's default in template.json) on every release: NuGet caches
+    a version forever, so new contents under an old number are ignored.
+  -->
+  <PropertyGroup>
+    <LaniakeaVersion>1.0.0</LaniakeaVersion>
+    <Authors>Laniakea UI contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 Laniakea UI contributors</Copyright>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <Deterministic>true</Deterministic>
+
+    <!-- The official identity. A rebrand is a fork with its own feed. -->
+    <LaniakeaMenuAssemblyName Condition="'$(LaniakeaMenuAssemblyName)' == ''">Laniakea</LaniakeaMenuAssemblyName>
+    <LaniakeaBridgeAssemblyName Condition="'$(LaniakeaBridgeAssemblyName)' == ''">Laniakea.Bridge</LaniakeaBridgeAssemblyName>
+    <LaniakeaProduct Condition="'$(LaniakeaProduct)' == ''">Laniakea UI</LaniakeaProduct>
+    <LaniakeaCompany Condition="'$(LaniakeaCompany)' == ''">Laniakea UI contributors</LaniakeaCompany>
+    <LaniakeaTitle Condition="'$(LaniakeaTitle)' == ''">Laniakea UI</LaniakeaTitle>
+    <LaniakeaBridgeTitle Condition="'$(LaniakeaBridgeTitle)' == ''">Laniakea.Bridge</LaniakeaBridgeTitle>
+
+    <!-- No commit hash in InformationalVersion: a build fingerprint that says nothing about the product. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <!-- Source paths in PDBs and [CallerFilePath] become /_/..., not this machine's folder. -->
+    <LaniakeaRepoRoot>$(MSBuildThisFileDirectory)</LaniakeaRepoRoot>
+  </PropertyGroup>
+
+  <!--
+    nuget.org metadata. The official repository is the default, and the release
+    workflow (.github/workflows/release.yml) can override it with
+    -p:LaniakeaRepositoryUrl=https://github.com/<owner>/<repo>.
+  -->
+  <PropertyGroup>
+    <RepositoryUrl Condition="'$(LaniakeaRepositoryUrl)' != ''">$(LaniakeaRepositoryUrl)</RepositoryUrl>
+    <RepositoryUrl Condition="'$(RepositoryUrl)' == ''">https://github.com/Wambo420Rambo/Laniakea_Framework</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl Condition="'$(PackageProjectUrl)' == ''">$(RepositoryUrl)</PackageProjectUrl>
+    <PackageReleaseNotes Condition="'$(PackageReleaseNotes)' == ''">$(RepositoryUrl)/blob/main/CHANGELOG.md</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <!-- The package icon (128x128 PNG). -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)assets/icon.png')">
+    <PackageIcon>icon.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)assets/icon.png')">
+    <None Include="$(MSBuildThisFileDirectory)assets/icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>

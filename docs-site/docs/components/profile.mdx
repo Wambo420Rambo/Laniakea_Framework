@@ -1,0 +1,61 @@
+---
+title: "[Profile]"
+description: "[Profile] edits a UserProfile (name, tagline, picture) and shows it at the bottom of the sidebar."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ProfileDemo} from '@site/src/components/moreDemos';
+
+# `[Profile]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Profile/ProfileAttribute.cs</code> · category: composite</p>
+
+Who is using the menu: a name, a short line under it, and a picture. The
+editor fills its card, and the first `[Profile]` in the class is also shown
+as a card at the bottom of the sidebar; clicking that card opens the editor.
+
+## Live demo
+
+Change the name and tagline, or choose a picture: the sidebar card on the
+right follows. (The real *Choose picture* opens a file dialog.)
+
+<ProfileDemo />
+
+```csharp
+[Page("Profile", Group = "Settings", Icon = Icon.User)]
+[Section("Profile", Icon = Icon.User)]
+[Profile] public UserProfile Profile = new() { Name = "operator" };
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Profile]</K> <K>public UserProfile</K> <P>name</P> <K>= new()</K> <K>{'{'}</K> <P opt>initialiser</P> <K>{'};'}</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="initialiser">Starting values: <code>Name = "operator"</code>, <code>Tagline = "…"</code>.</Def>
+</SyntaxDefs>
+
+(1) A profile editor; takes the [common properties](./index.mdx#common-properties).
+
+## `UserProfile`
+
+| Member | Type | Default | Meaning |
+|---|---|---|---|
+| `Name` | `string` | `"operator"` | The user's name. |
+| `Tagline` | `string` | `"local · session"` | The smaller line under the name. |
+| `Picture` | `string?` | `null` | A file next to the exe (a picked picture is copied there as `app-avatar.png`), a full path, or `null` for the default avatar. |
+
+## Behaviour
+
+- The editor shows the picture on the left, name and tagline on the right,
+  then *Choose picture* and *Remove*.
+- It fills its card: put it first in its own section.
+- A `null` name or tagline from an edited file becomes an empty string.
+- Attribute-only: there is no code-page version.
+
+## See also
+
+- [`[Picture]`](./picture.mdx)

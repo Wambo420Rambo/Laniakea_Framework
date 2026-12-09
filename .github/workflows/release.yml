@@ -1,0 +1,160 @@
+# Publishes a release: build, test, pack, push to nuget.org, GitHub release.
+#
+# Starts when a version tag is pushed (git push origin v1.0.0). release.ps1
+# makes that tag locally; this workflow packs the tagged commit again on GitHub.
+# Run it by hand (Actions > Release > Run workflow) to build, test and pack without
+# publishing: the packages are then only kept as a workflow artifact.
+#
+# NuGet Trusted Publishing (no long-lived API key):
+#   1. nuget.org > username > Trusted Publishing > Add policy:
+#      Repository Owner: Wambo420Rambo
+#      Repository:       Laniakea_Framework
+#      Workflow File:    release.yml
+#      Environment:      nuget
+#      Scopes:           Push new packages and package versions, pattern Laniakea*
+#   2. Optional: create the environment "nuget" (Settings > Environments) with
+#      yourself as required reviewer, so every publish waits for your click.
+# The publish job requests a one-hour API key with GitHub OIDC right before it
+# pushes; nothing long-lived is stored. The nuget.org username is public, so it
+# is set directly in the login step.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled half-way through a push.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  build:
+    name: Build, test and pack
+    runs-on: windows-latest   # the menu is net10.0-windows and its tests draw with DX11 (WARP)
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Read the version and check the tag
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match <LaniakeaVersion>$version</LaniakeaVersion> in Directory.Build.props. Make releases with release.ps1."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version"
+
+      - name: Build
+        run: dotnet build Laniakea.slnx -c Release
+
+      - name: Test
+        run: dotnet test --project tests/Laniakea.Tests -c Release --no-build
+
+      - name: Native AOT publish
+        run: >
+          dotnet publish samples/Laniakea.Sample/Laniakea.Sample.csproj
+          -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true
+          -p:StripSymbols=true -o ${{ runner.temp }}/laniakea-aot
+
+      - name: Pack
+        shell: pwsh
+        env:
+          LANIAKEA_RELEASE: '1'   # normalized paths and deterministic binaries
+        run: |
+          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          foreach ($project in 'src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniakea.Templates') {
+            dotnet pack $project -c Release -o packages "-p:LaniakeaRepositoryUrl=$url"
+            if ($LASTEXITCODE -ne 0) { throw "Packing $project failed." }
+          }
+          Get-ChildItem packages
+
+      - name: Release zip (the offline alternative to nuget.org)
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $out = "release/Laniakea-$version"
+          New-Item -ItemType Directory -Force "$out/packages" | Out-Null
+          Copy-Item packages/*.nupkg "$out/packages"
+          Copy-Item packages/*.snupkg "$out/packages"
+          Copy-Item README.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.md $out
+          Copy-Item LICENSES "$out/LICENSES" -Recurse
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $out), "$PWD/release/Laniakea-$version.zip")
+          $hash = (Get-FileHash "release/Laniakea-$version.zip" -Algorithm SHA256).Hash
+          "$hash  Laniakea-$version.zip" | Set-Content "release/Laniakea-$version.zip.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: |
+            packages/*.nupkg
+            packages/*.snupkg
+            release/*.zip
+            release/*.zip.sha256
+          if-no-files-found: error
+
+  template:
+    name: dotnet new laniakea builds
+    runs-on: ubuntu-latest   # tests/template-check.sh is a bash script; EnableWindowsTargeting covers the rest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: bash tests/template-check.sh
+
+  publish:
+    name: Publish to nuget.org and GitHub
+    needs: [build, template]
+    if: github.ref_type == 'tag'   # a manual run only builds
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: write   # create the GitHub release
+      id-token: write   # request the NuGet Trusted Publishing token
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+
+      - name: NuGet login (OIDC -> short-lived API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: Wambo420Rambo
+
+      - name: Push to nuget.org
+        run: |
+          # --skip-duplicate: a re-run after a partial failure pushes only what is missing.
+          dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
+            --title "Laniakea UI $VERSION" \
+            --notes "Install from nuget.org: \`dotnet new install Laniakea.Templates@$VERSION\`, \`dotnet add package Laniakea --version $VERSION\`. Without nuget.org: unzip \`Laniakea-$VERSION.zip\` and follow Installation > Without nuget.org. Changes: CHANGELOG.md." \
+            packages/*.nupkg "packages/*.snupkg" "release/Laniakea-$VERSION.zip" "release/Laniakea-$VERSION.zip.sha256"

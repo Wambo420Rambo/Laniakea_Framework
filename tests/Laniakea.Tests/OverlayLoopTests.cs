@@ -1,0 +1,161 @@
+using Laniakea.Overlay;
+
+namespace Laniakea.Tests;
+
+/// <summary>
+/// Drives <see cref="OverlayLoop"/> with a fake host and clock: no window, no
+/// GPU and no sleeps. This is the seam used by the real overlay tests.
+/// </summary>
+[Trait(TestCategories.Name, TestCategories.Windows)]
+public sealed class OverlayLoopTests
+{
+    private sealed class FakeHost : IOverlayLoopHost
+    {
+        public bool Closing { get; set; }
+        public bool Showing { get; set; } = true;
+        public bool Empty { get; set; }
+        public bool DrawResult { get; set; } = true;
+        public int CloseAfterRender { get; set; } = -1;
+        public int Pumps, Recoveries, Fonts, Follows, Begins, Renders, Draws, Idles;
+        public int Devices = 1; // the first device; RecoverDevice makes a new one after a loss
+        public bool DeviceLost { get; set; }
+        public int FailDraws { get; set; } = -1; // the first N draws fail, then drawing works again
+        public readonly List<float> Deltas = [];
+
+        public void PumpMessages() => Pumps++;
+
+        public void RecoverDevice()
+        {
+            Recoveries++;
+            if (DeviceLost)
+            {
+                DeviceLost = false;
+                Devices++;
+            }
+        }
+
+        public void ApplyFonts() => Fonts++;
+
+        public bool Follow()
+        {
+            Follows++;
+            return Showing;
+        }
+
+        public void BeginFrame(float deltaSeconds)
+        {
+            Begins++;
+            Deltas.Add(deltaSeconds);
+        }
+
+        public void RenderFrame()
+        {
+            Renders++;
+            if (CloseAfterRender >= 0 && Renders >= CloseAfterRender) Closing = true;
+        }
+
+        public bool IsFrameEmpty => Empty;
+
+        public bool DrawFrame()
+        {
+            Draws++;
+            if (FailDraws > 0)
+            {
+                FailDraws--;
+                DeviceLost = true;
+                return false;
+            }
+
+            if (!DrawResult) DeviceLost = true;
+            return DrawResult;
+        }
+
+        public void Idle() => Idles++;
+    }
+
+    private sealed class ManualClock : IOverlayClock
+    {
+        public double Seconds { get; set; }
+        public int Restarts { get; private set; }
+
+        public void Restart() => Restarts++;
+    }
+
+    [Fact]
+    public void Six_hundred_idle_frames_run_without_a_window()
+    {
+        var host = new FakeHost { Showing = false };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(600);
+
+        Assert.Equal(600, loop.Frames);
+        Assert.Equal(600, host.Renders);
+        Assert.Equal(0, loop.Draws);
+        Assert.Equal(600, loop.IdleFrames);
+    }
+
+    [Fact]
+    public void An_empty_frame_is_presented_once_then_skipped()
+    {
+        var host = new FakeHost { Showing = true, Empty = true, DrawResult = true };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(5);
+
+        Assert.Equal(5, loop.Frames);
+        Assert.Equal(1, loop.Draws);
+        Assert.Equal(4, loop.IdleFrames);
+    }
+
+    [Fact]
+    public void A_frame_with_vertices_is_drawn_every_time()
+    {
+        var host = new FakeHost { Showing = true, Empty = false };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(3);
+
+        Assert.Equal(3, loop.Draws);
+        Assert.Equal(0, loop.IdleFrames);
+    }
+
+    [Fact]
+    public void A_lost_device_is_remade_and_the_loop_keeps_drawing()
+    {
+        var host = new FakeHost { Showing = true, Empty = false, FailDraws = 1 };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(4);
+
+        Assert.Equal(4, loop.Frames);
+        Assert.Equal(2, host.Devices); // one failure, one remake
+        Assert.Equal(3, loop.Draws); // the three frames after the failed one
+        Assert.False(host.DeviceLost);
+    }
+
+    [Fact]
+    public void Closing_stops_the_loop_after_the_frame_that_asked()
+    {
+        var host = new FakeHost { CloseAfterRender = 3 };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(600);
+
+        Assert.Equal(3, loop.Frames);
+        Assert.Equal(3, host.Renders);
+    }
+
+    [Fact]
+    public void Delta_time_is_never_zero()
+    {
+        var host = new FakeHost { Showing = false };
+        var clock = new ManualClock { Seconds = 0 };
+        var loop = new OverlayLoop(host, clock);
+
+        loop.Run(2);
+
+        Assert.Equal(2, host.Deltas.Count);
+        Assert.All(host.Deltas, delta => Assert.True(delta >= 1e-5f));
+    }
+}

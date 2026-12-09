@@ -1,0 +1,78 @@
+---
+title: Notifications and sounds
+description: LaniakeaMenu.Notify with NoticeKind, where notifications show, and Sound.Play, Preload, StopAll and Master.
+---
+
+import {NotifyDemo} from '@site/src/components/moreDemos';
+
+# Notifications and sounds
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/LaniakeaMenu.cs</code>, <code>src/Laniakea/Api/NoticeKind.cs</code>, <code>src/Laniakea/Api/Sound.cs</code></p>
+
+A notification is a short message in a corner of the screen for a few
+seconds: "Config saved", "Game connected". It shows over the game whether
+the menu is open or not. Sounds are short clips you play from anywhere.
+
+## Live demo
+
+Type a message, pick a kind and press *Show*. The colour of the marker on the
+left follows the kind.
+
+<NotifyDemo />
+
+```csharp
+LaniakeaMenu.Notify("Config saved", NoticeKind.Success);
+```
+
+## `LaniakeaMenu.Notify`
+
+```csharp
+public static void Notify(string message, NoticeKind kind = NoticeKind.Info);
+```
+
+| `NoticeKind` | Marker |
+|---|---|
+| `Info` | Accent colour. |
+| `Success` | Green. |
+| `Error` | Red. Shown even when the user turned notifications off. |
+
+- Safe from any thread, before or while the menu runs.
+- You set where they show and for how long: `NotificationCorner`,
+  `NotificationSeconds` and `Notifications` (off: only errors) in
+  [`LaniakeaOptions`](./options.mdx#overlay-extras). By default they show bottom
+  right for 3.5 s.
+- With `ThemePage = true` (and its Overlay card), the user can change the
+  corner, the duration (1–10 s) and the size, or turn them off. Your options
+  are the start values.
+- Laniakea UI uses the same notifications itself: errors from your code, a hotkey
+  flipping a toggle ("ESP on"), undo and reset, configs saved and loaded.
+  `MenuParts` without `Notices` turns Laniakea UI's own ones off; errors always show.
+
+## Sounds
+
+```csharp
+Sound.Preload("sounds/hit.wav");          // decode now, so the first play is instant
+Sound.Play("sounds/hit.wav", 0.8f);       // volume × Sound.Master
+```
+
+| Member | Meaning |
+|---|---|
+| `Play(path, volume = 1)` | Plays a WAV or OGG file at `volume` (0 to 1) times `Master`. Never waits; sounds overlap. A file that can't be read shows a notification once. |
+| `Preload(path)` | Reads and decodes the file in the background. |
+| `StopAll()` | Stops every sound that is playing. |
+| `Master` | The volume every sound is multiplied by, 0 to 1. A [`[Volume]`](../components/volume.mdx) row sets it. |
+
+Files are read once and kept, up to about 64 MB of decoded sound; past that
+the sound played longest ago is dropped and read again when it plays next.
+Sounds are silent when there is no audio device.
+
+All sounds are mixed into one stream (48 kHz, stereo) on one audio device,
+which opens with the first sound and closes after 2 s of silence. Other
+sample rates are converted. At most 32 sounds play at once; a new one stops
+the oldest. A sound starts up to about 60 ms after `Play`. When the menu
+closes, playing sounds stop and the sound thread ends; a later `Play` starts
+it again.
+
+## See also
+
+- [`[Volume]`](../components/volume.mdx) · [Log](./log.mdx) · [Themes → The Theme page](./themes.mdx#the-theme-page)

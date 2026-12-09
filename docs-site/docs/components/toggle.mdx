@@ -1,0 +1,104 @@
+---
+title: "[Toggle]"
+description: "[Toggle] draws an on/off switch for a bool member, with an optional rebindable hotkey."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ToggleDemo} from '@site/src/components/demos';
+
+# `[Toggle]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/ToggleAttribute.cs</code> · category: value control</p>
+
+A switch for anything that is simply **on or off**. Put `[Toggle]` on a `bool`
+and the row gets a switch on its right. Give it a `Hotkey` and the feature can
+be flipped from anywhere, even while the menu is closed.
+
+## Live demo
+
+Click the switches, or press **F1** to flip *ESP* with its hotkey. *Show
+names* only makes sense while ESP is on, so it uses `EnableIf`: it stays
+visible but is locked while ESP is off. The box on the right shows what your
+settings object holds.
+
+<ToggleDemo />
+
+```csharp
+[Section("ESP", Icon = Icon.Eye)]
+[Toggle(Label = "ESP", Hotkey = Key.F1, Description = "Draws boxes around players.")]
+public bool Esp;
+
+[Toggle(EnableIf = nameof(Esp))]
+public bool ShowNames = true;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Toggle]</K> <K>public bool</K> <P>name</P> <K>=</K> <P opt>default</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Toggle(</K> <K>Hotkey =</K> <P>key</P> <K>)]</K> <K>public bool</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Toggle(</K> <P>common-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public bool</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="default">The value at start and after Reset. Without it, <code>false</code>.</Def>
+  <Def name="key">A <code>Key</code> that flips the toggle from anywhere, for example <code>Key.F1</code>.</Def>
+  <Def name="common-property">One of the [common properties](./index.mdx#common-properties): <code>Label</code>, <code>Description</code>, <code>ShowIf</code>, <code>EnableIf</code>, <code>OptionsOf</code>, <code>OnChange</code>.</Def>
+</SyntaxDefs>
+
+(1) A plain switch. (2) A switch with a hotkey the user can rebind. (3) Any of
+the common properties, comma-separated, in any order; they combine with (2).
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `bool` | An on/off switch. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Hotkey` | `Key` | `Key.None` | Flips the toggle from anywhere, menu open or not, with a notice ("ESP on"). The user can rebind it from the row. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- A click on the switch flips it on **mouse down**, so it feels instant.
+- A rebound hotkey is saved too, as its own entry named `<member>.hotkey`.
+- When the menu follows a game window, the hotkey only works while the game or
+  the menu is in front, unless `KeysOnlyWhenTargetFocused = false`.
+- A game mod reads the value with `link.Get("Esp", false)`.
+
+## Errors at start-up
+
+- A member that is not a `bool`: "needs a bool member, but it is …".
+
+## Styling
+
+The switch reads `Theme.Toggle`, a `ToggleStyle`:
+
+| Field | Default |
+|---|---|
+| `Width` | 32 |
+| `Height` | 18 |
+| `KnobRadius` | 7 |
+| `GlowSize` | 3 |
+
+```csharp
+Theme = Themes.Dark with { Toggle = Themes.Dark.Toggle with { Width = 36 } };
+```
+
+## On a code page
+
+```csharp
+ui.Toggle("ESP", ref esp);
+```
+
+## See also
+
+- [`[Slider]`](./slider.mdx) · [`[Dropdown]`](./dropdown.mdx)
+- [Common properties](./index.mdx#common-properties)
+- [Custom components](../custom-components/overview.mdx): write your own control.

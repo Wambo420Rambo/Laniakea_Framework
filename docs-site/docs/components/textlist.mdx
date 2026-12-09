@@ -1,0 +1,68 @@
+---
+title: "[TextList]"
+description: "[TextList] edits a List<string>: the row shows the entries, a click opens a list to add and remove them."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {TextListDemo} from '@site/src/components/moreDemos';
+
+# `[TextList]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/TextListAttribute.cs</code> · category: value control</p>
+
+A short list of words: friends to ignore, tags, file names. In the menu the
+row shows the entries ("Alice, Bob +2"); clicking it opens a list where each
+entry has a remove button and *+ Add* opens a box for a new one.
+
+## Live demo
+
+Type a name and press Enter to add it; click ✕ to remove one.
+
+<TextListDemo />
+
+```csharp
+[Section("Friends", Icon = Icon.User)]
+[TextList(Placeholder = "Player name")] public List<string> Friends = ["Alice", "Bob"];
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[TextList]</K> <K>public List&lt;string&gt;</K> <P>name</P> <K>= [];</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[TextList(</K> <P>list-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public List&lt;string&gt;</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="list-property"><code>Placeholder</code>, <code>MaxItems</code>, <code>MaxLength</code>, or one of the [common properties](./index.mdx#common-properties).</Def>
+</SyntaxDefs>
+
+(1) An empty list. (2) With properties.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `List<string>` | Summary in the row, editor in a popup. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Placeholder` | `string` | `""` | Grey hint in the box for a new entry. |
+| `MaxItems` | `int` | `20` | Most entries the list can hold. At least 1. |
+| `MaxLength` | `int` | `32` | Longest entry, in characters. At least 1. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+Attribute-only: there is no `ui.TextList(...)` call.
+
+## Errors at start-up
+
+- A member that is not a `List<string>`.
+- `MaxItems` or `MaxLength` below 1.
+
+## See also
+
+- [`[ListOf]`](./listof.mdx): a list of objects with their own rows.
+- [`[Text]`](./text.mdx)

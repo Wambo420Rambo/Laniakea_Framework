@@ -1,0 +1,62 @@
+using Laniakea.Host;
+
+namespace Laniakea;
+
+// The link to a game mod (Laniakea.Bridge).
+public sealed partial class LaniakeaApp<TSettings>
+{
+    private LaniakeaBridge? _bridge;
+
+    /// <summary>The bridge from <see cref="OpenBridge"/>, or null.</summary>
+    public LaniakeaBridge? Bridge => _bridge;
+
+    /// <summary>
+    /// Opens a link a mod inside the game connects to with
+    /// <c>LaniakeaLink.Connect(name)</c> (the <c>Laniakea.Bridge</c> package). Call it
+    /// once, before or after <see cref="Start"/>. Without a
+    /// <see cref="LaniakeaOptions.Target"/> the overlay follows the connected game's window.
+    /// <code>var bridge = menu.OpenBridge("Bloodshed");
+    /// bridge.GameConnected += () => LaniakeaMenu.Notify("Game connected");</code>
+    /// See <see cref="LaniakeaBridge"/> for what goes over it. The pipe prefix is
+    /// <see cref="RuntimeIdentity.PipePrefix"/>; the compatible default is
+    /// <c>Laniakea.Bridge</c>, which already-compiled plugins use.
+    /// </summary>
+    public LaniakeaBridge OpenBridge(string name) => OpenBridge(name, _options.EffectiveIdentity.PipePrefix);
+
+    /// <summary>
+    /// The same as <see cref="OpenBridge(string)"/>, on a pipe with
+    /// <paramref name="pipePrefix"/>. The game side has to pass the same value
+    /// to <c>LaniakeaLink.Connect(name, pipePrefix)</c>. Null or empty: the
+    /// compatible <c>Laniakea.Bridge</c> default.
+    /// </summary>
+    public LaniakeaBridge OpenBridge(string name, string? pipePrefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (_bridge is not null) throw new InvalidOperationException($"This menu already has a bridge (\"{_bridge.Name}\").");
+        var game = new GameSettings(Setup, () => _file.MarkChanged(Environment.TickCount64));
+        var bridge = new LaniakeaBridge(name, new BridgeHooks(
+            action => _life.Posted.Enqueue(action),
+            game.All,
+            () => Visible,
+            processId => Post(runtime => runtime.FollowProcess(processId)),
+            Stop,
+            Log,
+            game.Put), pipePrefix);
+        _bridge = bridge;
+        Changed += change =>
+        {
+            if (GameSettings.Includes(change.Row) && change.Name == change.Row!.Member!.Name)
+                bridge.SettingChanged(change.Name, change.NewValue);
+        };
+        ButtonPressed += press =>
+        {
+            if (!_bridge.Connected) return;
+            _bridge.Pressed(press.Name);
+            press.Handled = true; // the game runs it; the local [Button] method doesn't run it twice
+        };
+        Shown += () => bridge.MenuToggled(true);
+        Hidden += () => bridge.MenuToggled(false);
+        Closing += bridge.Dispose; // the game's MenuLost fires: its features turn off
+        return bridge;
+    }
+}

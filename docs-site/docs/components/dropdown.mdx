@@ -1,0 +1,136 @@
+---
+title: "[Dropdown]"
+description: "[Dropdown] picks one option for an int or enum, several for a [Flags] enum, or a dynamic item for a string."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {DropdownDemo} from '@site/src/components/demos';
+
+# `[Dropdown]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/DropdownAttribute.cs</code> · category: value control</p>
+
+For choosing **one option from a list**, or several when the list is a set of
+flags. The options can come from an enum, from text you list in the attribute,
+or from another member that is read each time the list opens.
+
+## Live demo
+
+Open both lists. *Target mode* picks one value from an enum; *Show when* is a
+`[Flags]` enum, so you can tick several, and the field shortens them to
+"A, B +1". The box on the right shows what your settings object holds.
+
+<DropdownDemo />
+
+```csharp
+[Section("Targeting")]
+[Dropdown]                      public TargetMode Mode;
+[Dropdown(Label = "Show when")] public EspFlags   Flags = EspFlags.Scoped | EspFlags.Flashed;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Dropdown(</K> <P>option</P> <K>,</K> <P>option</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public int</K> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Dropdown]</K> <K>public</K> <P>enum-type</P> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={3}><K>[Dropdown]</K> <K>public</K> <P>flags-enum-type</P> <P>name</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={4}><K>[Dropdown(ItemsFrom = nameof(</K> <P>source</P> <K>))]</K> <K>public string</K> <P>name</P> <K>= "";</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="option">A string. Two to ten of them, or one <code>string[]</code>.</Def>
+  <Def name="enum-type">Any enum. Its names in words are the options.</Def>
+  <Def name="flags-enum-type">An enum marked <code>[Flags]</code>. The list gets a check box per value.</Def>
+  <Def name="source">A property, field or method on the same class that returns <code>IEnumerable&lt;string&gt;</code>, read each time the list opens.</Def>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+</SyntaxDefs>
+
+(1) Options listed in the attribute; the member holds the index. (2) One value
+of an enum. (3) Several values of a `[Flags]` enum. (4) Options read from
+another member each time the list opens. Every form also takes the
+[common properties](./index.mdx#common-properties), comma-separated.
+
+## Member types
+
+| Member type | Options come from | Stored value |
+|---|---|---|
+| `int` | The attribute's arguments | The selected index in memory; **saved as the option text**, so reordering options keeps the choice. |
+| enum | The enum's names, in words (`LowestHealth` → "Lowest health") | The enum value, saved by name. |
+| `[Flags]` enum | Each single-bit value (combinations and `None` are left out) | The combined flags. The field reads "A, B +1". |
+| `string` + `ItemsFrom` | Any `IEnumerable<string>` member, read **each time the list opens** | The item text. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Options` | `IReadOnlyList<string>?` | `null` | The listed options, or `null` for the enum forms. Read-only. |
+| `ItemsFrom` | `string?` | `null` | Name of a property, field or method on the same class that returns the items. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- More than ten listed options: pass a `string[]`. C# cannot combine `params`
+  with `[CallerLineNumber]`, so there is one constructor per count from 2 to 10.
+- The `[Flags]` form is attribute-only; `ui.Dropdown` on a code page takes an
+  `int` index or a plain enum.
+
+## Errors at start-up
+
+- An enum form on a non-enum member: "needs an enum member, or a list of options for an int member".
+- A `[Flags]` enum without any single-bit value: "needs a [Flags] enum with at least one single-bit value".
+- Both a list of options and `ItemsFrom`: "takes either a list of options or ItemsFrom, not both".
+- `ItemsFrom` on a member that is not a `string`.
+
+## Example
+
+The full class behind the demo, plus form (4): a profile picked from the files
+in a folder, read again each time the list opens.
+
+```csharp
+public enum TargetMode { ClosestEnemy, LowestHealth, Crosshair }
+
+[Flags] public enum EspFlags { None = 0, Scoped = 1, Flashed = 2, Reloading = 4 }
+
+public sealed class Settings
+{
+    [Section("Targeting")]
+    [Dropdown] public TargetMode Mode;
+    [Dropdown(Label = "Show when")] public EspFlags Flags = EspFlags.Scoped | EspFlags.Flashed;
+
+    [Dropdown(ItemsFrom = nameof(Profiles))] public string Profile = "";
+    public IEnumerable<string> Profiles =>
+        Directory.Exists("profiles")
+            ? Directory.GetFiles("profiles").Select(Path.GetFileName)!
+            : [];
+}
+```
+
+## Styling
+
+The list reads `Theme.Dropdown`, a `DropdownStyle`:
+
+| Field | Default |
+|---|---|
+| `ChevronSize` | 10 |
+| `OptionHeight` | 26 |
+| `ListPadding` | 4 |
+| `ListGap` | 4 |
+| `OptionRadius` | 3 |
+
+```csharp
+Theme = Themes.Dark with { Dropdown = Themes.Dark.Dropdown with { OptionHeight = 28 } };
+```
+
+## On a code page
+
+```csharp
+ui.Dropdown("Target mode", ref targetIndex, ["Closest enemy", "Lowest health", "Crosshair"]);
+ui.Dropdown("Target mode", ref mode);   // a TargetMode enum
+```
+
+## See also
+
+- [`[Toggle]`](./toggle.mdx) · [`[Slider]`](./slider.mdx)
+- [Common properties](./index.mdx#common-properties)
+- [Custom components](../custom-components/overview.mdx): write your own control.

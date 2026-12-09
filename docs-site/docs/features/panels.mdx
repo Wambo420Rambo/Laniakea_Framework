@@ -1,0 +1,66 @@
+---
+title: Panels and HUDs
+description: menu.Panels.Add for draggable panels that stay over the game, the Panel properties, and the reserved Watermark and Notifications panels.
+---
+
+import {PanelDemo} from '@site/src/components/moreDemos';
+
+# Panels and HUDs
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed class Panel</code>, <code>PanelList</code> · <code>src/Laniakea/Api/Panel.cs</code>, <code>src/Laniakea/Api/PanelList.cs</code></p>
+
+A panel is a small window of its own on the overlay: a radar, a spectator
+list, a stats box. It is drawn with the same widgets as a code page, the
+user can drag and resize it while the menu is open, and it can stay on screen
+after the menu closes, like a HUD.
+
+## Live demo
+
+Close the menu with the button or **Insert**: with *Shows when closed* on,
+the radar stays. Turn that off and it goes with the menu.
+
+<PanelDemo />
+
+```csharp
+var radar = menu.Panels.Add("Radar", ui => DrawRadar(ui),
+    position: new Vector2(20, 200), size: new Vector2(190, 210));
+radar.ShowsWhenClosed = true;
+radar.FrameWhenClosed = false;   // no background or title while the menu is closed
+```
+
+## `menu.Panels`
+
+| Member | Meaning |
+|---|---|
+| `Add(name, draw, position, size)` | Adds a panel that `draw` fills every frame. Throws if the name is taken. |
+| `Remove(name)` | Removes it. Where it was stays saved for when it is added again. |
+| `this[name]` | The panel, or `null`. |
+| `Names` | Every panel's name; later ones draw on top. |
+
+## `Panel`
+
+| Property | Default | Meaning |
+|---|---|---|
+| `Name` | | The title, also the key it is saved under. |
+| `Visible` | `true` | Shown or not (saved). |
+| `Locked` | `false` | Can't be dragged or resized (saved). |
+| `Position`, `Size` | from `Add` | In overlay pixels (saved). |
+| `ShowsWhenClosed` | `false` | Also shown while the menu is closed. |
+| `FrameWhenClosed` | `true` | Background and title while the menu is closed. |
+| `ClickThrough` | `true` | While the menu is closed, clicks go to the game. |
+| `ShowTitle` | `true` | Draws the title bar it is dragged by. |
+| `Resizable` | `true` | Resizable from its bottom-right corner while the menu is open. |
+| `Background` | `true` | Draws a background and border. |
+| `Closable` | `false` | Shows ✕ while the menu is open; `Closed` runs after the user clicks it. |
+| `Closed` | `null` | `Action?` called after the user closed the panel with its ✕ (to turn off the row that shows it, say). |
+| `BringToFront()` | | Puts it in front of the menu and the other panels. |
+
+- `Watermark` and `Notifications` are reserved names: Laniakea UI's own watermark
+  bar and the notifications' position box.
+- For drawing that is not a window, such as a crosshair or boxes over
+  players, use `OnDraw`. See [Rendering](../architecture/rendering.md#drawing-over-the-game-ondraw).
+
+## See also
+
+- [Code pages](./code-pages.mdx): the `Ui` widgets a panel draws with.
+- The **Panels & HUD** page of the [Showcase](/showcase).

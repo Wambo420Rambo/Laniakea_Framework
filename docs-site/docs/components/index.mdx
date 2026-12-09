@@ -1,0 +1,143 @@
+---
+slug: /components
+title: Components
+description: Every built-in Laniakea UI attribute grouped by category, with the member types it accepts.
+---
+
+import {OptionsCogDemo} from '@site/src/components/moreDemos';
+
+# Components
+
+<p className="ref-header">Namespace <code>Laniakea</code> · assembly <code>Laniakea.dll</code> · since 1.0.0</p>
+
+A component is an **attribute** you put on a member of your settings class.
+Laniakea UI reads the attribute and the member's type and draws the matching row:
+a switch for a `bool`, a slider for a number, a list for an enum. Each
+component page shows the control live, then its full reference.
+
+Every control below is also in the [Showcase](/showcase).
+
+## Structure
+
+<div className="ref-table">
+
+| Attribute | Goes on | Purpose |
+|---|---|---|
+| [`[Page(name)]`](./page.mdx) | member or `[Button]` method | Starts a page in the sidebar. `Group`, `Icon`, `IconName`. |
+| [`[Tab(name)]`](./tab.mdx) | member | Starts a tab in the top bar; cards after it belong to the tab. |
+| [`[Section(title)]`](./section.mdx) | member or `[Button]` method | Starts a card. `Column`, `Collapsed`, `ShowIf`, `EnableIf`, `Icon`. |
+| [`[Separator]`, `[Separator(text)]`](./separator.mdx) | member | A line, or a small heading, before the next row. |
+| [Nested settings](./nested.mdx) | class-typed member | `[Page]` or `[Section]` on a member whose type is a class: its members become the page or card. |
+
+</div>
+
+## Value controls
+
+<div className="ref-table">
+
+| Attribute | Member type | Purpose |
+|---|---|---|
+| [`[Toggle]`](./toggle.mdx) | `bool` | On/off switch; optional rebindable hotkey. |
+| [`[Slider(min, max)]`](./slider.mdx) | `float`, `int`, `Vector2` | Slider; a `Vector2` gives a two-handle range. |
+| [`[Number]`, `[Number(min, max)]`](./number.mdx) | `int`, `float`, `double` | Typed number box with − and +. |
+| [`[Dropdown]`](./dropdown.mdx) | `int`, enum, `[Flags]` enum, `string` | Pick one (or several for flags). |
+| [`[Keybind]`](./keybind.mdx) | `Bind` | Key plus Hold / Toggle / Always / Off. |
+| [`[Color]`](./color.mdx) | `Vector4` | RGBA picker with hex copy and paste. |
+| [`[Text]`](./text.mdx) | `string` | Text box, or a box of several lines. |
+| [`[TextList]`](./textlist.mdx) | `List<string>` | Editable list of short strings. |
+| [`[Date]`](./date.mdx) | `DateOnly`, `DateTime` | Calendar popup. |
+| [`[Time]`](./time.mdx) | `TimeOnly`, `TimeSpan` | Time box. |
+| [`[Volume]`](./volume.mdx) | `float` | Master volume row; sets `Sound.Master`. |
+
+</div>
+
+## Read-only, actions and composites
+
+<div className="ref-table">
+
+| Attribute | Member type | Purpose |
+|---|---|---|
+| [`[Progress(min, max)]`](./progress.mdx) | `float`, `int`, `double` | Read-only bar. |
+| [`[Label]`](./label.mdx) | any | Read-only text. |
+| [`[Button(text)]`](./button.mdx) | public parameterless method | Action; `Confirm`, `Hotkey`, `Style`. |
+| [`[Picture]`](./picture.mdx) | `string` | Thumbnail and Choose; copies the picked file into `PictureFolder`/`DataDirectory` (or next to the exe), or keeps the picked path with `StorePickedPictures = false`. Attribute-only. |
+| [`[ZonePicker]`](./zonepicker.mdx) | `Zone` | Full-card body picker. Attribute-only. |
+| [`[ListOf(typeof(T))]`](./listof.mdx) | `List<T>` | Add / remove / reorder editor. Attribute-only. |
+| [`[Profile]`](./profile.mdx) | `UserProfile` | Profile editor and sidebar card. Attribute-only. |
+
+</div>
+
+## Persistence
+
+These change how a value is saved, not how it looks. See
+[Saving, configs and share codes](../features/saving.mdx).
+
+<div className="ref-table">
+
+| Attribute | Member type | Purpose |
+|---|---|---|
+| `[Saved]` | any serializable | Saved and in configs, no visible row. |
+| `[SavedAs(name)]` | any | The name in the file; keeps users' values after a rename. |
+| `[NotSaved]` | any | Never written to the settings file, configs or codes. |
+| `[NotShared]` | any | Kept out of share codes. |
+
+</div>
+
+## Common properties
+
+Every control attribute derives from `ControlAttribute` and has these:
+
+<div className="ref-table">
+
+| Property | Type | Meaning |
+|---|---|---|
+| `Label` | `string?` | Row label. Default: the member name in words. |
+| `Description` | `string?` | Tooltip on the label; also found by search. |
+| `ShowIf` | `string?` | Name of a `bool` member. Row hidden while it is false; `"!" + nameof(X)` inverts. |
+| `EnableIf` | `string?` | Like `ShowIf`, but the row stays visible, dimmed and locked. |
+| `OptionsOf` | `string?` | Moves the row under another row's options cog (⚙). |
+| `OnChange` | `string?` | Method called when the value changes: `M()` or `M(T newValue)`. Runs on the menu thread. |
+
+</div>
+
+### Live demo: `OptionsOf`
+
+Click ⚙ next to *ESP*. The two rows below it have `OptionsOf = nameof(Esp)`,
+so they live under ESP's options cog instead of in the card.
+
+<OptionsCogDemo />
+
+```csharp
+[Section("ESP", Icon = Icon.Eye)]
+[Toggle(Label = "ESP")]                  public bool    Esp = true;
+[Color(OptionsOf = nameof(Esp))]         public Vector4 BoxColour = new(0.31f, 0.84f, 0.64f, 1f);
+[Slider(1, 6, OptionsOf = nameof(Esp))]  public int     Thickness = 2;
+```
+
+`ShowIf` and `EnableIf` are shown live on the [`[Toggle]`](./toggle.mdx) and
+[`[Section]`](./section.mdx) pages. Options can't be nested: a row with
+`OptionsOf` can't have options of its own.
+
+For a condition that isn't a single `bool`, give it as code with
+[`menu.ShowIf` and `menu.EnableIf`](../features/menu-app.mdx#conditions-in-code).
+
+## Checked when you build
+
+The `Laniakea` package brings an analyzer. A name in an attribute that points at
+nothing, or at the wrong kind of member, is a build warning, with the same
+text the menu would throw at start-up. Turn warnings into errors with
+`TreatWarningsAsErrors` if you like.
+
+| Id | Checks |
+|---|---|
+| `LUI001` | `ShowIf`/`EnableIf` (row and `[Section]`) name a public `bool` field or property of the same class, optionally with `!` in front. |
+| `LUI002` | `OnChange` names a method of the same class that takes no parameters or the new value. |
+| `LUI003` | `OptionsOf` names another row (a member with a control attribute) of the same class. |
+| `LUI004` | `ItemsFrom` names a property, field or parameterless method of the same class that returns `IEnumerable<string>`. |
+| `LUI005` | `TitleFrom` names a public `string` field or property of the list's item class. |
+| `LUI006` | A custom control attribute's constructor has `[CallerLineNumber] int line = 0, [CallerFilePath] string file = ""` and passes both on. |
+
+## See also
+
+- [Custom components](../custom-components/overview.mdx): write your own attribute and control.
+- [First menu](../getting-started/first-menu.mdx): how pages, cards and rows map to the class.

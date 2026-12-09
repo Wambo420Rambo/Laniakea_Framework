@@ -1,0 +1,120 @@
+---
+title: LaniakeaLink
+description: The game side of the bridge. Connect, Poll, Get, On, Set, Publish and Note, its events, and LinkBind, LinkBindMode and LinkNotice.
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+
+# `LaniakeaLink`
+
+<p className="ref-header">Namespace <code>Laniakea.Bridge</code> · <code>public sealed class LaniakeaLink : IDisposable</code> · <code>src/Laniakea.Bridge/LaniakeaLink.cs</code></p>
+
+The game side of a Laniakea UI menu. Connect once when your mod loads, call `Poll`
+from the game's update loop, and read the menu's settings.
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>var</K> <P>link</P> <K>= LaniakeaLink.Connect(</K> <P>name</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={2}><K>var</K> <P>link</P> <K>= LaniakeaLink.Connect(</K> <P>name</P> <K>,</K> <P>pipePrefix</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={3}><P>link</P><K>.Poll();</K></SyntaxRow>
+  <SyntaxRow n={4}><P>link</P><K>.Get(</K> <P>setting</P> <K>,</K> <P opt>fallback</P> <K>)</K></SyntaxRow>
+  <SyntaxRow n={5}><P>link</P><K>.On(</K> <P>button</P> <K>, () =&gt;</K> <P>action</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={6}><P>link</P><K>.Publish(</K> <P>name</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={7}><P>link</P><K>.Set(</K> <P>setting</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The bridge's name, the same string the menu passes to <code>OpenBridge</code>.</Def>
+  <Def name="pipePrefix">The pipe prefix both sides agreed on, or <code>null</code> for the compatible <code>Laniakea.Bridge</code> default.</Def>
+  <Def name="setting">A member name of the settings class. Nested settings are <code>"Card.Name"</code>.</Def>
+  <Def name="fallback">Returned while the menu isn't connected, has no such setting, or the value doesn't convert.</Def>
+  <Def name="button">The name of a <code>[Button]</code> method, with its card for a nested object (<code>"Aim.Reset"</code>).</Def>
+</SyntaxDefs>
+
+(1) Connect when the mod loads; returns at once and reconnects on its own.
+(2) The same, on a neutral pipe prefix the menu also set. (3) Every frame, on
+the game thread. (4) Read a setting. (5) React to a button. (6) Send a live
+value to the menu, read there with `bridge.Value`. (7) Ask the menu to change
+a setting.
+
+## Methods
+
+| Member | Returns | Meaning |
+|---|---|---|
+| `Connect(string name)` | `LaniakeaLink` | *static.* Starts connecting to the menu's bridge `name`. Returns at once. |
+| `Connect(string name, string? pipePrefix)` | `LaniakeaLink` | *static.* The same on a pipe with `pipePrefix`; pass the menu's `OpenBridge` prefix. `null` keeps the compatible default. |
+| `Poll()` | `void` | Runs the callbacks that arrived since the last call, on this thread. At most 10,000 wait; past that the oldest are dropped, and the next `Poll` says how many to `Log`. |
+| `Get<T>(string name, T fallback = default)` | `T` | A setting converted to `T` (bool, numbers, enums, strings, vectors, lists, arrays and other `IConvertible` types such as `DateTime`), or `fallback`. |
+| `Get(string name)` | `string` | A setting as text (`"true"`, `"42.5"`, `"Red"`), or `null`. |
+| `GetBind(string name, LinkBind fallback = default)` | `LinkBind` | A `[Keybind]` as key name and mode, or `fallback`. |
+| `On(string name, Action action)` | `IDisposable` | Runs `action` inside `Poll` when the menu's button `name` is pressed. Dispose the result to stop. |
+| `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected. |
+| `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected. A value over 1 MB as text is not sent; `Log` says so once per name. |
+| `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
+| `Dispose()` | `void` | Disconnects and stops reconnecting. |
+
+## Properties
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Connected` | `bool` | True while the menu is connected. |
+| `MenuOpen` | `bool` | True while the menu is showing. |
+| `Problem` | `string` | Why the connection was refused, or `null`: the menu refused it, or this link refused a menu whose bridge protocol it can't speak. |
+| `LogTraffic` | `bool` | When true, `Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default. |
+| `HeartbeatInterval` | `TimeSpan` | *static.* How often the game says it is alive. One second by default. Sent from the bridge's own thread, so a paused update loop stays connected. |
+
+## Events
+
+All events are raised **inside `Poll`**, on the thread that calls it.
+
+| Event | Arguments | Raised when |
+|---|---|---|
+| `MenuConnected` | — | The menu connects. All settings have arrived by then. |
+| `MenuLost` | — | The menu goes away: closed, panic key, crashed. Turn every feature off here. |
+| `MenuToggled` | `bool open` | The menu opens (`true`) or closes (`false`). |
+| `Changed` | `string name, string value` | A setting changes in the menu. |
+| `CallbackFailed` | `Exception error` | One of the callbacks throws. The others still run. |
+| `Log` | `string line` | The link did something or something didn't work: waiting for the menu, connecting, the menu going away, a `Get` for a setting the menu doesn't have (with the closest name), a value that doesn't convert, a button press with no `On`, a `Set` the menu refused, a `Publish` or `Note` too long to send. Each warning once per connection (per name for `Set`, `Publish`). |
+
+```csharp
+link.Log += line => Logger.LogInfo(line);   // BepInEx
+```
+
+## `LinkBind`
+
+`public struct LinkBind`: a `[Keybind]` value the menu sent.
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Key` | `string` | The key's name on the wire (`"F"`, `"Mouse4"`). Compare it, or map it to the game's key type. |
+| `Mode` | `LinkBindMode` | How the bind works. |
+| `TryParse(string text, out LinkBind bind)` | `bool` | *static.* Reads `"Key:Mode"`; a key without a mode reads as `Hold`. |
+
+```csharp
+var aim = link.GetBind("AimKey", new LinkBind("None", LinkBindMode.Off));
+if (aim.Mode == LinkBindMode.Always || (aim.Mode == LinkBindMode.Hold && IsDown(aim.Key)))
+    AimAtTarget();
+```
+
+## `LinkBindMode`
+
+| Value | Meaning |
+|---|---|
+| `Hold` | Active while the key is held. |
+| `Toggle` | Each press switches it on or off. |
+| `Always` | Always active. |
+| `Off` | Never active. |
+
+## `LinkNotice`
+
+| Value | Colour in the menu |
+|---|---|
+| `Info` | Neutral |
+| `Success` | Green |
+| `Error` | Red |
+
+## See also
+
+- [Laniakea.Bridge](./overview.mdx): how the two halves fit together.
+- [`LaniakeaBridge`](./laniakea-bridge.mdx) · [Wire protocol](./wire-protocol.mdx)

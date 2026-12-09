@@ -1,0 +1,189 @@
+---
+title: "Tutorial: a Unity mod with BepInEx"
+description: Step by step from nothing to a Laniakea UI menu that controls a BepInEx plugin, with the mouse, keys and connection handled.
+---
+
+# Tutorial: a Unity mod with BepInEx
+
+This page builds a complete setup for a Unity game modded with BepInEx: a
+Laniakea UI menu as its own small app, and a BepInEx plugin that reads the menu's
+settings. It takes about fifteen minutes. The finished plugin is in
+`samples/Laniakea.BepInEx.Sample`, the finished menu in `samples/Laniakea.Sample`.
+
+Why two programs? Unity games run an old .NET, so Laniakea UI (.NET 10) can't load
+inside them. The menu runs next to the game and the plugin talks to it over a
+named pipe with **Laniakea.Bridge**, which loads in any .NET a mod loader uses.
+See [Laniakea.Bridge](../bridge/overview.mdx) for the full picture.
+
+## 1. The menu app
+
+Create the menu as in [Installation](./installation.md):
+
+```bash
+dotnet new laniakea -n MyGameMenu
+```
+
+Describe the settings the plugin will read, and open the bridge:
+
+```csharp title="MyGameMenu/Settings.cs"
+using Laniakea;
+
+public sealed class Settings
+{
+    [Page("Player", Icon = Icon.User)]
+    [Section("Cheats")]
+    [Toggle] public bool GodMode;
+    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
+    [Toggle(Hotkey = Key.F)] public bool Fly;   // F flips it, menu open or not
+
+    [Button("Add 100 gold")]
+    public void AddGold() { }   // runs in the game, see step 3
+}
+```
+
+```csharp title="MyGameMenu/Program.cs"
+using Laniakea;
+
+using var menu = LaniakeaMenu.Create(new Settings(), new LaniakeaOptions
+{
+    Title = "My Game",
+    Target = "MyGame.exe",   // sit on the game's window, keys only count while it is in front
+    PanicKey = Key.End,
+    AutoSave = true,         // remember the settings between starts
+});
+
+menu.OpenBridge("MyGame");   // the name the plugin connects with
+menu.Run();
+```
+
+`Target` matters for a game: without it the overlay covers the main monitor
+and your hotkeys also fire while you type in other programs.
+
+## 2. The plugin project
+
+A BepInEx 5 plugin is a `netstandard2.0` class library. Laniakea.Bridge comes
+from nuget.org (`dotnet add package Laniakea.Bridge`), BepInEx
+from its own feed:
+
+```xml title="MyGamePlugin/MyGamePlugin.csproj"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="UnityEngine.Modules" Version="5.6.0" />
+    <PackageReference Include="Laniakea.Bridge" Version="1.0.0" />
+  </ItemGroup>
+</Project>
+```
+
+BepInEx's packages are on `https://nuget.bepinex.dev/v3/index.json`; add it to
+a `nuget.config` next to nuget.org. The sample's `nuget.config` shows the
+whole file. Use the same version for `Laniakea.Bridge` as for `Laniakea` in the
+menu.
+
+## 3. The plugin
+
+```csharp title="MyGamePlugin/Plugin.cs"
+using BepInEx;
+using UnityEngine;
+using Laniakea.Bridge;
+
+[BepInPlugin("mygame.menu", "My Game Menu", "1.0.0")]
+public sealed class Plugin : BaseUnityPlugin
+{
+    private LaniakeaLink _link = null!;
+
+    private void Awake()
+    {
+        _link = LaniakeaLink.Connect("MyGame");                    // same name as OpenBridge
+        _link.Log += line => Logger.LogInfo(line);              // typos and lost connections, in BepInEx's log
+        _link.On("AddGold", () => Player.Gold += 100);          // the [Button] method's name
+    }
+
+    private void Update()
+    {
+        _link.Poll();                                           // every frame: callbacks run here
+
+        // While no menu is connected every Get returns its fallback: features are off.
+        Player.Invincible = _link.Get("GodMode", false);
+        Player.SpeedFactor = _link.Get("Speed", 1f);
+        Player.CanFly = _link.Get("Fly", false);
+    }
+
+    private void OnDestroy() => _link.Dispose();
+}
+```
+
+`Player` stands for your game's own code. Setting names are the member names
+in the settings class (`"Speed"`, or `"Aim.Fov"` for a member of a nested
+card). A `[Keybind]` arrives as key name and mode through `GetBind`; see
+[LinkBind](../bridge/laniakea-link.mdx#linkbind).
+
+## 4. The mouse
+
+Most games with a first-person camera lock and hide the mouse every frame. The
+overlay is a separate window above the game, so a locked mouse can't reach the
+menu. Free it while the menu is open, after the game's own `Update`:
+
+```csharp
+private bool _freed;
+private CursorLockMode _lockBefore;
+private bool _visibleBefore;
+
+// in Awake:
+_link.MenuToggled += open =>
+{
+    if (open && !_freed) { _lockBefore = Cursor.lockState; _visibleBefore = Cursor.visible; _freed = true; }
+    if (!open) GiveBack();
+};
+_link.MenuLost += GiveBack;
+
+private void LateUpdate()
+{
+    if (!_freed) return;
+    Cursor.lockState = CursorLockMode.None;
+    Cursor.visible = true;
+}
+
+private void GiveBack()
+{
+    if (!_freed) return;
+    _freed = false;
+    Cursor.lockState = _lockBefore;
+    Cursor.visible = _visibleBefore;
+}
+```
+
+Pausing the game while the menu is open works the same way
+(`Time.timeScale = 0` and back). `_link.MenuOpen` tells you the state at any
+time.
+
+## 5. Build, copy, start
+
+1. Build the plugin and copy `MyGamePlugin.dll` **and** `Laniakea.Bridge.dll`
+   into `BepInEx\plugins`.
+2. Switch the game to **borderless** or **windowed**. Exclusive fullscreen
+   hides every overlay.
+3. Start the menu app and the game, in any order. The plugin connects when both
+   run, and again after either restarts.
+4. Press **Insert** for the menu.
+
+## When something doesn't work
+
+| What you see | Why, and what to do |
+|---|---|
+| The menu shows, the game ignores it | Different names in `OpenBridge` and `Connect`, or no `Poll()` in `Update`. Turn on `_link.LogTraffic = true` and read BepInEx's log. |
+| `Get` always returns the fallback | The name doesn't match a member. The log says "Did you mean …?". |
+| Nothing shows over the game | Exclusive fullscreen. Switch to borderless. |
+| The mouse can't reach the menu | Step 4. |
+| The character keeps walking while the menu is open | The game still has the keyboard until you click into the menu. See [Good to know](./faq.mdx#keys-and-focus). |
+| The game pauses or mutes when you click the menu | The click moved the focus to the menu; many games do that in the background. See [Good to know](./faq.mdx#keys-and-focus). |
+
+## Next
+
+- [Good to know](./faq.mdx): the things every new Laniakea UI developer asks.
+- [LaniakeaLink](../bridge/laniakea-link.mdx): every method and event of the plugin side.
+- [Shipping a mod](../features/shipping.mdx): what to give your users.

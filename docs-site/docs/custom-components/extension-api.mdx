@@ -1,0 +1,307 @@
+---
+title: Extension API
+description: "Every public helper for custom controls, code pages, panels and OnDraw: Painter, PopupContext, Anim, Mouse, Keys, Pictures, Shared<T>, History, TableColumn<T>, Clipboard and ILaniakeaBackend."
+---
+
+# Extension API
+
+<p className="ref-header">Namespaces <code>Laniakea</code>, <code>Laniakea.Rendering</code> · <code>src/Laniakea/Api/</code>, <code>src/Laniakea/Rendering/</code>, <code>src/Laniakea/Drawing/</code></p>
+
+Writing your own control, code page, panel or `OnDraw` uses a small set of
+public helpers beyond `Control<T>` and `ControlContext`. This page lists all
+of them, grouped by job. Unless a section says otherwise, use them on the
+menu's thread: inside a control's `Draw`, a code page, a panel or `OnDraw`.
+
+| You want to… | Use |
+|---|---|
+| draw shapes, text, icons and pictures | [`Painter`](#painter) |
+| open a popup from a control | [`PopupContext`](#popupcontext) |
+| fade or slide something smoothly | [`Anim`](#anim) |
+| reuse Laniakea UI's button, dropdown or slider look | [`ButtonView`, `DropdownView`, `SliderView`](#reusing-laniakea-uis-controls) |
+| read the mouse or keys | [`Mouse`](#mouse), [`Keys`, `KeyWatcher`](#keys-and-keywatcher) |
+| load and pick pictures | [`Pictures`](#pictures) |
+| hand data from your thread to the drawing | [`Shared<T>`](#sharedt) |
+| graph a value over time | [`History`](#history) |
+| define table columns | [`TableColumn<T>`](#tablecolumnt) |
+| copy and paste text | [`Clipboard`](#clipboard) |
+| show a hover hint | [`Tooltip`](#tooltip) |
+| run Laniakea UI inside your own ImGui program | [`ILaniakeaBackend`, `LaniakeaFrame`](#ilaniakeabackend-and-laniakeaframe) |
+
+## `Painter`
+
+`Laniakea.Rendering.Painter` is a small struct over an ImGui draw list. Inside a
+control use `context.Painter`; in `OnDraw` use `draw.Painter`. Coordinates are
+screen pixels; colours are `Vector4` RGBA from 0 to 1.
+
+| Member | Draws |
+|---|---|
+| `Fill(rect, colour, radius = 0, corners = All)` | A filled rectangle. |
+| `Border(rect, colour, radius = 0, thickness = 1, corners = All)` | A rectangle outline. |
+| `GradientFill(rect, topLeft, topRight, bottomRight, bottomLeft)` | A four-corner gradient. |
+| `VerticalGradientLeftRounded(rect, top, middle, bottom, radius, middleAt = 0.6, strips = 40)` | A three-stop vertical gradient with rounded left corners (drawn as thin strips, ImGui has no rounded gradient). |
+| `Line(a, b, colour, thickness = 1)` | A line. |
+| `Circle(centre, radius, colour, thickness = 1, segments = 32)`, `CircleFill(…)` | A circle, outlined or filled. |
+| `Ellipse(centre, radius, colour, …)`, `EllipseFill(…)` | An ellipse; `radius` is a `Vector2`. |
+| `Arc(centre, radius, from, to, colour, thickness = 1, segments = 24)` | Part of a circle; angles in radians. |
+| `Capsule(a, b, width, colour)` | A rounded bar from `a` to `b`. |
+| `Diamond(centre, radius, colour)` | A filled diamond. |
+| `Chevron(centre, size, direction, colour)` | A ‹ › ⌃ ⌄ mark; `Direction` is `Left`, `Right`, `Up`, `Down`. |
+| `Polyline(points, colour, thickness = 1, closed = false)` | Connected lines (array or span). |
+| `PolygonFill(points, colour)`, `ConvexFill(points, colour)` | A filled polygon; `ConvexFill` is faster for convex shapes. |
+| `Text(style, box, text, colour, align = Left)` | Text in one of the theme's fonts, vertically centred in `box`. |
+| `TextAt(position, text, colour, size = 0, align = Left, outline = true)` | Free text at a point, outlined for readability over a game. |
+| `Icon(Icon, box, colour)`, `Icon(name, box, colour)` | A built-in or [custom icon](../features/icons.mdx). The name form returns false if the name is unknown. |
+| `Image(rect, texture, textureSize, radius = 0, opacity = 1, corners = All)` | A picture from [`Pictures.TryGet`](#pictures). |
+| `PushClip(area)`, `PopClip()` | Limits drawing to an area. |
+| `Faded(opacity)` | A painter that draws everything at that opacity (disabled rows). |
+| `Measure(style, text)`, `MeasureAt(text, size)` | *static.* The size text will take. |
+| `WithAlpha(colour, alpha)` | *static.* The colour with a new alpha. |
+| `ScreenSize` | *static.* The overlay's size in pixels. |
+
+| Enum | Values |
+|---|---|
+| `TextStyle` | `Title` (SemiBold, `TitleFontSize` 19), `Body` (Regular, 15), `Caption` (Medium, 13) |
+| `Align` | `Left`, `Center`, `Right` |
+| `Corners` | `None`, `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, `Top`, `Bottom`, `Left`, `Right`, `All` (a `[Flags]` enum: combine them) |
+| `Direction` | `Left`, `Right`, `Up`, `Down` |
+
+```csharp
+var t = context.Theme;
+context.Painter.Fill(context.Bounds, t.Surface3, t.FrameRadius, Corners.Left);
+context.Painter.Chevron(context.Bounds.Center, 8f, Direction.Down, t.Ink2);
+```
+
+## `PopupContext`
+
+A control's popup: a panel drawn on top of the whole menu. Get one from
+`context.Popup(area)` inside a `using`; one popup per control.
+
+```csharp
+if (context.Clicked(context.Bounds, out _)) context.TogglePopup();
+if (!context.PopupOpen) return;
+
+using var popup = context.Popup(new Rect(context.Bounds.X, context.Bounds.Bottom + 4, 160, 120));
+if (popup.Clicked(popup.Bounds with { H = 26 }, out var hovered, "first"))
+{
+    value = 0;
+    popup.Close();
+}
+```
+
+| Member | Meaning |
+|---|---|
+| `Painter`, `Theme` | Draw inside the popup, with the theme's colours. |
+| `Bounds` | The popup's area. Lay content out from this: it may have moved above the control to stay on screen. |
+| `Mouse` | Mouse position in screen pixels. |
+| `Clicked(area, out hovered, part = "")` | Like `ControlContext.Clicked`, inside the popup. |
+| `Held(area, out hovered, part = "")` | Like `ControlContext.Held`, for dragging inside the popup. |
+| `Close()` | Closes the popup after the user picked something. |
+| `Dispose()` | Ends the popup. A click outside it, or Esc, closes it. |
+
+## `Anim`
+
+Smooth values remembered by id between frames: a hover glow, a sliding
+knob, a panel that opens. Frame-rate independent.
+
+```csharp
+var glow = Anim.Hover(context, hovered);
+context.Painter.Fill(rect, Painter.WithAlpha(context.Theme.Accent, 0.2f * glow), context.Theme.FrameRadius);
+```
+
+| Member | Meaning |
+|---|---|
+| `Toward(id, target, speed = 0)` | Moves the value for `id` toward `target` and returns it. `speed` 0 uses `Theme.AnimationSpeed` (15). |
+| `Hover(context, hovered, part = "")` | 0 to 1: the hover fade for a control or one of its parts. |
+| `On(context, on, part = "")` | 0 to 1: eases toward 1 while `on` (pressed, switched on). |
+| `DefaultSpeed` | `15`: about 95 % of the way in a fifth of a second. |
+
+Keep animation to hover, the tab underline and opening/closing; motion on
+every control reads as lag.
+
+## Reusing Laniakea UI's controls
+
+These draw exactly what the built-in controls draw, so your control matches
+the menu.
+
+| Type | Member | Meaning |
+|---|---|---|
+| `ButtonView` | `Draw(context, area, text, part, style)` | The flat button in a `ButtonStyle`. True on the frame it is clicked. |
+| `DropdownView` | `Draw(context, options, ref selected)` | Laniakea UI's dropdown in the context's bounds. |
+| `SliderView` | `Draw(context, range, ref value, text)` | Laniakea UI's slider. See [Reusing the slider](./overview.mdx#reusing-the-slider). |
+
+## `Mouse`
+
+The mouse, from anywhere: `OnDraw`, panels, code pages and controls. Buttons
+are read from Windows directly, so a HUD sees them even while the menu is
+closed and clicks go to the game. Positions are overlay pixels, the same as
+screen pixels.
+
+| Member | Meaning |
+|---|---|
+| `Position` | Where the mouse is. |
+| `Delta` | How far it moved since the last frame. |
+| `Wheel` | Wheel turns this frame, positive away from you. 0 while the menu is closed and click-through (Laniakea UI installs no global mouse hook). |
+| `Down(button = Left)` | True while the button is held. |
+| `Clicked(button = Left)` | True on the frame it goes down. |
+| `Released(button = Left)` | True on the frame it comes up. |
+| `Hovered(rect)` | Whether the mouse is inside `rect`. |
+
+`MouseButton` is `Left`, `Right`, `Middle`, `Back`, `Forward`. Inside a
+control, prefer `context.Clicked` and `context.Held`: they respect popups and
+locked rows.
+
+## `Keys` and `KeyWatcher`
+
+```csharp
+var screenshot = new KeyWatcher(Key.F12);
+menu.Frame += () => { if (screenshot.Pressed()) TakeScreenshot(); };
+
+if (Keys.IsDown(Key.LeftShift)) step *= 10;
+```
+
+| Member | Meaning |
+|---|---|
+| `Keys.IsDown(key)` | True while the key or mouse button is held, anywhere in Windows. Safe from any thread. |
+| `Keys.Name(key)` | The key's name as the menu shows it: "Mouse 4", "Left Shift", "None". Cached, no allocation. |
+| `new KeyWatcher(key)` | Watches one key. A key already held when it is created does not count. |
+| `watcher.Pressed()` | Call once per tick of your loop: true only on the tick the key goes down. |
+
+For a key the user can rebind, use [`[Keybind]`](../components/keybind.mdx)
+or `Hotkey` on [`[Toggle]`](../components/toggle.mdx) and
+[`[Button]`](../components/button.mdx) instead.
+
+## `Pictures`
+
+Pictures for your own controls, pages and drawing: PNG, JPG, BMP and GIF
+(animated GIFs play by themselves), up to 16 MB, loaded once and kept on the GPU.
+
+```csharp
+if (Pictures.TryGet(path, out var texture, out var size))
+    painter.Image(rect, texture, size, radius: 6f);
+```
+
+| Member | Meaning |
+|---|---|
+| `TryGet(path, out texture, out size)` | The picture as a texture for `Painter.Image`, or false. A file that changes on disk is read again. Network paths and URLs are refused (false). |
+| `Forget(path)` | Drops the picture from the GPU; freed next frame. |
+| `Choose(context)` | Opens Windows' picture dialog for the control. |
+| `TryTakeChosen(context, out path)` | True once, on the frame after the dialog closed; `path` is `null` if it was cancelled. |
+| `Keep(pickedPath, baseName)` | Copies the picked file next to the exe as `baseName` plus its extension and returns the file name to save, so settings hold no personal paths. |
+| `PathOf(saved)` | The full path for a value `Keep` returned. |
+| `Delete(saved, baseName)` | Deletes the copy `Keep` made; a full path to elsewhere is left alone. |
+
+This is what [`[Picture]`](../components/picture.mdx) uses: `Choose`, then
+`TryTakeChosen`, then `Keep`.
+
+## `Shared<T>`
+
+Hands data from your own thread to `OnDraw` without locks. Your thread builds
+a **new** object and publishes it; the draw reads the latest one. Swapping
+one reference is atomic, so the draw never sees half an update.
+
+```csharp
+var targets = new Shared<List<Target>>([]);
+
+// your thread:
+targets.Publish(FindTargets());   // a new list each time
+
+// OnDraw:
+if (targets.Age < TimeSpan.FromSeconds(1))
+    foreach (var t in targets.Latest) draw.Circle(t.Screen, 4, colour);
+```
+
+| Member | Meaning |
+|---|---|
+| `Shared(initial)` | Starts with `initial`. `T` must be a class. |
+| `Latest` | The last object published. Safe from any thread. |
+| `Age` | Time since the last `Publish`: hide data that has gone stale. |
+| `Publish(value)` | Makes `value` the latest. Don't change it afterwards: the draw may be reading it. |
+
+## `History`
+
+The last values of something that changes over time (frame rate, ping),
+oldest first, for `ui.Graph`. Adding past the capacity drops the oldest. Safe
+to add from any thread.
+
+| Member | Meaning |
+|---|---|
+| `History(capacity)` | Keeps the last `capacity` values. |
+| `Capacity`, `Count` | The most values kept; how many there are now. |
+| `this[index]` | A value, 0 is the oldest. |
+| `Latest` | The newest value, 0 while empty. |
+| `Add(value)` | Adds a value at the new end. |
+| `Clear()` | Removes every value. |
+| `CopyTo(span)` | Copies the newest values that fit, oldest of them first (a span shorter than `Count` drops the oldest); returns how many. |
+
+## `TableColumn<T>`
+
+One column of `ui.Table`. Clicking the title sorts by `SortBy`, or the text.
+
+```csharp
+var columns = new[]
+{
+    new TableColumn<Player>("Name", p => p.Name) { Width = 140 },
+    new TableColumn<Player>("Kills", p => p.Kills.ToString()) { SortBy = p => p.Kills, AlignRight = true },
+};
+ui.Table("players", players, columns, ref selected);
+```
+
+| Member | Default | Meaning |
+|---|---|---|
+| `Title` | required | The column's title. |
+| `Text` | required | The text a row shows in this column. |
+| `Width` | `0` | Width in pixels; 0 shares the space left with the other 0-width columns. |
+| `SortBy` | the text | What the column sorts by; a number sorts as a number. |
+| `AlignRight` | `false` | Lines the text up on the right, for numbers. |
+
+## `Clipboard`
+
+Plain text to and from the Windows clipboard, from any thread.
+
+| Member | Meaning |
+|---|---|
+| `SetText(text)` | Puts the text on the clipboard. |
+| `GetText()` | The clipboard's text, or empty if it holds none. |
+
+## `Tooltip`
+
+| Member | Meaning |
+|---|---|
+| `Show(text)` | Shows a hover hint at the mouse this frame, in the theme's popup colours, wrapped to 280 px. |
+
+Rows already show their `Description` as a tooltip; use this for parts of
+your own control.
+
+## `ILaniakeaBackend` and `LaniakeaFrame`
+
+To draw the menu inside an ImGui program you already own (DX11, DX12,
+OpenGL…), implement `ILaniakeaBackend` and call `menu.Attach` instead of `Start`.
+Every method is called on your render thread.
+
+```csharp
+var frame = menu.Attach(myBackend);   // on your render thread, before the first frame
+// every frame, between ImGui.NewFrame() and ImGui.Render():
+frame.Draw();
+```
+
+| `ILaniakeaBackend` member | You do |
+|---|---|
+| `CreateTexture(rgba, width, height)` | Upload `width × height` RGBA pixels (4 bytes each, rows top to bottom) and return the ImGui texture id. |
+| `DestroyTexture(texture)` | Free a texture from `CreateTexture`. Called a frame after its last use. |
+| `RebuildFonts(addFonts)` | Before the next frame: clear `ImGui.GetIO().Fonts`, call `addFonts` (it adds Laniakea UI's fonts), then build and upload the atlas. Return false if an earlier request is still waiting; Laniakea UI asks again later. |
+| `DpiScale` | Optional (default `1`). Windows' scaling of the monitor the menu is on: `1.5` at 150 %, for example `GetDpiForWindow(hwnd) / 96f`. Read every frame. See [Screen scale](../features/options.mdx#screen-scale). |
+| `Close()` | End your overlay: the user pressed Unload or the panic key, or your code called `Stop`. |
+
+| `LaniakeaFrame` member | Meaning |
+|---|---|
+| `Draw()` | Draws one frame of Laniakea UI (your `OnDraw`, the menu, notifications) into the current ImGui frame. |
+| `IsRunning` | False once the menu has closed; `Draw` then does nothing. |
+
+Input comes from ImGui's IO as your backend fills it; keys are also read from
+Windows directly, so the menu key works while the menu is hidden.
+
+## See also
+
+- [Writing a custom component](./overview.mdx)
+- [Code pages](../features/code-pages.mdx) · [Panels](../features/panels.mdx)
+- [Rendering](../architecture/rendering.md)

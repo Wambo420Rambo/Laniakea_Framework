@@ -1,0 +1,66 @@
+# Build and test every push and pull request. Desktop tests need an interactive
+# desktop and are deliberately skipped here; run .\run-windows-e2e.ps1 -Desktop
+# on the owner's Windows session for those.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build Laniakea.slnx -c Release
+
+      - name: Test
+        run: dotnet test --project tests/Laniakea.Tests -c Release --no-build
+
+  template:
+    name: dotnet new laniakea builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - run: bash tests/template-check.sh
+
+  aot:
+    name: Native AOT publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The sample uses every built-in control and the panel/watermark saved
+      # state, so this catches a reflection fallback in the framework itself.
+      - name: Publish the sample with Native AOT
+        run: >
+          dotnet publish samples/Laniakea.Sample/Laniakea.Sample.csproj
+          -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true
+          -p:StripSymbols=true -o ${{ runner.temp }}/laniakea-aot

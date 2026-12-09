@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Laniakea.Sample</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea\Laniakea.csproj" />
+    <!-- The checks the Laniakea package brings (LUI001-006); a project reference needs them named. -->
+    <ProjectReference Include="..\..\src\Laniakea.Analyzers\Laniakea.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Theme files next to the exe show up in the Theme page's list; users can add their own there too. -->
+  <ItemGroup>
+    <None Include="themes\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- What the Laniakea package brings to apps through NuGet; a project reference imports it by hand. -->
+  <Import Project="..\..\src\Laniakea\build\Laniakea.targets" />
+
+</Project>

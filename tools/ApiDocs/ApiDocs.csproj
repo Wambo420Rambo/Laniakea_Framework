@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Generates the API reference pages in docs-site/docs/api from the XML doc
+    comments in the built assemblies. Not part of Laniakea.slnx and not packed.
+    Run from the repository root with dotnet run on tools/ApiDocs.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea\Laniakea.csproj" />
+    <ProjectReference Include="..\..\src\Laniakea.Bridge\Laniakea.Bridge.csproj" />
+  </ItemGroup>
+
+</Project>

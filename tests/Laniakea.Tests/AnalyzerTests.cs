@@ -1,0 +1,105 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Laniakea.Analyzers;
+
+namespace Laniakea.Tests;
+
+/// <summary>The compile-time checks (LUI001-006) on small settings classes.</summary>
+public class AnalyzerTests
+{
+    private static async Task<string[]> Ids(string source)
+    {
+        var trusted = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
+        var references = trusted.Select(path => MetadataReference.CreateFromFile(path))
+            .Append(MetadataReference.CreateFromFile(typeof(LaniakeaMenu).Assembly.Location));
+        var compilation = CSharpCompilation.Create("Check",
+            [CSharpSyntaxTree.ParseText("using System; using System.Collections.Generic; using System.Runtime.CompilerServices; using Laniakea;\n" + source)],
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+        var found = await compilation.WithAnalyzers([new SettingsAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        return [.. found.Select(d => d.Id + ": " + d.GetMessage())];
+    }
+
+    [Fact]
+    public async Task A_correct_settings_class_has_no_warnings()
+    {
+        var found = await Ids("""
+            public class S
+            {
+                [Section("Main", ShowIf = "!" + nameof(Hidden))]
+                [Toggle] public bool Esp;
+                [Toggle] public bool Hidden;
+                [Slider(0, 100, ShowIf = nameof(Esp), EnableIf = "!Hidden", OnChange = nameof(RangeChanged))] public float Range = 10;
+                [Slider(0, 1, OptionsOf = nameof(Esp), OnChange = nameof(Ping))] public float Alpha = 1;
+                [Dropdown(ItemsFrom = nameof(Profiles))] public string Profile = "";
+                [ListOf(typeof(Point), TitleFrom = nameof(Point.Name))] public List<Point> Points = [];
+                public IEnumerable<string> Profiles => new[] { "a" };
+                private void RangeChanged(float value) { }
+                private void Ping() { }
+            }
+            public class Point { [Text] public string Name = ""; }
+            """);
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public async Task Wrong_names_are_reported_with_the_same_words_as_at_start_up()
+    {
+        var found = await Ids("""
+            public class S
+            {
+                [Toggle] public bool Esp;
+                public int Count;
+                [Slider(0, 100, ShowIf = "Espp")] public float A;
+                [Slider(0, 100, EnableIf = nameof(Count))] public float B;
+                [Slider(0, 100, OnChange = "Missing")] public float C;
+                [Slider(0, 100, OnChange = nameof(TakesInt))] public float D;
+                [Slider(0, 100, OptionsOf = nameof(Count))] public float E;
+                [Dropdown(ItemsFrom = nameof(Count))] public string F = "";
+                [ListOf(typeof(Point), TitleFrom = "Title")] public List<Point> G = [];
+                [Section("X", ShowIf = "Nope")] [Toggle] public bool H;
+                private void TakesInt(int value) { }
+            }
+            public class Point { [Text] public string Name = ""; }
+            """);
+        Assert.Equal(new[]
+        {
+            "LUI001: ShowIf = \"Espp\", but S has no public field or property called Espp",
+            "LUI001: EnableIf = \"Count\", but S.Count isn't a bool (it is int)",
+            "LUI002: OnChange = \"Missing\", but S has no method Missing() or Missing(float value)",
+            "LUI002: OnChange = \"TakesInt\", but S has no method TakesInt() or TakesInt(float value)",
+            "LUI003: OptionsOf = \"Count\", but S has no member Count with a control attribute",
+            "LUI004: ItemsFrom = \"Count\", but S has no property, field or method Count that gives strings (IEnumerable<string>)",
+            "LUI005: TitleFrom = \"Title\", but Point has no public string field or property Title",
+            "LUI001: ShowIf = \"Nope\", but S has no public field or property called Nope",
+        }.Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task A_custom_attribute_without_the_callers_file_and_line_is_reported()
+    {
+        var found = await Ids("""
+            public sealed class WheelControl : Control<float> { public override void Draw(ControlContext context, ref float value) { } }
+            public sealed class GoodAttribute([CallerLineNumber] int line = 0, [CallerFilePath] string file = "") : ControlAttribute<WheelControl>(line, file);
+            public sealed class LineOnlyAttribute([CallerLineNumber] int line = 0) : ControlAttribute<WheelControl>(line);
+            """);
+        Assert.Equal(["LUI006: LineOnlyAttribute doesn't pass [CallerLineNumber] and [CallerFilePath] to ControlAttribute, so its rows can appear out of order"], found);
+    }
+
+    [Fact]
+    public async Task An_array_argument_like_ZonePicker_Zones_keeps_the_checks_running()
+    {
+        // TypedConstant.Value throws for arrays; that crash used to switch off every check in the class.
+        var found = await Ids("""
+            public class S
+            {
+                [ZonePicker(Zones = [Zone.Head, Zone.Chest], ShowIf = "Espp")] public Zone Target = Zone.Head;
+                [Toggle] public bool Esp;
+            }
+            """);
+        Assert.Equal(["LUI001: ShowIf = \"Espp\", but S has no public field or property called Espp"], found);
+    }
+}

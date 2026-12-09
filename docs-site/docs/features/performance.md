@@ -1,0 +1,150 @@
+---
+title: Performance
+description: What Laniakea UI costs per frame, and the fast way to read and change settings, hand data to OnDraw and keep code pages allocation-free.
+---
+
+# Performance
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Api/Setting.cs</code>, <code>src/Laniakea/Api/Shared.cs</code>, <code>src/Laniakea/Api/Saved.cs</code></p>
+
+The menu is built to cost nothing you can measure while a game runs. A
+hidden menu and an open menu **allocate nothing per frame** once warmed up,
+and a code page allocates nothing either; tests fail if a change adds
+per-frame garbage (`PerformanceTests`, `CodePageTests`). This page lists the
+patterns that keep *your* side of it just as cheap.
+
+## Reading settings
+
+| Need | Do | Cost |
+|---|---|---|
+| One `bool`, number, enum or `Key` | Read the field: `settings.Esp` | A field read, from any thread. |
+| A larger value (`Vector4`, `Bind`, list) | Copy it into a local once per use | One copy. |
+| Several values that must belong together | `menu.Snapshot()` | A full copy when something changed; the same object again until then. |
+| Whether anything changed | Compare `menu.Version` with the last one you saw | One read. |
+
+## Changing settings from a loop
+
+`menu.Set(s => s.Fov, v)` looks the member up from the expression on each
+call. From a game loop, look it up once:
+
+```csharp
+var fov = menu.Setting(s => s.Fov);   // once
+// every tick:
+fov.Set(zoomed ? 30f : 90f);           // no lookup, no expression
+```
+
+Every `Set` is queued and applied between frames on the menu thread, so many
+calls in one frame cost one check. See
+[A setting handle for hot paths](./menu-app.mdx#a-setting-handle-for-hot-paths).
+
+`menu.Set(s => { ... })` with a block is different: it can change anything,
+so afterwards it checks every row of the menu for a change. That is fine for a
+button or a hotkey, but not every frame on a big menu. If it runs more than
+120 times in a second, the [log](./log.mdx) says so once (WARN) and names the
+cheap form to use instead.
+
+## Handing data to `OnDraw`
+
+Build the data on your own thread and publish it with `Shared<T>`; the draw
+reads the latest object without a lock:
+
+```csharp
+var targets = new Shared<List<Target>>([]);
+targets.Publish(FindTargets());               // your thread: a NEW list each time
+foreach (var t in targets.Latest) draw.Circle(t.Screen, 4, colour);   // OnDraw
+```
+
+Don't change an object after publishing it. `Age` tells you how old the
+latest one is, so stale data can be hidden. See
+[`Shared<T>`](../custom-components/extension-api.mdx#sharedt).
+
+## Code pages and custom controls
+
+- A code page runs every frame on the menu thread: no waiting, no file or
+  network work there. Do slow work elsewhere and publish the result.
+- Keep strings out of the frame: `TextCache<T>` remembers the text for the
+  last value, so drawing the same number every frame makes no new string.
+- `Saved<T>` is safe from any thread (a short lock); setting the same value
+  again does nothing, and only a real change marks the file to be saved.
+- `ui.Table` sorts again when a title is clicked, the row count changes, or
+  every quarter second, not every frame.
+
+## Things that happen once
+
+| Work | When |
+|---|---|
+| Reading the settings class | At `Create`. |
+| Search index | When pages change. |
+| Row list for `Set` and the bridge | When pages change. |
+| Pictures | On first use; kept on the GPU, read again when the file changes. |
+| Sounds | Decoded on first play (or `Sound.Preload`), kept up to about 64 MB. |
+| Fonts | When the scale or theme sizes change, after a short pause. |
+| Saving | 500 ms after the last change, written on a background thread. |
+
+## Trimming and Native AOT
+
+The Laniakea package comes with a source generator; there is nothing to install
+or mark. When your app compiles, it describes every settings class (a class
+with Laniakea UI attributes on its members) and the plain classes its saved members
+hold: the members, their attributes, typed code to read, write and call them,
+the constructor and the JSON metadata. The menu uses that instead of
+reflection, so the app can be published trimmed or with Native AOT:
+
+```
+dotnet publish -c Release -r win-x64 -p:PublishAot=true
+```
+
+The settings file looks the same either way: the generated JSON metadata
+writes exactly what `System.Text.Json` reflection wrote, so files and configs
+from older builds load unchanged.
+
+What the generator covers:
+
+- Settings classes, also with a generic base class (`class Aim : Base<int>`),
+  `init` setters and `required` members.
+- Saved values: numbers, `bool`, `string`, enums, `DateTime`, `DateOnly`,
+  `TimeOnly`, `TimeSpan`, `Guid`, `Vector2/3/4`, `Quaternion`, any nullable of
+  those (`long?`, `Speed?`, `Vector2?`), classes and records (a public
+  parameterless constructor, or exactly one public constructor), and
+  `List<T>`, `T[]`, `HashSet<T>`, `IList<T>`, `IReadOnlyList<T>`,
+  `ICollection<T>`, `ISet<T>`, `IEnumerable<T>`, `Dictionary<K, V>`,
+  `IDictionary<K, V>` and `IReadOnlyDictionary<K, V>` of those.
+- `menu.Saved<T>(...)` and `Control<T>` of any of these types.
+- Framework-owned saved values (panel/watermark/notification places) have
+  hand-written JSON metadata, so a trimmed or Native AOT app does not need
+  reflection for them either.
+
+### Reflection fallback
+
+A normal build still falls back to reflection for anything the generator
+didn't describe, so nothing changes for it. A trimmed or Native AOT publish
+switches that off: the package sets the runtime switch
+`Laniakea.ReflectionFallback` to `false` there, and the trimmer removes the
+reflection code. Instead of a half-empty menu or a value that silently isn't
+saved, the menu stops at start-up with an error that names the class or the
+member and says what to change.
+
+To try this without publishing, put this in the app's project file:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="Laniakea.ReflectionFallback" Value="false" />
+</ItemGroup>
+```
+
+What still needs the fallback:
+
+| Needs reflection | Instead |
+| --- | --- |
+| A settings class the generated code can't name: a `private` nested class, a generic class, a struct. | Make it `public` or `internal`, non-generic. |
+| An `init` property with a Laniakea UI attribute in a generic base class. | Use `set`. |
+| A saved class using `System.Text.Json` attributes other than `[JsonIgnore]` and `[JsonPropertyName]` (for example `[JsonInclude]`, `[JsonConverter]`, `[JsonConstructor]`), or with more than one public constructor and none without parameters. | Drop the attribute, or give the class a public parameterless constructor. |
+| A saved value of another type (for example `Queue<T>`, a tuple, a struct of your own). | Use one of the types above, or override `ToJson` and `FromJson` in your control. |
+
+Open the menu in the published app once and check that a changed setting
+survives a restart.
+
+## See also
+
+- [The menu app](./menu-app.mdx#threads): thread rules.
+- [Extension API](../custom-components/extension-api.mdx) · [Code pages](./code-pages.mdx)

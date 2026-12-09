@@ -1,0 +1,248 @@
+---
+title: Saving, configs and share codes
+description: How settings are saved, [Saved], [SavedAs], [NotSaved], [NotShared], Saved<T>, migrating old files, configs and CFG1 share codes.
+---
+
+import {SavingDemo} from '@site/src/components/moreDemos';
+
+# Saving, configs and share codes
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Persistence/</code>, <code>src/Laniakea/Configs/</code>, <code>src/Laniakea/Api/ConfigCodes.cs</code></p>
+
+You don't write any save code. Turn on `AutoSave = true` and every row is
+saved to `settings.json` 500 ms after the last change and when the app
+closes, and read back at start-up. `AutoSave` is off by default: without it,
+every start uses the class defaults. With `ConfigsPage = true` the user also
+gets named configs and short share codes. A few attributes decide what goes
+where.
+
+## Live demo
+
+Change all three rows, then press *Restart the app*. *Field of view* and
+*Log folder* come back from the file; *Immortal* is `[NotSaved]`, so it
+starts off again. The share code never holds the log folder, because it is
+`[NotShared]`.
+
+<SavingDemo />
+
+```csharp
+[Section("Player", Icon = Icon.User)]
+[Slider(0, 180, Format = "0°", Label = "Field of view")] public float  Fov = 42;
+[Toggle, NotSaved]                                        public bool   Immortal;
+[Text, NotShared]                                         public string LogFolder = @"C:\Logs";
+```
+
+## What goes where
+
+| Attribute | Settings file | Saved configs | Share codes | Bridge |
+|---|---|---|---|---|
+| *(none)* | yes | yes | yes | yes |
+| `[NotSaved]` | no | no | no | no |
+| `[NotShared]` | yes | yes | no | no |
+| `[Saved]` (no row) | yes | yes | yes | yes |
+| Key binds and hotkeys | yes | yes | only with `includeKeys` | yes |
+
+Laniakea UI's own Theme and Configs rows are never sent over the bridge. A
+`[Saved]` record or other object goes over the bridge as its `ToString()`
+text, which the game can't read back into the object; send a string, number,
+`bool`, enum, vector or list instead.
+
+## `[Saved]`
+
+Saves a member without showing a row: lists, dictionaries, records, anything
+System.Text.Json can write.
+
+```csharp
+[Saved] public List<Waypoint> Points = [];
+[Saved] public DateTime LastRun;
+```
+
+## `[NotSaved]`
+
+The row works as usual and raises `Changed`, but the value is never written,
+so every start begins from the class default. For switches that should never
+come back on by themselves. A hotkey on the row is still saved.
+
+```csharp
+[Toggle, NotSaved] public bool Immortal;
+```
+
+## `[NotShared]`
+
+Kept out of share codes (Export and `menu.Config.ToCode`): things that belong
+to one machine, such as a path or a monitor number. Still saved in the file
+and in saved configs.
+
+```csharp
+[Text, NotShared] public string LogFolder = "";
+```
+
+## Renaming and migrating
+
+`[SavedAs]` keeps users' values when you rename a member. A file that still
+has the setting under the member's own name is read too.
+
+```csharp
+[Toggle, SavedAs("god_mode")] public bool Invincible;   // was: public bool god_mode;
+```
+
+For bigger changes, raise `SettingsVersion` and upgrade the old file in
+`OnMigrate`. It gets the whole file and the version it was written with,
+before anything is read:
+
+```csharp
+var options = new LaniakeaOptions
+{
+    SettingsVersion = 2,
+    OnMigrate = (file, from) =>
+    {
+        if (from < 2 && file["settings"] is JsonObject s && s["Fov"] is { } fov)
+            s["Aim.Fov"] = fov.DeepClone();   // Fov moved into the Aim card (see Nested settings)
+        return file;
+    },
+};
+```
+
+### When the file can't be read
+
+If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI moves
+the file aside and starts from the class defaults. The footer says why and
+names the copy. The first copy is `settings.bad.json`; if that exists
+already, the next is `settings.bad-20261207-153000.json` (date and
+time), so no copy is ever overwritten. `OnMigrate` must not throw.
+
+A settings file over 16 MB is not read either and is moved aside the same
+way; the footer names its size. A config file over 4 MB can't be loaded, and a
+theme file over 256 KB is reported and skipped.
+
+A single value that can't be read (its control's `FromJson` fails or throws)
+keeps its default; the other values still load.
+
+## One folder for everything
+
+Set `DataDirectory` to put every relative file in one folder: the settings
+file, configs, themes, the log, the error log, markers and picked pictures.
+A relative path is placed next to the exe; an absolute path is used as given.
+
+```csharp
+var options = new LaniakeaOptions
+{
+    DataDirectory = @"C:\MyApp\data",
+    PictureFolder = "pictures", // C:\MyApp\data\pictures
+};
+```
+
+With `DataDirectory` set, Laniakea UI does not check or write the exe folder. That is
+the choice for a menu that runs inside another program, where the host folder
+belongs to something else. `PictureFolder` is relative to `DataDirectory`
+(or to the exe when `DataDirectory` is null); `StorePickedPictures = false`
+saves a picked picture's full path instead of copying it.
+
+## Where the files go
+
+Without `DataDirectory`, a relative `SettingsFile`, `ConfigsFolder`,
+`ThemesFolder` or `LogFile`, and `error.log`, go next to the exe.
+When that folder can't be written, as under `Program Files`, they go to the
+per-user folder instead: `%LOCALAPPDATA%\<LocalAppDataFolder>\` — the
+`AppId`, or a technical name (the title, or the exe name plus a hash for the
+neutral default title) when `AppId` isn't set; characters a folder name can't
+hold are dropped. See [Runtime identity](./runtime-identity.mdx). The first
+time, an existing settings
+file, configs folder and themes folder next to the exe are copied there once.
+An absolute path is used as it is. The folder is chosen when the menu is
+created; the marker below and the copy are written when it starts, so
+`LaniakeaMenu.Create` writes nothing.
+
+The choice sticks. Once the per-user folder was used, Laniakea UI leaves a file
+named `.app-data` in it, and from then on that folder is used even when the
+exe's folder can be written, as when the app is started as administrator. So
+an elevated start reads and writes the same settings as a normal one. Delete
+`.app-data` to go back to the exe's folder. An app whose folder could always
+be written keeps its files next to the exe.
+
+`.app-data` lists the exe folders it was written for, and only those follow
+it. A portable copy of the app in another, writable folder keeps its files
+next to its own exe. Two apps that both can't write next to their exe and have
+the same `Title` and `AppId` share the per-user folder: **set `Title` or
+`Identity.AppId`, so each app has its own folder.**
+
+An app whose title changed keeps its data: the old title's folder is copied
+once while the new folder is still empty. The old files stay. See
+[Runtime identity](./runtime-identity.mdx).
+
+## `Saved<T>`: values without a field
+
+For code pages and immediate widgets, `menu.Saved` keeps a value in the
+settings file's `values` section without a field in your class:
+
+```csharp
+var volume = menu.Saved("volume", 0.8f);
+menu.Pages.Add("Sound", ui => ui.Slider("Volume", volume, 0f, 1f));
+```
+
+| Member | Meaning |
+|---|---|
+| `Key` | The name it is saved under. |
+| `Default` | The value when nothing was saved. |
+| `Value` | The value. Setting it saves. Safe from any thread. |
+
+A `Saved<T>` is only in the settings file: not in configs, share codes, the
+bridge or Reset. A change is noticed by comparing values, so changing a list
+in place is not saved; assign a new list. Until the file has loaded, `Value`
+is the default.
+
+Only `ui.Toggle` and the float `ui.Slider` take a `Saved<T>` directly. For
+another type, read `.Value` into a local, draw it, and write it back:
+
+```csharp
+var count = menu.Saved("count", 3);
+var value = count.Value;
+if (ui.Slider("Count", ref value, 0, 10)) count.Value = value;
+```
+
+## Configs and share codes
+
+The built-in **Configs** page (under "Settings") saves, loads and deletes named
+configs as `.json` files in `ConfigsFolder`, and shares settings as one short
+code: `CFG1-<app>-<data>-<checksum>`. Import shows what a code would change
+before it is applied. The same codes work from code:
+
+```csharp
+var code = menu.Config.ToCode(includeKeys: false);
+var result = menu.Config.FromCode(text);
+if (!result.Applied) LaniakeaMenu.Notify(result.Problem!, NoticeKind.Error);
+var labels = menu.Config.Preview(text);     // the rows it would change
+```
+
+| Member | Meaning |
+|---|---|
+| `ToCode(includeKeys = false)` | The current settings as a code. `[NotShared]` rows are left out, and key binds unless `includeKeys`. |
+| `FromCode(code)` | Checks the code and applies it between frames: values kept in range, unknown names skipped, then saved. Returns a `ConfigResult`: `Applied` is `true` when it worked; otherwise `Problem` says what is wrong (another app's code, cut off, damaged, over 64 KB) and nothing changes. The plain JSON that older versions exported is read too. |
+| `Preview(code)` | The labels of the settings the code would change, or an empty list. |
+
+`ConfigResult` (from `FromCode`):
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Applied` | `bool` | `true` when the code was read and applied. |
+| `Problem` | `string?` | What is wrong, or `null` when it worked. |
+| `ToString()` | `string` | `Problem`, or `"Applied"`. |
+
+The `<app>` part comes from `Identity.AppId` when it is set, otherwise from the
+menu's `Title` (case and outer spaces ignored). When it comes from `Title`,
+**changing `Title` makes every code shared so far invalid**: they are refused
+with "That code is for a different app." Set
+[`Identity.AppId`](./runtime-identity.mdx) once if your codes must survive a
+rename. Saved configs are files and keep working either way.
+
+## Behaviour
+
+- A failed write retries every 2 s; the JSON is built on the render thread
+  and written on a background thread.
+- Values from a file, config or code go through each control's `Sanitize`,
+  so a slider value is put back in range.
+- `AutoSave` is off by default: every start uses the class defaults. `AutoSave = true` turns the file on.
+
+## See also
+
+- [Options](./options.mdx#files-and-built-in-pages) · [The menu app](./menu-app.mdx#writing-settings-from-code)

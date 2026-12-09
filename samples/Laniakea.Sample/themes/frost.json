@@ -1,0 +1,11 @@
+{
+  "name": "Frost",
+  "parent": "Midnight",
+  "Accent": "#7FD8FF",
+  "Surface": "#101A26",
+  "Surface2": "#162333",
+  "Line": "#BFE6FF1A",
+  "CardRadius": 10,
+  "FrameRadius": 7,
+  "Toggle": { "Width": 36, "Height": 20, "KnobRadius": 8 }
+}

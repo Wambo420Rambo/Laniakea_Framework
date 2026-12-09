@@ -1,0 +1,76 @@
+using System.Runtime.InteropServices;
+
+namespace Laniakea.Overlay;
+
+// Finding, following and focusing the target window; per-monitor DPI.
+internal static partial class Native
+{
+    public const int WS_EX_NOACTIVATE = 0x08000000;
+    public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
+    public const uint WM_DPICHANGED = 0x02E0;
+    public const uint SWP_NOACTIVATE = 0x0010, SWP_NOZORDER = 0x0004;
+    public const uint GW_OWNER = 4;
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    /// <summary>Per-monitor DPI (real pixels on every monitor), or the older system-wide call before Windows 10 1703.</summary>
+    public static void MakeDpiAware()
+    {
+        if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) SetProcessDPIAware();
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetProcessDpiAwarenessContext(IntPtr context);
+
+    /// <summary>Calls <paramref name="callback"/> for each top-level window (return 1 to go on) with <paramref name="param"/>.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool EnumWindows(delegate* unmanaged<IntPtr, IntPtr, int> callback, IntPtr param);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowVisible(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindow(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsIconic(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetWindow(IntPtr window, uint command);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetClientRect(IntPtr window, out NativeRect rect);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ClientToScreen(IntPtr window, ref Point point);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetForegroundWindow();
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int GetClassNameW(IntPtr window, [Out] char[] name, int size);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetForegroundWindow(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+}

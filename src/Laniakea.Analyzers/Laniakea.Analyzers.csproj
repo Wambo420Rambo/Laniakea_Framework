@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;PublishTrimmed;SelfContained">
+
+  <!--
+    Compile-time checks for Laniakea UI settings classes: the member names in ShowIf,
+    EnableIf, OnChange, OptionsOf, ItemsFrom and TitleFrom, and custom control
+    attributes that don't pass the caller's file and line. Shipped inside the
+    Laniakea package (analyzers/dotnet/cs), so every app gets them.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <!-- Runs inside the compiler: "dotnet publish -p:PublishAot=true" on an app that references this project must not reach it. -->
+    <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
+    <SelfContained>false</SelfContained>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <!-- RS1005: the rule comes from Names, always one of SupportedDiagnostics. -->
+    <NoWarn>$(NoWarn);RS2008;RS1005</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Laniakea.Tests" />
+  </ItemGroup>
+
+</Project>

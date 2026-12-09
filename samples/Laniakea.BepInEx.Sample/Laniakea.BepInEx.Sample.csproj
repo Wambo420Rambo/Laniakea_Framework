@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A minimal BepInEx 5 (Unity Mono) plugin using Laniakea.Bridge. The menu is the
+    separate Laniakea UI overlay (its OpenBridge name must match below). Drop the built
+    dll and Laniakea.Bridge.dll into BepInEx\plugins.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Laniakea.BepInEx.Sample</AssemblyName>
+    <RootNamespace>Laniakea.BepInEx.Sample</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="UnityEngine.Modules" Version="5.6.0" />
+    <ProjectReference Include="..\..\src\Laniakea.Bridge\Laniakea.Bridge.csproj" />
+  </ItemGroup>
+
+</Project>

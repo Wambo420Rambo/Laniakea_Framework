@@ -1,0 +1,117 @@
+// Adapted from ClickableTransparentOverlay (https://github.com/zaafar/ClickableTransparentOverlay),
+// Copyright (c) zaafar, Apache License 2.0. See THIRD-PARTY-NOTICES.md.
+using ImGuiNET;
+using static Laniakea.Overlay.Native;
+
+namespace Laniakea.Overlay;
+
+/// <summary>Turns the overlay window's messages into ImGui input, and ImGui's cursor into the Windows cursor.</summary>
+internal sealed class InputHandler(IntPtr window)
+{
+    private ImGuiMouseCursor _lastCursor = ImGuiMouseCursor.COUNT;
+
+    /// <summary>Once a frame, before NewFrame. Returns whether ImGui wants the mouse (the window should take clicks).</summary>
+    public bool Update()
+    {
+        var io = ImGui.GetIO();
+        if (GetCursorPos(out var point) && ScreenToClient(window, ref point))
+            io.AddMousePosEvent(point.X, point.Y);
+
+        var cursor = io.MouseDrawCursor ? ImGuiMouseCursor.None : ImGui.GetMouseCursor();
+        if (cursor != _lastCursor)
+        {
+            _lastCursor = cursor;
+            ApplyCursor(io, cursor);
+        }
+
+        // A click that started over the menu and ended outside it never reaches us: let go so the window can't stay stuck.
+        if (!io.WantCaptureMouse && ImGui.IsAnyMouseDown())
+        {
+            for (var button = 0; button < 5; button++)
+                io.AddMouseButtonEvent(button, false);
+        }
+
+        return io.WantCaptureMouse;
+    }
+
+    /// <summary>True if the message was handled and Windows' default handling should be skipped.</summary>
+    public bool Handle(uint message, UIntPtr wParam, IntPtr lParam)
+    {
+        if (ImGui.GetCurrentContext() == IntPtr.Zero) return false;
+        var io = ImGui.GetIO();
+        switch (message)
+        {
+            case WM_SETFOCUS:
+            case WM_KILLFOCUS:
+                io.AddFocusEvent(message == WM_SETFOCUS);
+                break;
+            case WM_LBUTTONDOWN or WM_LBUTTONDBLCLK or WM_LBUTTONUP:
+                io.AddMouseButtonEvent(0, message != WM_LBUTTONUP);
+                break;
+            case WM_RBUTTONDOWN or WM_RBUTTONDBLCLK or WM_RBUTTONUP:
+                io.AddMouseButtonEvent(1, message != WM_RBUTTONUP);
+                break;
+            case WM_MBUTTONDOWN or WM_MBUTTONDBLCLK or WM_MBUTTONUP:
+                io.AddMouseButtonEvent(2, message != WM_MBUTTONUP);
+                break;
+            case WM_XBUTTONDOWN or WM_XBUTTONDBLCLK or WM_XBUTTONUP:
+                io.AddMouseButtonEvent(High((nint)wParam) == 1 ? 3 : 4, message != WM_XBUTTONUP);
+                break;
+            case WM_MOUSEWHEEL:
+                io.AddMouseWheelEvent(0f, High((nint)wParam) / 120f);
+                break;
+            case WM_MOUSEHWHEEL:
+                io.AddMouseWheelEvent(-High((nint)wParam) / 120f, 0f);
+                break;
+            case WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP:
+                var down = message is WM_KEYDOWN or WM_SYSKEYDOWN;
+                var key = (ulong)wParam < 256 ? KeyMap.Of((int)wParam) : ImGuiKey.None;
+                if (key != ImGuiKey.None)
+                {
+                    // Windows only reports Print Screen going up.
+                    if (key == ImGuiKey.PrintScreen && !down) io.AddKeyEvent(key, true);
+                    io.AddKeyEvent(key, down);
+                }
+
+                break;
+            case WM_CHAR:
+                io.AddInputCharacterUTF16((ushort)wParam);
+                break;
+            case WM_SETCURSOR:
+                if (Low(lParam) == 1) // HTCLIENT
+                {
+                    _lastCursor = io.MouseDrawCursor ? ImGuiMouseCursor.None : ImGui.GetMouseCursor();
+                    return ApplyCursor(io, _lastCursor);
+                }
+
+                break;
+        }
+
+        return false;
+    }
+
+    private static bool ApplyCursor(ImGuiIOPtr io, ImGuiMouseCursor cursor)
+    {
+        if ((io.ConfigFlags & ImGuiConfigFlags.NoMouseCursorChange) != 0) return false;
+        if (cursor == ImGuiMouseCursor.None)
+        {
+            SetCursor(IntPtr.Zero);
+            return true;
+        }
+
+        var id = cursor switch
+        {
+            ImGuiMouseCursor.TextInput => 32513,
+            ImGuiMouseCursor.ResizeAll => 32646,
+            ImGuiMouseCursor.ResizeEW => 32644,
+            ImGuiMouseCursor.ResizeNS => 32645,
+            ImGuiMouseCursor.ResizeNESW => 32643,
+            ImGuiMouseCursor.ResizeNWSE => 32642,
+            ImGuiMouseCursor.Hand => 32649,
+            ImGuiMouseCursor.NotAllowed => 32648,
+            _ => 32512, // arrow
+        };
+        SetCursor(LoadCursor(IntPtr.Zero, id));
+        return true;
+    }
+}

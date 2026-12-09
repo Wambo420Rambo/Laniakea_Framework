@@ -1,0 +1,118 @@
+/* cppreference-style syntax table, in Laniakea UI's palette. Spacing: 4 · 6 · 8 · 12 · 14. */
+.syntax {
+  --sx-bg: #14141b;
+  --sx-line: #2a2a36;
+  --sx-k-bg: #23232d;
+  --sx-k-line: #34344a;
+  --sx-k-ink: #ececf2;
+  --sx-p-ink: #a3a3b4;
+  --sx-opt: #4fd6a4;
+  --sx-num: #9a9aa8;
+  margin: 0 0 14px;
+  border: 1px solid var(--sx-line);
+  border-radius: 8px;
+  background: var(--sx-bg);
+  overflow-x: auto;
+}
+[data-theme='light'] .syntax {
+  --sx-bg: #ffffff;
+  --sx-line: #e2e2ea;
+  --sx-k-bg: #f1f1f5;
+  --sx-k-line: #d6d6e0;
+  --sx-k-ink: #1b1b23;
+  --sx-p-ink: #5c5c6c;
+  --sx-opt: #13795b;
+  --sx-num: #5c5c6c;
+}
+.title {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  font-size: 13px;
+  color: var(--sx-num);
+}
+.syntax .table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  border: 0;
+  border-radius: 0;
+  font-size: 15px;
+}
+.syntax .table tbody tr.row:hover {
+  background: rgba(124, 107, 255, 0.06);
+}
+.syntax .table tr,
+.syntax .table tbody tr:nth-child(2n) {
+  background: none;
+  border: 0;
+}
+.syntax .table td {
+  border: 0;
+  border-top: 1px solid var(--sx-line);
+  padding: 8px 12px;
+  vertical-align: middle;
+  background: none;
+}
+.syntax .row:first-child td {
+  border-top: 0;
+}
+.form {
+  width: 100%;
+  line-height: 2;
+}
+.number {
+  white-space: nowrap;
+  text-align: right;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 13px;
+  color: var(--sx-num);
+}
+.since {
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--sx-opt);
+  min-width: 8px;
+}
+.note {
+  color: var(--sx-num);
+  font-style: italic;
+}
+.k {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 6px;
+  border: 1px solid var(--sx-k-line) !important;
+  border-radius: 4px;
+  background: var(--sx-k-bg) !important;
+  color: var(--sx-k-ink) !important;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.6;
+  vertical-align: baseline;
+}
+.p {
+  margin: 0 4px;
+  font-family: var(--ifm-font-family-base);
+  font-style: italic;
+  color: var(--sx-p-ink);
+}
+.opt {
+  margin-left: 2px;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--sx-opt);
+}
+.defs {
+  margin: 0 0 18px;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+}
+.defName {
+  margin: 0;
+  font-weight: 400;
+}
+.defText {
+  margin: 0;
+}

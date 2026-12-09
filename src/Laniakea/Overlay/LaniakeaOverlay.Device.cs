@@ -1,0 +1,64 @@
+using ImGuiNET;
+using SharpGen.Runtime;
+using Laniakea.Host;
+using Laniakea.Rendering;
+
+namespace Laniakea.Overlay;
+
+// Drawing a frame, and coming back after the GPU drops the device (driver update or reset, GPU hang).
+internal sealed partial class LaniakeaOverlay
+{
+    private const int MaxRecoveriesInARow = 3;
+    private bool _deviceLost;
+    private int _recoveries;
+
+    // Draws and presents; true if the frame reached the screen.
+    private bool Draw(ImDrawDataPtr data)
+    {
+        try
+        {
+            _device!.Begin();
+            _renderer!.Render(data);
+            _device.Present(vsync: true);
+            _recoveries = 0;
+            return true;
+        }
+        catch (SharpGenException) when (_device!.Lost && _recoveries < MaxRecoveriesInARow)
+        {
+            _deviceLost = true; // remade before the next frame
+            return false;
+        }
+    }
+
+    private void ResizeDevice(int width, int height)
+    {
+        try
+        {
+            _device?.Resize(width, height);
+        }
+        catch (Exception error) when (_device is not null && _recoveries < MaxRecoveriesInARow)
+        {
+            // A lost device, or a resize that failed another way: either way the device is remade
+            // before the next frame. Only the unexpected kind is worth an error report.
+            if (error is not SharpGenException || !_device.Lost) Faults.Report(Runtime.Context.Faults, "Overlay resize", error);
+            _deviceLost = true;
+        }
+    }
+
+    // A new device and renderer for the same window. Pictures load again on their next use; the fonts are rebuilt.
+    private void Recover()
+    {
+        _deviceLost = false;
+        _recoveries++;
+        Runtime.Context.MakeCurrent();
+        Textures.ReleaseAll();
+        _renderer?.Dispose();
+        _device?.Dispose();
+
+        _device = Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
+        _renderer = new Dx11Renderer(_device.Device, _device.Context);
+        Textures.Attach(this);
+        Runtime.ReloadFonts();
+        Notifications.Show("The graphics driver reset; the overlay was restarted.", NoticeKind.Info);
+    }
+}

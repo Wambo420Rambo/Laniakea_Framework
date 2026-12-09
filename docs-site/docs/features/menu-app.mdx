@@ -1,0 +1,266 @@
+---
+title: The menu app
+description: LaniakeaMenu.Run and Create, the LaniakeaApp object, its events, writing settings from code, snapshots and the threading rules.
+---
+
+# The menu app
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/LaniakeaMenu.cs</code>, <code>src/Laniakea/Api/LaniakeaApp*.cs</code></p>
+
+Everything starts with one call. `LaniakeaMenu.Run` builds the menu from your
+settings object, opens the overlay and waits until it closes. When you need
+events, writes from your own threads or a bridge, use `LaniakeaMenu.Create`: it
+returns a `LaniakeaApp<TSettings>` you can subscribe to before you start it.
+
+## Run or Create
+
+```csharp
+// The one-line version: returns 0, or 1 after an error. Return it from Main.
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions { Title = "MY MENU" });
+```
+
+```csharp
+// The full version.
+using var menu = LaniakeaMenu.Create(new Settings(), options);
+menu.Loaded  += () => StartMyWork(menu.Settings);
+menu.Changed += change => menu.Log.Info(change.ToString());
+menu.Start();          // returns at once; the overlay runs on its own thread
+menu.Closed.Wait();    // or menu.Run() to start and wait in one call
+```
+
+| Method | What it does |
+|---|---|
+| `LaniakeaMenu.Run(settings, options)` | Create, then `Run`. Shows a message box naming the member if the class has a mistake. |
+| `LaniakeaMenu.Create(settings, options)` | Builds the menu without opening it. Throws `InvalidOperationException` for a mistake in the class (naming the member) or for options that can't work together, and `ArgumentNullException` for a `null` settings object. |
+| `menu.Start()` | Loads the settings file and opens the overlay on its own thread. Returns at once. Throws `InvalidOperationException` if another Laniakea UI menu is already running in this process. |
+| `menu.Run()` | `Start`, then waits until the menu has closed. |
+| `menu.Stop()` | Closes the menu, saves, and completes `Closed`. Returns at once. Does nothing before `Start` or `Attach`, or after the menu closed. |
+| `menu.Attach(backend)` | Draws Laniakea UI inside your own ImGui program instead. See [Rendering](../architecture/rendering.md#your-own-imgui-program). |
+| `LaniakeaMenu.Notify(text, kind)` | A notification. See [Notifications](./notifications.mdx). |
+
+## Properties
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Settings` | `TSettings` | The object the menu edits. |
+| `Visible` | `bool` | Whether the menu is showing. Set it from any thread to open or close it. |
+| `Version` | `long` | Goes up by one for every change. Compare it to skip work when nothing changed. |
+| `IsRunning` | `bool` | True between `Start` and closing. |
+| `Closed` | `Task` | Completes when the menu has closed and the settings are saved. |
+| `Error` | `Exception?` | The error that closed the menu, or `null`. |
+| `Pages` | `PageList` | [Code pages](./code-pages.mdx). |
+| `Panels` | `PanelList` | [Panels and HUDs](./panels.mdx). |
+| `Log` | `LaniakeaLog` | [The log](./log.mdx). |
+| `Config` | `ConfigCodes` | [Share codes](./saving.mdx#configs-and-share-codes). |
+| `Bridge` | `LaniakeaBridge?` | The bridge opened with `OpenBridge`. See [Laniakea.Bridge](../bridge/overview.mdx). |
+| `CanSnapshot` | `bool` | Whether `Snapshot()` works (the class needs a public parameterless constructor). |
+
+## Events
+
+| Event | Raised |
+|---|---|
+| `Loaded` | Once in `Start` (or `Attach`), after the settings file was read (or there was none). Runs on the thread that called `Start`, before the render thread exists. |
+| `Changed` | For every setting that changes, whatever changed it. Gets a `SettingChange`. |
+| `Frame` | On the menu thread at the start of every frame, before the menu draws. Keep it quick. |
+| `Shown`, `Hidden` | When the menu opens or closes. The overlay keeps running while hidden. |
+| `ButtonPressed` | Before a `[Button]` method runs. Set `Handled = true` to skip it. |
+| `TargetFound`, `TargetLost` | When the game window set in `LaniakeaOptions.Target` appears or goes away. |
+| `ExclusiveFullscreen` | `bool`: a game went into (`true`) or out of (`false`) exclusive fullscreen, where no overlay can show. Laniakea UI's own overlay only. See [Options](./options.mdx#following-a-game-window). |
+| `Closing` | Once, when the menu is closing, before the final save. A last `Set` here is saved. |
+| `ErrorReported` | For every error Laniakea UI reports. Gets a `LaniakeaError`. See [Errors and lifecycle](./errors-and-lifecycle.md#errorreported). |
+
+`SettingChange` has `Name` (the member name; a rebound hotkey is
+`Member.hotkey`), `OldValue`, `NewValue` and `Reason`:
+
+| `ChangeReason` | The change came from |
+|---|---|
+| `User` | A row in the menu, or a row's hotkey. |
+| `Code` | `menu.Set` or `Setting.Set`. |
+| `Load` | The settings file at start-up. |
+| `Reset` | Reset, or a right-click on a row's label. |
+| `Config` | A config that was loaded or imported. |
+| `Undo` | Ctrl+Z. `User` changes and resets can be undone. See [Search, undo and reset](./search-undo-reset.md). |
+| `Game` | The game, through the bridge (`link.Set`). See [Laniakea.Bridge](../bridge/overview.mdx#changing-settings-from-the-game). Not undone by Ctrl+Z. |
+
+A change that an `OnChange` method makes in reaction to another change gets
+the reason of that change: `Load` while loading, `Code` after `menu.Set`.
+Only reactions to `User` changes go into the Ctrl+Z history.
+
+To follow one setting, `Watch` is shorter than filtering `Changed`. It runs
+on the menu thread; dispose the result to stop.
+
+```csharp
+using var watch = menu.Watch(s => s.Esp, on => LaniakeaMenu.Notify(on ? "ESP on" : "ESP off"));
+using var byName = menu.Watch("Esp", value => menu.Log.Info($"Esp is {value}"));   // by member name
+```
+
+The name form takes an `Action<object?>` and works for nested cards
+(`"Aim.Smooth"`). Both throw `ArgumentException` for a name that is not a
+saved row in the menu.
+
+## Writing settings from code
+
+```csharp
+menu.Set(s => { s.Fov = 30; s.Esp = true; });   // several at once
+menu.Set(s => s.Fov, 30f);                       // one member
+menu.Set("Fov", 30f);                            // by name, for scripts and tools
+```
+
+`Set` is safe from any thread. While the menu runs, the change is applied on
+its thread between frames, so it never races the user. Values are put back in
+range, `Changed` fires with `ChangeReason.Code`, and the settings are saved.
+
+### A setting handle for hot paths
+
+`menu.Setting(s => s.Fov)` looks the member up once and returns a
+`Setting<TValue>`. Keep it and use it from a game loop: it costs no lookup and
+builds no expression per call.
+
+```csharp
+var fov = menu.Setting(s => s.Fov);
+fov.Set(60);                          // like menu.Set(s => s.Fov, 60), safe from any thread
+float now = fov.Value;                // reads the field
+using var watch = fov.Watch(v => Apply(v));
+```
+
+| Member | Meaning |
+|---|---|
+| `Name` | `"Fov"`, or `"Aim.Fov"` in a nested card. |
+| `Value` | The current value. Same thread rules as reading the field. |
+| `Set(value)` | Like `menu.Set`: kept in range, reported as `Code`, saved. Does nothing while a nested settings object is `null`. |
+| `Watch(handler)` | Like `menu.Watch`. Dispose the result to stop. |
+
+`Setting` throws `ArgumentException` when the member is not a row in the menu
+or `TValue` is not exactly the member's type (`Setting<double>` for a `float`
+field is refused).
+
+### Conditions in code
+
+`ShowIf` and `EnableIf` in an attribute name a `bool` member. For anything
+else, give the condition as code:
+
+```csharp
+menu.ShowIf(s => s.Range, s => s.Esp && s.Alpha > 0.5f);
+menu.EnableIf(s => s.Smooth, s => s.Mode != AimMode.Off);
+```
+
+The condition runs on the menu thread every frame. When the attribute has a
+`ShowIf`/`EnableIf` too, both must hold. A condition that throws is reported
+like an error in a handler, and the row is then shown and usable. Call it any
+time; it counts from the next frame. Rows only, not `[Section]` cards.
+
+### Before Start and while closing
+
+Before `Start` and after the menu closed, `Set` runs at once on your thread,
+and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
+is closing waits until the final save is done, then is applied and saved too.
+
+`Start` (and `Attach`) read the settings file **after** your constructor runs,
+so a `Set` made before `Start` can be overwritten by a saved value. For values
+that must win over the file, set them in the `Loaded` event, which runs right
+after the file was read.
+
+## Threads
+
+The menu edits the settings object on its own **render thread**. These rules
+keep your code safe:
+
+| Runs on the menu (render) thread | Safe from any thread |
+|---|---|
+| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set` and `Setting.Value`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive` |
+
+- Reading a `bool`, `int`, `float`, enum or `Key` field directly from another
+  thread is safe.
+- A `Vector4`, `Bind`, list or other larger value can be read half-way
+  through a change: copy it into a local once per use, or read a
+  `menu.Snapshot()`, a consistent read-only copy.
+- Don't rely on two fields changing together unless you read a snapshot.
+- `Loaded`, and the `Changed` events with `ChangeReason.Load`, run on the
+  thread that calls `Start` or `Attach`, before the first frame. Blocking there
+  delays `Start`, not a frame.
+
+## One menu per process
+
+Only one Laniakea UI menu runs in a process at a time, because Laniakea UI and ImGui keep
+global state. `Create` several apps if you like, but `Start` or `Attach` on a
+second one while the first runs throws `InvalidOperationException`:
+
+```text
+Another Laniakea UI menu ("My Menu") is already running in this process. Laniakea UI runs one menu per process: close the other one first (Stop, Unload or the panic key), or put the second menu in its own program.
+```
+
+The second app stays usable and can start once the first has closed (its
+`Closed` task completed).
+
+A second copy of the same app is refused too: same exe folder and the same
+`Identity.InstanceKey`, `Identity.AppId` or `Title`. A copy in another folder
+starts normally. `SingleInstance = false` lets every copy start; give each its
+own `SettingsFile` or `DataDirectory`, or they write the same files.
+`"My Menu is already running. Close the other copy first (Unload or the panic key)."`
+
+## When the menu crashes
+
+An exception in your own code is caught, reported and survived; an error in
+Laniakea UI itself closes the menu. Message boxes, `error.log`,
+`ErrorDialog` and `menu.ErrorReported` are on
+[Errors and lifecycle](./errors-and-lifecycle.md).
+
+## Dialogs
+
+```csharp
+menu.Confirm("Delete config?", "\"Legit\" will be gone for good.", () => Delete("Legit"), yes: "Delete");
+
+menu.ShowModal("Rename", (ui, close) =>
+{
+    ui.TextBox("Name", ref name);
+    if (ui.Button("Done")) close();
+});
+```
+
+Dialogs show one at a time, in order, while the menu is open; the screen
+behind is dimmed. Both are safe from any thread.
+
+## `ILaniakeaApp` and `ILaniakeaAware`
+
+A `[Button]` method or a property of the settings class can't name
+`LaniakeaApp<Settings>` without a loop in its own type. Implement `ILaniakeaAware`
+and keep the `ILaniakeaApp` it gets: the same app without its settings type.
+
+```csharp
+public sealed class Settings : ILaniakeaAware
+{
+    private ILaniakeaApp? _app;
+    public void Attached(ILaniakeaApp app) => _app = app;   // once, on the menu thread, before the first frame
+
+    [Button] public void Wipe() => _app?.Confirm("Wipe", "Reset every setting?", () => _app.Set("Fov", 90f));
+}
+```
+
+`Attached` also runs for a nested settings object that implements it.
+
+| `ILaniakeaApp` member | Same as on `LaniakeaApp<T>` |
+|---|---|
+| `Log`, `Pages`, `Panels`, `Config`, `Bridge` | The app's log, code pages, panels, share codes and bridge. |
+| `Visible`, `IsRunning`, `Version`, `CanSnapshot` | As in [Properties](#properties). |
+| `Snapshot()` | Returns `object`; cast it to your settings type. |
+| `ShowPage(page, tab = null)` | Opens the menu on a page (and tab). |
+| `Set(member, value)`, `Watch(member, handler)` | By member name (`"Aim.Smooth"` for a nested card). |
+| `Saved<T>(key, defaultValue)` | A saved value without a field. |
+| `Confirm(…)`, `ShowModal(…)`, `Stop()` | [Dialogs](#dialogs) and closing. |
+| `Changed`, `Loaded`, `Frame`, `Closing`, `ButtonPressed`, `Shown`, `Hidden`, `TargetFound`, `TargetLost` | The [events](#events). |
+
+### `ButtonPress`
+
+What `ButtonPressed` gets, before a `[Button]` method runs:
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Name` | `string` | The method's name, with its card for a nested object (`"Aim.Reset"`). |
+| `Label` | `string` | The text on the button. |
+| `Handled` | `bool` | Set to `true` to skip the method (the bridge does this when a game handles the press). |
+
+## See also
+
+- [Options](./options.mdx) · [Saving](./saving.mdx) · [Errors and lifecycle](./errors-and-lifecycle.md)
+- [API reference](../api/laniakea.md): every member.
+- [Architecture](../architecture/overview.md#change-and-save-flow): the change and save flow in detail.

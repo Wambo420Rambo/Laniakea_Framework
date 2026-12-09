@@ -1,0 +1,127 @@
+---
+title: "[Keybind]"
+description: "[Keybind] edits a Bind: a key or mouse button plus Hold, Toggle, Always or Off. Read Bind.IsActive from any thread."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {KeybindDemo} from '@site/src/components/moreDemos';
+
+# `[Keybind]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Controls/KeybindAttribute.cs</code>, <code>src/Laniakea/Api/Bind.cs</code> · category: value control</p>
+
+A key that turns a feature on, such as *aim while Mouse 5 is held*. The row
+has a key chip and a mode button. Click the chip and press a key or mouse
+button; click the mode button to step through **Hold**, **Toggle**,
+**Always** and **Off**. Your code asks `IsActive` and gets the answer.
+
+## Live demo
+
+Click the chip and press a key, then press it again: `IsActive` follows the
+mode. Esc cancels the capture; Backspace or a right-click on the chip clears
+the key.
+
+<KeybindDemo />
+
+```csharp
+[Section("Aimbot", Icon = Icon.Aim)]
+[Keybind] public Bind AimKey = new(Key.Mouse5, BindMode.Hold);
+
+// in your own loop, on any thread:
+if (settings.AimKey.IsActive) AimAtTarget();
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Keybind]</K> <K>public Bind</K> <P>name</P> <K>= new(Key.</K><P>key</P> <K>, BindMode.</K><P opt>mode</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[Keybind(</K> <P>common-property</P> <K>=</K> <P>value</P> <K>,</K> <P opt>…</P> <K>)]</K> <K>public Bind</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="key">A <code>Key</code>: a keyboard key or a mouse button (<code>Mouse1</code> to <code>Mouse5</code>).</Def>
+  <Def name="mode"><code>Hold</code> (default), <code>Toggle</code>, <code>Always</code> or <code>Off</code>.</Def>
+  <Def name="common-property">One of the [common properties](./index.mdx#common-properties): <code>Label</code>, <code>Description</code>, <code>ShowIf</code>, <code>EnableIf</code>, <code>OptionsOf</code>, <code>OnChange</code>.</Def>
+</SyntaxDefs>
+
+(1) A bind with a starting key and mode. (2) With common properties.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `Bind` | Key chip and mode button. |
+| `Key` | Not supported: use a `Bind`, or `[Toggle(Hotkey = …)]` / `[Button(Hotkey = …)]` for a key that flips or presses something. |
+
+## `Bind`
+
+| Member | Type | Meaning |
+|---|---|---|
+| `Bind()` | constructor | No key (`None`), `Hold`. |
+| `Bind(Key key, BindMode mode = Hold)` | constructor | A key and a mode. |
+| `Key` | `Key` | The key or mouse button. `None` turns the bind off. |
+| `Mode` | `BindMode` | How the key works. |
+| `IsActive` | `bool` | True when the bind is on right now. Safe from any thread. |
+
+| `BindMode` | Active when |
+|---|---|
+| `Hold` | The key is held down. |
+| `Toggle` | Each press switches it on or off. |
+| `Always` | Always, even while the user types, the menu is open or the game is in the background; the key does nothing. |
+| `Off` | Never. |
+
+## `Key` values
+
+`Key` is a keyboard key or mouse button; each value is its Windows
+virtual-key code. 121 values:
+
+| Group | Values |
+|---|---|
+| None | `None` |
+| Mouse | `Mouse1` (left), `Mouse2` (right), `Mouse3` (middle), `Mouse4` (back), `Mouse5` (forward) |
+| Letters | `A` to `Z` |
+| Digits above the letters | `D0` to `D9` |
+| Function keys | `F1` to `F24` |
+| Number pad | `NumPad0` to `NumPad9`, `NumPadMultiply`, `NumPadAdd`, `NumPadSubtract`, `NumPadDecimal`, `NumPadDivide`, `NumLock` |
+| Modifiers | `Shift`, `Ctrl`, `Alt`, `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt` |
+| Navigation | `Left`, `Up`, `Right`, `Down`, `PageUp`, `PageDown`, `Home`, `End`, `Insert`, `Delete` |
+| Editing and system | `Backspace`, `Tab`, `Enter`, `Escape`, `Space`, `Pause`, `CapsLock`, `ScrollLock`, `PrintScreen` |
+| Punctuation (US layout) | `Semicolon`, `Plus`, `Comma`, `Minus`, `Period`, `Slash`, `Backtick`, `LeftBracket`, `Backslash`, `RightBracket`, `Quote` |
+
+## Behaviour
+
+- While capturing: Esc cancels, Backspace clears the key. A right-click on the
+  chip clears it too.
+- Keys already held when capture starts must be released first; a modifier
+  (Shift, Ctrl, Alt) is only bound if no other key goes down in the same frame.
+- The menu key and the panic key can't be bound.
+- No `Hold` or `Toggle` bind is active while the user types in a text box or
+  sets a keybind, so typing "e" in a name doesn't fire it.
+- With a `Target` and `KeysOnlyWhenTargetFocused` (the default), a `Hold`
+  bind only works while the game or the menu is in front, and a `Toggle` press
+  only counts then. A `Toggle` bind that is on stays on when another window
+  is in front.
+- `Toggle` presses are counted by the running menu each frame, so a `Toggle`
+  bind only works while it is a row in the menu.
+- `LaniakeaOptions.BindsWhileMenuOpen = false` turns every `Hold` and `Toggle` bind off while the menu is showing. An `Always` bind stays on.
+- Load, Reset and configs put a **new** `Bind` in the field: read it through
+  your settings object each time, don't keep the old instance.
+- A game mod reads it with `link.GetBind("AimKey")`. See [LaniakeaLink](../bridge/laniakea-link.mdx#linkbind).
+
+## Errors at start-up
+
+- On a `Key` member: "needs a Bind, not a plain Key (a Bind has a mode and pauses while the user types): public Bind Name = new(Key.X, BindMode.Hold)".
+
+## On a code page
+
+`ui.Keybind` edits a plain `Key` (a chip without a mode). The `Bind` form is attribute-only.
+
+```csharp
+ui.Keybind("Screenshot key", ref screenshotKey);
+```
+
+## See also
+
+- [`[Toggle]`](./toggle.mdx) with `Hotkey` · [`[Button]`](./button.mdx) with `Hotkey`
+- [Common properties](./index.mdx#common-properties)

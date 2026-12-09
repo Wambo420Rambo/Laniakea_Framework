@@ -1,0 +1,179 @@
+/* Bridge demo. Spacing 4 · 6 · 8 · 12 · 14 · 18; colours from the Laniakea UI tokens. */
+.grid {
+  display: grid;
+  grid-template-columns: 280px 250px;
+  grid-template-areas:
+    'menu game'
+    'pipe pipe';
+  gap: 18px 26px;
+  justify-content: center;
+}
+.menu {
+  grid-area: menu;
+}
+.gameSide {
+  grid-area: game;
+}
+.pipe {
+  grid-area: pipe;
+}
+.side,
+.pipe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+}
+.caption {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v-ink2);
+}
+.caption code {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  background: none;
+  border: 0;
+  color: var(--v-accent2);
+}
+.wire {
+  flex: 1;
+  min-height: 170px;
+  padding: 8px 12px;
+  border: 1px solid var(--v-line2);
+  border-radius: 8px;
+  background: var(--v-sidebar);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.wireCut {
+  border-style: dashed;
+  border-color: var(--v-danger);
+}
+.empty {
+  color: var(--v-ink3);
+  margin: auto;
+  font-family: var(--ifm-font-family-base);
+}
+.line {
+  display: flex;
+  gap: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.arrow {
+  flex: none;
+  width: 12px;
+}
+.down {
+  color: var(--v-accent2);
+}
+.up {
+  color: var(--v-mint);
+}
+.cut {
+  color: var(--v-danger);
+}
+.plug {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--v-line2);
+  background: var(--v-surface2);
+  color: var(--v-ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.plug:hover {
+  background: var(--v-surface3);
+}
+.plug:focus-visible {
+  outline: 2px solid var(--v-accent2);
+  outline-offset: 2px;
+}
+.plugOff {
+  border-color: var(--v-mint);
+}
+.game {
+  width: 250px;
+  padding: 12px 14px;
+  border: 1px solid #3a3424;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #1d1a12, #121016);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--v-ink);
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--v-ink2);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 12px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.dotOn {
+  background: var(--v-mint);
+}
+.dotOff {
+  background: var(--v-danger);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stat span {
+  width: 76px;
+  color: var(--v-ink2);
+}
+.stat b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--v-surface3);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.3s;
+}
+.code {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  background: var(--v-base);
+  border: 1px solid var(--v-line2);
+  color: var(--v-ink2);
+}
+.note {
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--v-popup);
+  border-left: 3px solid var(--v-accent);
+  font-size: 13px;
+  color: var(--v-ink);
+}
+.noteSuccess {
+  border-left-color: var(--v-mint);
+}
+.noteError {
+  border-left-color: var(--v-danger);
+}

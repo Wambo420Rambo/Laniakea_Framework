@@ -1,0 +1,119 @@
+---
+title: Runtime identity
+description: The technical names a Laniakea UI app leaves on the machine, their neutral defaults, and how to rename them or keep the names an older version used.
+---
+
+# Runtime identity
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed class RuntimeIdentity</code> · <code>src/Laniakea/RuntimeIdentity.cs</code></p>
+
+`LaniakeaOptions.Title` is the name people see: the sidebar heading, the window
+title and the watermark. `RuntimeIdentity` is the other half: the names Windows
+and the file system see. Both are separate on purpose. A menu called
+"Bloodshed" does not need a mutex, a pipe or a settings file with "Laniakea" in
+its name.
+
+Every value has a neutral default. An app that sets nothing gets
+`settings.json`, `error.log`, `.app-data`, `local.app-<hash>` and a random
+window class. Two unrelated menus with the neutral `"Overlay"` title get their
+own per-user folder from the exe name and a hash of its folder, so they do not
+share settings, configs or share-code ids by accident. Set `Identity.AppId` or
+`LocalAppDataFolder` when the app needs a stable name of its own.
+
+## Set an identity
+
+Set it on the options before the menu is created. Values are fixed once the
+app runs.
+
+```csharp
+using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
+{
+    Title = "Bloodshed",
+    Identity = new RuntimeIdentity
+    {
+        AppId = "bloodshed",
+        LocalAppDataFolder = "Bloodshed",
+        MutexPrefix = "bloodshed.app",
+        WindowClassPrefix = "bloodshed",
+        PipePrefix = "bloodshed.bridge", // both sides must pass it
+        PicturePrefix = "bloodshed",
+    },
+});
+```
+
+`RuntimeIdentity` names the files; **where** they go is
+`LaniakeaOptions.DataDirectory` (one root for every relative file) and
+`PictureFolder` (picked pictures). Without them, files follow the exe/per-user
+rule. See [Saving](./saving.mdx#one-folder-for-everything).
+
+## What is named
+
+| Value | Default | Where it shows | Set it when |
+|---|---|---|---|
+| `AppId` | Title (the neutral default title uses the exe identity) | Share codes, and the per-user folder when `LocalAppDataFolder` is null | Codes must keep working when the title changes |
+| `InstanceKey` | `AppId`, else Title | The one-copy-per-app mutex | Two builds with different titles are the same app |
+| `MutexPrefix` | `local.app` | `\Sessions\<id>\BaseNamedObjects` | The app needs its own lock namespace |
+| `WindowClassPrefix` | `wnd` | The overlay window's class | A tool or test looks for the class |
+| `PipePrefix` | `Laniakea.Bridge` | The named pipe and its threads | Both sides opt in to a neutral name |
+| `SettingsFileName` | `settings.json` | Next to the exe or in the per-user folder | The app has its own file name |
+| `ErrorLogFileName` | `error.log` | In the data folder, placed like the settings file | The app has its own log name |
+| `DataMarkerName` | `.app-data` | The per-user folder | The app manages its own marker |
+| `ShippedManifestName` | `.app-shipped` | The per-user themes folder | The app manages its own manifest |
+| `PicturePrefix` | `app` | `app-avatar.png`, `app-<member>.png` | Pictures should carry the app's name |
+| `WriteProbePrefix` | `.app-write-` | The temporary write check | A folder watcher ignores other probes |
+| `LocalAppDataFolder` | `AppId`, else a technical name (Title, or the exe plus a hash for the neutral default title) | `%LOCALAPPDATA%\<name>` | The folder must not follow the title |
+| `DialogsEnvironmentVariable` | `APP_NO_DIALOGS` | Turns message boxes off with `=1` | CI has its own variable name |
+
+The window class is the prefix plus a random id: the class changes every run,
+which is what a window class is for. The mutex is the opposite: its prefix and
+key must be the same on every run, or a second copy would not see the first.
+
+## A changed title or folder name
+
+When the per-user folder's name changes (a new `Title` or `LocalAppDataFolder`),
+the folder under the old title is copied once into the new one while the new
+folder is still empty. Nothing is deleted.
+
+## Pipe prefixes
+
+The bridge is two programs, so a pipe prefix is only useful when both sides
+agree. The default stays `Laniakea.Bridge.<name>`: every already-compiled game
+plugin keeps connecting without a rebuild.
+
+```csharp
+// Menu side
+var bridge = menu.OpenBridge("Bloodshed", "bloodshed.bridge");
+
+// Game side
+using var link = LaniakeaLink.Connect("Bloodshed", "bloodshed.bridge");
+```
+
+`OpenBridge(name)` uses `Identity.PipePrefix`, and `LaniakeaLink.Connect(name)`
+uses the compatible default. Passing a prefix to only one side means the two
+never meet; the menu's log says the pipe could not be opened or no bridge is
+open yet.
+
+## What stays visible
+
+Neutral names are not invisibility. The architecture is still an overlay
+process with a DX11 window, `cimgui.dll`, `ImGui.NET.dll` and `Vortice.*`
+modules, and, with a bridge, a pipe and a `Laniakea.Bridge.dll` in the game
+process. A user can see the window, its size, the process and its modules.
+The public assembly name, namespace and `Laniakea.Generated.*` types stay, too.
+Renaming a DLL alone does not change the assembly identity the CLR binds to.
+
+:::caution Not a security control
+`RuntimeIdentity` keeps unrelated apps from colliding and keeps a menu from
+being named after a library it happens to use. It does not hide the menu from
+a person who looks, and it is not a way around anti-cheat or monitoring
+software.
+:::
+
+`Create` refuses a name that cannot work: an empty prefix, a path separator in
+a file name, a rooted `LocalAppDataFolder`, or an `AppId` that isn't 1–32
+letters or digits. The message names the property.
+
+## See also
+
+- [Options](./options.mdx) · [Saving](./saving.mdx) · [Security](./security.md)
+- [Laniakea.Bridge](../bridge/overview.mdx) · [Wire protocol](../bridge/wire-protocol.mdx)

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The game side of Laniakea UI's bridge: a mod or plugin inside the game connects
+    to the Laniakea UI menu (its own process) over a named pipe. netstandard2.0 and
+    no dependencies, so it loads in any Unity mod loader (tested: BepInEx 5/6),
+    Mono, IL2CPP, .NET Framework, .NET 6+.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Laniakea.Bridge</RootNamespace>
+    <AssemblyName>$(LaniakeaBridgeAssemblyName)</AssemblyName>
+    <Product>$(LaniakeaProduct)</Product>
+    <Company>$(LaniakeaCompany)</Company>
+    <Title>$(LaniakeaBridgeTitle)</Title>
+    <!-- Source paths in the PDB and [CallerFilePath]: no local folder names, in any build. -->
+    <PathMap>$(LaniakeaRepoRoot)=/_/</PathMap>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <PackageId>Laniakea.Bridge</PackageId>
+    <Version>$(LaniakeaVersion)</Version>
+    <Description>The game side of a Laniakea UI menu: read the menu's settings, run its buttons, publish values and notes, from any mod loader (netstandard2.0, no dependencies).</Description>
+    <PackageTags>laniakea;overlay;menu;bridge;named-pipe;bepinex;unity;modding;netstandard</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- Portable PDBs beside the DLL: a debugger can step into the library and SourceLink can fetch the source. -->
+    <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Release PDBs point at the GitHub commit, so a debugger steps into the library source. -->
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\packaging\Laniakea.Bridge.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+
+</Project>

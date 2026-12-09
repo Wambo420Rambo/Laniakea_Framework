@@ -1,0 +1,11 @@
+// Shipped with the sample: copied next to the exe, so it shows in the Theme list.
+{
+  "name": "Ember",
+  "parent": "Obsidian",
+  "Accent": "#FF7A3D",
+  "Ink": "#F4EDE8",
+  "Ink2": "#B3A59C",
+  "CardRadius": 4,
+  "FrameRadius": 3,
+  "WindowRadius": 6
+}

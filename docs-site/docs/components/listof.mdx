@@ -1,0 +1,85 @@
+---
+title: "[ListOf]"
+description: "[ListOf(typeof(T))] edits a List<T>: add, remove, drag to reorder, and an inline editor built from T's own attributes."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ListOfDemo} from '@site/src/components/moreDemos';
+
+# `[ListOf(typeof(T))]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Lists/ListOfAttribute.cs</code> · category: composite</p>
+
+A list of things that each have settings of their own: waypoints, profiles,
+macros. The item class uses the same attributes as your settings class, and
+each item opens into those rows. Items can be added, removed and reordered.
+
+## Live demo
+
+Add a point, move points up and down, remove one. In the real menu each item
+also opens into its own rows (`Name`, `X`, `Y`) and is reordered by dragging
+its handle.
+
+<ListOfDemo />
+
+```csharp
+[Section("Waypoints", Icon = Icon.Globe)]
+[ListOf(typeof(Waypoint), Max = 6)] public List<Waypoint> Points = [];
+
+public sealed class Waypoint
+{
+    [Text]           public string Name = "New point";
+    [Slider(0, 200)] public float  X;
+    [Slider(0, 100)] public float  Y;
+}
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[ListOf(typeof(</K> <P>item-class</P> <K>))]</K> <K>public List&lt;</K><P>item-class</P><K>&gt;</K> <P>name</P> <K>= [];</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[ListOf(typeof(</K> <P>item-class</P> <K>), TitleFrom =</K> <P opt>member</P> <K>, Max =</K> <P opt>max</P> <K>)]</K> <K>public List&lt;</K><P>item-class</P><K>&gt;</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="item-class">A class with a public parameterless constructor. Its members carry control attributes like a settings class.</Def>
+  <Def name="member">A <code>string</code> member of the item shown as its title.</Def>
+  <Def name="max">Most items the user can add.</Def>
+</SyntaxDefs>
+
+(1) A list editor. (2) With a title member or a limit. Both take the
+[common properties](./index.mdx#common-properties).
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `List<T>` where `T` is the item class | Title line with Add, one line per item, and the open item's rows. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `ItemType` | `Type` | required | The item class. |
+| `TitleFrom` | `string?` | `Name` or `Title` | A `string` member shown as the item's title. Without one: "Item 1", "Item 2"… |
+| `Max` | `int` | `0` | Most items; `0` means no limit. |
+
+## Behaviour
+
+- Each item line has a drag handle, the title, an open arrow and a remove button.
+- Item rows work like any row: they are saved, undone, found by search and
+  raise `Changed`.
+- Read an item like any list: `settings.Points[0].X`; the editor changes the
+  same objects.
+- Attribute-only: there is no code-page version.
+
+## Errors at start-up
+
+- An item class without a parameterless constructor: "needs an item class with a parameterless constructor, but … has none".
+- A member that is not a `List<T>` of the item class.
+
+## See also
+
+- [`[TextList]`](./textlist.mdx): a list of plain strings.
+- [`[Saved]`](../features/saving.mdx#saved): a list that is saved but not shown.

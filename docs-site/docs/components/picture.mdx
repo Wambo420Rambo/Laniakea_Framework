@@ -1,0 +1,99 @@
+---
+title: "[Picture]"
+description: "[Picture] picks a picture file for a string: a thumbnail, Choose and remove; the file is copied into the picture folder or saved as a path."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {PictureDemo} from '@site/src/components/moreDemos';
+
+# `[Picture]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Pictures/PictureControl.cs</code>, <code>src/Laniakea/Controls/PictureAttribute.cs</code> · category: composite</p>
+
+A picture the user picks: a crosshair, a logo, a background. The row shows a
+thumbnail, **Choose** (a Windows file dialog) and a remove button. By default
+the picked file is copied into the picture folder, so the setting keeps
+working when the original moves.
+
+## Live demo
+
+Click *Choose* (here it cycles two sample pictures instead of opening a file
+dialog) and ✕ to remove it.
+
+<PictureDemo />
+
+```csharp title="Settings.cs"
+[Section("Crosshair", Icon = Icon.Crosshair)]
+[Picture] public string? Crosshair;
+```
+
+```csharp title="Program.cs"
+using Laniakea;
+using Laniakea.Rendering;   // Rect
+
+var settings = new Settings();
+var options = new LaniakeaOptions
+{
+    // Draw the picked picture over the middle of the game, 32 × 32 px.
+    OnDraw = draw =>
+    {
+        if (settings.Crosshair is { } file)
+            draw.Picture(file, new Rect(draw.Target.Center.X - 16, draw.Target.Center.Y - 16, 32, 32));
+    },
+};
+return LaniakeaMenu.Run(settings, options);
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Picture]</K> <K>public string?</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+</SyntaxDefs>
+
+(1) A picture row; takes the [common properties](./index.mdx#common-properties).
+
+## Member types
+
+| Type | Holds |
+|---|---|
+| `string` | The copied file's name, `app-<member>.<ext>`, the full path when `StorePickedPictures` is off, or `null` with no picture. |
+
+## Behaviour
+
+- PNG, JPG, BMP and GIF up to 16 MB. GIFs animate.
+- By default the copy is named `app-<member>.<ext>` and sits in
+  `LaniakeaOptions.PictureFolder` (or `DataDirectory`, or next to the exe).
+- `StorePickedPictures = false` saves the picked path instead of copying;
+  `C:\test\meinbild.jpg` is then used as it is.
+- A full path in the setting always works, copied or not.
+- Draw it with `draw.Picture(file, rect)` in `OnDraw`, or `ui.Picture(file, height)` on a code page.
+- Only local files: a network path (`\\server\…`, `//…`) or a URL (`…://…`) is refused and draws nothing.
+- Remove deletes only a copy Laniakea UI made; a full path is never deleted, only cleared.
+- Attribute-only: a code page can draw a picture but not pick one.
+
+### Choosing the folder
+
+```csharp
+var options = new LaniakeaOptions
+{
+    DataDirectory = @"C:\MyApp\data",
+    PictureFolder = "pictures",          // C:\MyApp\data\pictures
+    StorePickedPictures = true,          // false: keep the picked path
+};
+```
+
+`Pictures.Keep(pickedPath, baseName)` and
+`Pictures.Keep(pickedPath, targetFolder, baseName)` use the same setting.
+
+## Errors at start-up
+
+- A member that is not a `string`.
+
+## See also
+
+- [`[Profile]`](./profile.mdx): a user picture with a name.
+- [Rendering → OnDraw](../architecture/rendering.md#drawing-over-the-game-ondraw)

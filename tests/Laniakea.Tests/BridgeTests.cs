@@ -1,0 +1,622 @@
+using System.IO.Pipes;
+using System.Numerics;
+using System.Reflection;
+using System.Text;
+using ImGuiNET;
+using Laniakea.Bridge;
+using Laniakea.Host;
+using Laniakea.Rendering;
+
+namespace Laniakea.Tests;
+
+/// <summary>The menu and a game mod over a real pipe (Laniakea.Bridge's LaniakeaLink on the other end).</summary>
+[Collection(TestCategories.WindowsDesktopCollection)]
+public sealed class BridgeTests : IDisposable
+{
+    public enum Mode { Easy, Hard }
+
+    public sealed class Aim
+    {
+        [Slider(0, 180)] public float Fov = 90;
+        [Toggle] public bool Enabled = true;
+    }
+
+    public sealed class Settings
+    {
+        public int Revives;
+        [Toggle] public bool Enabled;
+        [Toggle] public bool Immortal = true;
+        [Dropdown] public Mode Mode = Mode.Hard;
+        [Text] public string Name = "tab\there";
+        [Section("Aim")] public Aim Aim = new();
+        [Keybind] public Bind Trigger = new(Key.Mouse4, BindMode.Toggle);
+        [TextList] public List<string> Friends = ["A", null!, ""];
+        [TextList] public List<string> Empty = [];
+        [Saved] public List<string> Raw = ["A", null!, ""];
+        [NotShared] public bool Hidden = true;
+        [NotSaved] public int Draft = 5;
+        [Button] public void AddRevives() => Revives++;
+    }
+
+    private readonly IntPtr _context;
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"laniakea-bridge-{Guid.NewGuid():N}");
+    private readonly string _name = "test-" + Guid.NewGuid().ToString("N")[..12];
+    private readonly List<IDisposable> _cleanup = [];
+
+    public BridgeTests()
+    {
+        _context = ImGui.CreateContext();
+        ImGui.SetCurrentContext(_context);
+        var io = ImGui.GetIO();
+        io.DisplaySize = new Vector2(1920, 1080);
+        io.DeltaTime = 1f / 60f;
+        unsafe { io.NativePtr->IniFilename = null; }
+        Directory.CreateDirectory(_folder);
+    }
+
+    public void Dispose()
+    {
+        foreach (var item in _cleanup) item.Dispose();
+        ImGui.DestroyContext(_context);
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
+
+    private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(Settings? settings = null)
+    {
+        var app = LaniakeaMenu.Create(settings ?? new Settings(), new LaniakeaOptions
+        {
+            Title = "bridge-" + Guid.NewGuid().ToString("N"),
+            ConfigsFolder = _folder,
+            AutoSave = true, SettingsFile = Path.Combine(_folder, "s.json"),
+        });
+        var bridge = app.OpenBridge(_name);
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        _cleanup.Add(app);
+        return (app, frame, bridge);
+    }
+
+    private LaniakeaLink Link()
+    {
+        var link = LaniakeaLink.Connect(_name);
+        _cleanup.Add(link);
+        return link;
+    }
+
+    private static void Frame(LaniakeaFrame frame)
+    {
+        ImGui.NewFrame();
+        frame.Draw();
+        ImGui.Render();
+    }
+
+    // Runs menu frames and game polls until the condition holds (or fails after 5 s).
+    private static void Until(Func<bool> condition, LaniakeaFrame? frame, params LaniakeaLink[] links)
+    {
+        var deadline = Environment.TickCount64 + 5000;
+        while (true)
+        {
+            if (frame is not null) Frame(frame);
+            foreach (var link in links) link.Poll();
+            if (condition()) return;
+            Assert.True(Environment.TickCount64 < deadline, "Timed out.");
+            Thread.Sleep(10);
+        }
+    }
+
+    [Fact]
+    public void Every_setting_arrives_before_the_game_hears_connected()
+    {
+        var (_, frame, bridge) = Menu();
+        var link = Link();
+        bool? immortalAtConnect = null;
+        link.MenuConnected += () => immortalAtConnect = link.Get("Immortal", false);
+        Until(() => immortalAtConnect is not null, frame, link);
+
+        Assert.True(immortalAtConnect);
+        Assert.True(bridge.Connected);
+        Assert.Equal(Mode.Hard, link.Get("Mode", Mode.Easy));
+        Assert.Equal(90f, link.Get("Aim.Fov", 0f));
+        Assert.Equal("tab\there", link.Get<string>("Name"));
+        Assert.Null(link.Get("AddRevives")); // buttons aren't settings
+        Assert.Equal(7, link.Get("Missing", 7));
+    }
+
+    [Fact]
+    public void Only_the_developers_shared_persisted_settings_cross_and_nested_names_stay_distinct()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+
+        Assert.False(link.Get("Enabled", true));      // the top-level row
+        Assert.True(link.Get("Aim.Enabled", false));  // the nested row, not the same key
+        Assert.Equal(90f, link.Get("Aim.Fov", 0f));
+        Assert.False(link.Get("Hidden", false));      // [NotShared]
+        Assert.Equal(0, link.Get("Draft", 0));        // [NotSaved]
+        Assert.Null(link.Get("Accent"));              // Laniakea UI's own Theme page
+        Assert.Null(link.Get("Opacity"));
+        Assert.Null(link.Get("Scale"));
+        Assert.Null(link.Get("AddRevives"));          // [Button]
+
+        app.Set(s => { s.Enabled = true; s.Hidden = false; s.Draft = 9; });
+        Until(() => link.Get("Enabled", false), frame, link);
+        Assert.Null(link.Get("Hidden"));               // a change to a [NotShared] row stays home
+        Assert.Equal(0, link.Get("Draft", 0));
+    }
+
+    [Fact]
+    public void A_change_in_the_menu_reaches_the_game()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+        var changes = new List<(string, string)>();
+        link.Changed += (name, value) => changes.Add((name, value));
+
+        app.Set(s => s.Aim.Fov = 42.5f);
+        Until(() => link.Get("Aim.Fov", 0f) == 42.5f && changes.Count > 0, frame, link);
+        Assert.Contains(("Aim.Fov", "42.5"), changes);
+    }
+
+    [Fact]
+    public void Bind_modes_round_trip_hold_toggle_always_and_off()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+        Assert.Equal(("Mouse4", LinkBindMode.Toggle), (link.GetBind("Trigger").Key, link.GetBind("Trigger").Mode));
+
+        foreach (var (key, mode) in new[]
+        {
+            (Key.F, BindMode.Hold),
+            (Key.G, BindMode.Toggle),
+            (Key.Space, BindMode.Always),
+            (Key.None, BindMode.Off),
+        })
+        {
+            app.Set(s => s.Trigger = new Bind(key, mode));
+            Until(() =>
+            {
+                var bind = link.GetBind("Trigger");
+                return bind.Mode.ToString() == mode.ToString() && bind.Key == key.ToString();
+            }, frame, link);
+        }
+
+        Assert.Equal(LinkBindMode.Hold, link.GetBind("Missing", new LinkBind("X", LinkBindMode.Hold)).Mode);
+    }
+
+    [Fact]
+    public void A_menu_button_runs_the_games_code_on_the_polling_thread()
+    {
+        var settings = new Settings();
+        var (_, frame, _) = Menu(settings);
+        var link = Link();
+        var ranOn = -1;
+        link.On("AddRevives", () => ranOn = Environment.CurrentManagedThreadId);
+        Until(() => link.Connected, frame, link);
+
+        ButtonControl.Run("Add revives", new Model.MemberBinding(settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
+        Until(() => ranOn != -1, frame, link);
+        Assert.Equal(Environment.CurrentManagedThreadId, ranOn);
+        Assert.Equal(0, settings.Revives); // the bridge handled it: no second run in the menu
+    }
+
+    [Fact]
+    public void MenuConnected_comes_before_MenuToggled_and_all_settings_are_there()
+    {
+        var (_, frame, _) = Menu();
+        var link = Link();
+        var order = new List<string>();
+        var fov = -1f;
+        link.MenuConnected += () =>
+        {
+            order.Add("connected");
+            fov = link.Get("Aim.Fov", -1f);
+        };
+        link.MenuToggled += open => order.Add(open ? "toggled-on" : "toggled-off");
+        Until(() => order.Contains("connected") && order.Contains("toggled-on"), frame, link);
+
+        Assert.Equal(90f, fov);
+        Assert.True(order.IndexOf("connected") < order.IndexOf("toggled-on"),
+            $"Events arrived as {string.Join(", ", order)}.");
+    }
+
+    [Fact]
+    public void A_menu_button_runs_once_and_is_marked_handled_only_while_connected()
+    {
+        var settings = new Settings();
+        var (app, frame, _) = Menu(settings);
+        var link = Link();
+        var runs = 0;
+        var handled = false;
+        app.ButtonPressed += press => handled = press.Handled;
+        link.On("AddRevives", () => runs++);
+        Until(() => link.Connected, frame, link);
+
+        ButtonControl.Run("Add revives", new Model.MemberBinding(settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
+        Until(() => runs == 1, frame, link);
+        for (var i = 0; i < 20; i++)
+        {
+            Frame(frame);
+            link.Poll();
+            Thread.Sleep(5);
+        }
+
+        Assert.Equal(1, runs);            // once in the game
+        Assert.Equal(0, settings.Revives); // and not again locally
+        Assert.True(handled, "The bridge did not mark the press handled.");
+
+        // Without a game the local [Button] method is the one that runs.
+        app.Dispose(); // one running menu per process
+        var (loose, looseFrame, _) = Menu();
+        var localHandled = true;
+        loose.ButtonPressed += press => localHandled = press.Handled;
+        ButtonControl.Run("Add revives", new Model.MemberBinding(loose.Settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
+        Frame(looseFrame);
+        Assert.False(localHandled);
+        Assert.Equal(1, loose.Settings.Revives);
+        loose.Dispose();
+    }
+
+    [Fact]
+    public void Heartbeats_keep_a_healthy_connection_alive_past_the_read_timeout()
+    {
+        var beat = LaniakeaLink.HeartbeatInterval;
+        var (_, frame, bridge) = Menu();
+        var read = bridge.ReadTimeout;
+        try
+        {
+            bridge.ReadTimeout = TimeSpan.FromMilliseconds(400);
+            LaniakeaLink.HeartbeatInterval = TimeSpan.FromMilliseconds(100);
+            var link = Link();
+            Until(() => link.Connected && bridge.Connected, frame, link);
+            var deadline = Environment.TickCount64 + 1200;
+            while (Environment.TickCount64 < deadline)
+            {
+                Frame(frame);
+                link.Poll();
+                Thread.Sleep(10);
+            }
+
+            Assert.True(bridge.Connected, "The menu dropped a game that was sending heartbeats.");
+            Assert.True(link.Connected);
+        }
+        finally
+        {
+            bridge.ReadTimeout = read;
+            LaniakeaLink.HeartbeatInterval = beat;
+        }
+    }
+
+    [Fact]
+    public void A_game_whose_update_loop_pauses_stays_connected_past_the_read_timeout()
+    {
+        var beat = LaniakeaLink.HeartbeatInterval;
+        var (_, frame, bridge) = Menu();
+        var read = bridge.ReadTimeout;
+        try
+        {
+            bridge.ReadTimeout = TimeSpan.FromMilliseconds(400);
+            LaniakeaLink.HeartbeatInterval = TimeSpan.FromMilliseconds(100);
+            var link = Link();
+            Until(() => link.Connected && bridge.Connected, frame, link);
+
+            // Loading screen: the game stops calling Poll for longer than the read timeout.
+            var deadline = Environment.TickCount64 + 1200;
+            while (Environment.TickCount64 < deadline)
+            {
+                Frame(frame);
+                Thread.Sleep(10);
+            }
+
+            Assert.True(bridge.Connected, "The menu dropped a live game whose update loop paused.");
+            link.Poll();
+            Assert.True(link.Connected);
+        }
+        finally
+        {
+            bridge.ReadTimeout = read;
+            LaniakeaLink.HeartbeatInterval = beat;
+        }
+    }
+
+    [Fact]
+    public void Lists_use_one_format_both_ways_including_null_and_empty_entries()
+    {
+        var (_, frame, bridge) = Menu();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+
+        Assert.Equal(["A", null!, ""], link.Get<List<string>>("Raw")!); // menu -> game, nulls kept
+        Assert.Empty(link.Get("Empty", new List<string> { "fallback" })!);
+
+        link.Publish("Published", new List<string> { "X", null!, "" });
+        Until(() => bridge.Value("Published") is not null, frame, link);
+        Assert.Equal(["X", null!, ""], bridge.Value<List<string>>("Published")!); // game -> menu
+
+        link.Publish("None", new List<string>());
+        Until(() => bridge.Value("None") is not null, frame, link);
+        Assert.Empty(bridge.Value<List<string>>("None")!);
+    }
+
+    [Fact]
+    public void Published_values_and_menu_open_state_cross_over()
+    {
+        var (app, frame, bridge) = Menu();
+        var link = Link();
+        Until(() => link.Connected && link.MenuOpen, frame, link);
+        Assert.True(link.MenuOpen);
+
+        link.Publish("Enemies", 12);
+        link.Note("Saved", LinkNotice.Success);
+        Until(() => bridge.Value("Enemies", 0) == 12, frame, link);
+
+        app.Visible = false;
+        Until(() => !link.MenuOpen, frame, link);
+    }
+
+    [Fact]
+    public void Closing_the_menu_turns_the_game_side_off()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        var lost = 0;
+        link.MenuLost += () => lost++;
+        Until(() => link.Connected, frame, link);
+        Assert.True(link.Get("Immortal", false));
+
+        app.Stop();
+        Until(() => lost == 1, frame, link);
+        Assert.False(link.Connected);
+        Assert.False(link.Get("Immortal", false)); // every setting falls back: features off
+    }
+
+    [Fact]
+    public void The_game_quitting_closes_the_menu_after_the_grace_period()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.GracePeriod = TimeSpan.FromMilliseconds(200);
+        var left = 0;
+        bridge.GameDisconnected += () => left++;
+        var link = Link();
+        Until(() => bridge.Connected, frame, link);
+
+        link.Dispose();
+        Until(() => left == 1 && !app.IsRunning, frame);
+    }
+
+    [Fact]
+    public void A_game_restart_inside_the_grace_period_keeps_the_menu()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.GracePeriod = TimeSpan.FromSeconds(3);
+        var first = Link();
+        Until(() => bridge.Connected, frame, first);
+        first.Dispose();
+        Until(() => !bridge.Connected, frame);
+
+        var second = Link();
+        Until(() => bridge.Connected, frame, second);
+        Assert.True(app.IsRunning);
+    }
+
+    [Fact]
+    public void The_menu_can_stay_open_between_game_sessions()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.CloseWhenGameExits = false;
+        bridge.GracePeriod = TimeSpan.FromMilliseconds(50);
+        var link = Link();
+        Until(() => bridge.Connected, frame, link);
+        link.Dispose();
+        Until(() => !bridge.Connected, frame);
+        for (var i = 0; i < 20; i++)
+        {
+            Frame(frame);
+            Thread.Sleep(10);
+        }
+
+        Assert.True(app.IsRunning);
+    }
+
+    [Fact]
+    public void The_menu_follows_the_connected_games_window()
+    {
+        var (app, frame, bridge) = Menu();
+        var link = Link();
+        Until(() => bridge.Connected, frame, link);
+        var runtime = app.Runtime!;
+        Assert.NotNull(runtime.Target);
+    }
+
+    [Fact]
+    public void A_different_protocol_is_refused_with_a_clear_message()
+    {
+        var (_, frame, bridge) = Menu();
+        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+        pipe.Connect(5000);
+        var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        var reader = new StreamReader(pipe, new UTF8Encoding(false));
+        writer.WriteLine(Wire.Line(Wire.Hello, "99", "1"));
+        var answer = Wire.Split(reader.ReadLine()!);
+        Assert.Equal(Wire.Error, answer[0]);
+        Assert.Contains("protocol 99", answer[1]);
+        Frame(frame);
+        Assert.False(bridge.Connected);
+    }
+
+    [Fact]
+    public void A_throwing_callback_never_escapes_Poll_and_the_rest_still_run()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        var failed = new List<Exception>();
+        link.CallbackFailed += failed.Add;
+        link.MenuConnected += () => throw new InvalidOperationException("connected");
+        link.Changed += (_, _) => throw new InvalidOperationException("changed");
+        link.MenuToggled += _ => throw new InvalidOperationException("toggled");
+        link.MenuLost += () => throw new InvalidOperationException("lost");
+        link.On("AddRevives", () => throw new InvalidOperationException("button"));
+
+        Until(() => link.Connected, frame, link);
+        app.Set(s => s.Aim.Fov = 41f);
+        Until(() => link.Get("Aim.Fov", 0f) == 41f, frame, link);
+        app.Visible = false;
+        Until(() => failed.Exists(error => error.Message == "toggled"), frame, link);
+        app.Visible = true;
+        ButtonControl.Run("Add revives", new Model.MemberBinding(app.Settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
+        Until(() => failed.Count >= 5, frame, link);
+        app.Stop();
+        Until(() => failed.Count >= 6, frame, link);
+        Assert.Contains(failed, error => error.Message == "lost");
+    }
+
+    [Fact]
+    public void A_client_that_never_says_hello_is_dropped_and_the_real_game_connects()
+    {
+        var (_, frame, bridge) = Menu();
+        var handshake = bridge.HandshakeTimeout;
+        var read = bridge.ReadTimeout;
+        try
+        {
+            bridge.HandshakeTimeout = TimeSpan.FromMilliseconds(200);
+            bridge.ReadTimeout = TimeSpan.FromMilliseconds(500);
+            using var stalled = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+            stalled.Connect(5000); // accepted, then silent
+
+            var link = Link();
+            Until(() => link.Connected && bridge.Connected, frame, link);
+        }
+        finally
+        {
+            bridge.HandshakeTimeout = handshake;
+            bridge.ReadTimeout = read;
+        }
+    }
+
+    [Fact]
+    public void A_client_that_stalls_after_its_hello_is_dropped_too()
+    {
+        var (_, frame, bridge) = Menu();
+        var handshake = bridge.HandshakeTimeout;
+        var read = bridge.ReadTimeout;
+        try
+        {
+            bridge.HandshakeTimeout = TimeSpan.FromMilliseconds(500);
+            bridge.ReadTimeout = TimeSpan.FromMilliseconds(200);
+            using var stalled = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+            stalled.Connect(5000);
+            var writer = new StreamWriter(stalled, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+            writer.WriteLine(Wire.Line(Wire.Hello, Wire.Protocol.ToString(), Environment.ProcessId.ToString()));
+
+            var link = Link();
+            Until(() => link.Connected && bridge.Connected, frame, link);
+        }
+        finally
+        {
+            bridge.HandshakeTimeout = handshake;
+            bridge.ReadTimeout = read;
+        }
+    }
+
+    [Fact]
+    public void One_bridge_per_menu()
+    {
+        var (app, _, _) = Menu();
+        Assert.Throws<InvalidOperationException>(() => app.OpenBridge("other"));
+    }
+
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("tab\tnew\nline\rback\\slash")]
+    [InlineData("")]
+    [InlineData("trailing\\")]
+    public void Any_text_survives_the_wire(string text)
+    {
+        var fields = Wire.Split(Wire.Line("set", text, "x"));
+        Assert.Equal(["set", text, "x"], fields);
+    }
+
+    [Fact]
+    public void A_typo_in_a_setting_name_is_logged_once_with_the_closest_name()
+    {
+        var (_, frame, _) = Menu();
+        var link = Link();
+        var lines = new List<string>();
+        link.Log += lines.Add;
+        Until(() => link.Connected, frame, link);
+
+        Assert.False(link.Get("Imortal", false));
+        Assert.False(link.Get("Imortal", false));
+        Until(() => lines.Any(line => line.Contains("Imortal")), frame, link);
+        var warning = Assert.Single(lines, line => line.Contains("Imortal"));
+        Assert.Contains("Did you mean \"Immortal\"?", warning);
+        Assert.Contains(lines, line => line.StartsWith("Connected to the menu's bridge"));
+    }
+
+    [Fact]
+    public void A_value_that_does_not_convert_is_logged()
+    {
+        var (_, frame, _) = Menu();
+        var link = Link();
+        var lines = new List<string>();
+        link.Log += lines.Add;
+        Until(() => link.Connected, frame, link);
+
+        Assert.Equal(7, link.Get("Name", 7));
+        Until(() => lines.Any(line => line.Contains("doesn't convert to Int32")), frame, link);
+    }
+
+    [Fact]
+    public void A_press_with_no_handler_is_logged_with_the_closest_registered_name()
+    {
+        var settings = new Settings();
+        var (_, frame, _) = Menu(settings);
+        var link = Link();
+        var lines = new List<string>();
+        link.Log += lines.Add;
+        link.On("AddRevive", () => { });
+        Until(() => link.Connected, frame, link);
+
+        ButtonControl.Run("Add revives", new Model.MemberBinding(settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
+        Until(() => lines.Any(line => line.Contains("nothing is registered with On(\"AddRevives\")")), frame, link);
+        Assert.Contains(lines, line => line.Contains("Did you mean \"AddRevive\"?"));
+    }
+
+    [Fact]
+    public void Traffic_is_logged_on_both_sides_when_asked()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.LogTraffic = true;
+        var link = Link();
+        link.LogTraffic = true;
+        var lines = new List<string>();
+        link.Log += lines.Add;
+        Until(() => link.Connected && lines.Contains("← ready"), frame, link);
+
+        link.Publish("Enemies", 3);
+        Until(() => bridge.Value("Enemies", 0) == 3, frame, link);
+        // Not "→ hello": the link may send it before the test turns LogTraffic on.
+        Until(() => lines.Contains("→ pub Enemies 3"), frame, link);
+        var menuLog = string.Join("\n", app.Log.Entries.Select(entry => entry.Text));
+        Assert.Contains("→ ready", menuLog);
+        Assert.Contains("← pub Enemies 3", menuLog);
+    }
+
+    [Fact]
+    public void The_menu_logs_the_game_connecting_publishing_and_its_notes()
+    {
+        var (app, frame, bridge) = Menu();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+
+        link.Publish("Enemies", 3);
+        link.Note("Saved", LinkNotice.Success);
+        Until(() => bridge.Value("Enemies", 0) == 3 && app.Log.Entries.Any(entry => entry.Text.Contains("game note: Saved")), frame, link);
+        var menuLog = string.Join("\n", app.Log.Entries.Select(entry => entry.Text));
+        Assert.Contains("game connected", menuLog);
+        Assert.Contains("the game publishes \"Enemies\"", menuLog);
+        Assert.DoesNotContain("→", menuLog); // traffic stays out unless asked
+    }
+}

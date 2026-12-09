@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Laniakea UI inside your own program: a normal Windows window with its own DX11
+    renderer and ImGui loop, and Laniakea UI drawn into it through menu.Attach and an
+    ILaniakeaBackend. No overlay window. See docs: Rendering, "Your own ImGui program".
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Laniakea.Attach.Sample</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Laniakea UI brings ImGui.NET and Vortice (DX11), which this sample's renderer uses too. -->
+    <ProjectReference Include="..\..\src\Laniakea\Laniakea.csproj" />
+    <ProjectReference Include="..\..\src\Laniakea.Analyzers\Laniakea.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- What the Laniakea package brings to apps through NuGet (the Fonts folder); a project reference imports it by hand. -->
+  <Import Project="..\..\src\Laniakea\build\Laniakea.targets" />
+
+</Project>

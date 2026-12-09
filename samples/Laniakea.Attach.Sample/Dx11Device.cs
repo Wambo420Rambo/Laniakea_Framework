@@ -1,0 +1,108 @@
+// Adapted from ClickableTransparentOverlay (https://github.com/zaafar/ClickableTransparentOverlay),
+// Copyright (c) zaafar, Apache License 2.0. See THIRD-PARTY-NOTICES.md in the repository root.
+using System.Runtime.InteropServices;
+using SharpGen.Runtime;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+
+namespace Laniakea.Attach.Sample;
+
+/// <summary>The DX11 device and the window's swap chain.</summary>
+internal sealed class Dx11Device : IDisposable
+{
+    private const Format BufferFormat = Format.R8G8B8A8_UNorm;
+    private readonly IDXGISwapChain _swapChain;
+    private ID3D11RenderTargetView? _target;
+
+    /// <summary>Hardware first, then WARP (Windows' software renderer) when there is no usable GPU.</summary>
+    public static Dx11Device Create(IntPtr window, int width, int height)
+    {
+        try
+        {
+            return new Dx11Device(window, width, height, DriverType.Hardware);
+        }
+        catch (Exception error) when (error is SharpGenException or COMException)
+        {
+            return new Dx11Device(window, width, height, DriverType.Warp);
+        }
+    }
+
+    public Dx11Device(IntPtr window, int width, int height) : this(window, width, height, DriverType.Hardware)
+    {
+    }
+
+    /// <param name="driverType">The D3D11 driver: hardware, or WARP.</param>
+    public Dx11Device(IntPtr window, int width, int height, DriverType driverType)
+    {
+        Driver = driverType;
+        D3D11.D3D11CreateDevice(null, driverType, DeviceCreationFlags.None,
+            [FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0],
+            out ID3D11Device device, out ID3D11DeviceContext context).CheckError();
+        Device = device;
+        Context = context;
+
+        using var dxgiDevice = Device.QueryInterface<IDXGIDevice>();
+        using var adapter = dxgiDevice.GetParent<IDXGIAdapter>();
+        using var factory = adapter.GetParent<IDXGIFactory>();
+        _swapChain = factory.CreateSwapChain(Device, new SwapChainDescription
+        {
+            BufferCount = 1,
+            BufferDescription = new ModeDescription(width, height, BufferFormat),
+            Windowed = true,
+            OutputWindow = window,
+            SampleDescription = new SampleDescription(1, 0),
+            SwapEffect = SwapEffect.Discard,
+            BufferUsage = Usage.RenderTargetOutput,
+        });
+        factory.MakeWindowAssociation(window, WindowAssociationFlags.IgnoreAll);
+        CreateTarget();
+    }
+
+    public ID3D11Device Device { get; }
+
+    /// <summary>The driver this device was made with (hardware, or WARP after the fallback).</summary>
+    public DriverType Driver { get; }
+
+    /// <summary>True once the GPU dropped the device (driver update or reset, GPU hang): it must be remade.</summary>
+    public bool Lost => Device.DeviceRemovedReason.Failure;
+    public ID3D11DeviceContext Context { get; }
+
+    /// <summary>Matches the back buffer to the window's new size.</summary>
+    public void Resize(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return;
+        Context.UnsetRenderTargets();
+        _target?.Dispose();
+        _target = null;
+        _swapChain.ResizeBuffers(1, width, height, BufferFormat, SwapChainFlags.None).CheckError();
+        CreateTarget();
+    }
+
+    /// <summary>Binds the back buffer and clears it to <paramref name="background"/>.</summary>
+    public void Begin(System.Numerics.Vector4 background)
+    {
+        Context.OMSetRenderTargets(_target!);
+        Context.ClearRenderTargetView(_target!, new Color4(background.X, background.Y, background.Z, 1f));
+    }
+
+    /// <summary>Shows the frame. With <paramref name="vsync"/> it waits for the screen's refresh.</summary>
+    public void Present(bool vsync) => _swapChain.Present(vsync ? 1 : 0, PresentFlags.None).CheckError();
+
+    private void CreateTarget()
+    {
+        using var backBuffer = _swapChain.GetBuffer<ID3D11Texture2D>(0);
+        _target = Device.CreateRenderTargetView(backBuffer);
+    }
+
+    public void Dispose()
+    {
+        _target?.Dispose();
+        _swapChain.Dispose();
+        Context.ClearState();
+        Context.Flush();
+        Context.Dispose();
+        Device.Dispose();
+    }
+}

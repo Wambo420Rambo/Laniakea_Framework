@@ -1,0 +1,189 @@
+---
+title: Writing a custom component
+description: Add your own control with a Control<T> that draws into ControlContext and a one-line ControlAttribute<TControl>.
+---
+
+import {CustomControlsDemo} from '@site/src/components/demos';
+
+# Writing a custom component
+
+When none of the [built-in components](../components/index.mdx) fits, write
+your own. A custom component is two small classes: an **attribute** you put on
+a member, and a **control** that draws the value and edits it. Laniakea UI does the
+rest exactly as for its own controls: the row, the label, saving, undo,
+search, configs and the bridge.
+
+## Live demo
+
+Your control sits in a row like any built-in one: the label on the left, your
+drawing on the right, the same card and theme. Below, *Auto fire* is a
+built-in `[Toggle]`; *Burst* is the `StepperControl` from
+[The two pieces](#the-two-pieces) (click it to count up), and *Recoil* is the
+`PercentControl` from [Reusing the slider](#reusing-the-slider). The box on the
+right shows what your settings object holds.
+
+<CustomControlsDemo />
+
+```csharp
+[Section("Weapon", Icon = Icon.Bolt)]
+[Toggle]                    public bool  AutoFire = true;
+[Stepper(Label = "Burst")]  public int   Burst = 3;
+[Percent]                   public float Recoil = 0.35f;
+```
+
+## The two pieces
+
+```csharp title="Stepper.cs"
+using System.Runtime.CompilerServices;
+using Laniakea;
+using Laniakea.Rendering;
+
+// 1. The attribute: one line. The caller-info parameters keep rows in source order.
+public sealed class StepperAttribute([CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+    : ControlAttribute<StepperControl>(line, file);
+
+// 2. The control: made fresh for each row that uses the attribute.
+public sealed class StepperControl : Control<int>
+{
+    public override void Draw(ControlContext context, ref int value)
+    {
+        if (context.Clicked(context.Bounds, out _, "step")) value = Math.Min(value + 1, 99);
+        context.Painter.Text(TextStyle.Body, context.Bounds, value.ToString(), context.Theme.Ink, Align.Center);
+    }
+
+    public override void Sanitize(ref int value) => value = Math.Clamp(value, 0, 99);
+}
+```
+
+```csharp title="Settings.cs"
+[Stepper(Label = "Burst")] public int Burst = 3;
+```
+
+`ControlAttribute<TControl>` needs a public parameterless constructor on the
+control and rejects a member whose type is not the control's `T`.
+
+`line` and `file` are filled in by the compiler; never pass them yourself.
+Rows are ordered by them, so an attribute that drops them puts its rows in
+the wrong place. The analyzer warns about that with `LUI006` (see
+[Checked when you build](../components/index.mdx#checked-when-you-build)).
+
+## How a row calls your control
+
+`Row` is the menu's line for one setting: the label on the left, your control
+on the right. It calls your control like this:
+
+```mermaid
+sequenceDiagram
+    participant Row
+    participant Control as Control<T>
+    participant Member as settings field
+    Row->>Member: read value
+    Row->>Control: Draw(context, ref value)
+    Control-->>Row: value (maybe changed)
+    alt value changed
+        Row->>Member: write value
+        Row->>Row: report change → OnChange, Changed, save, undo
+    end
+```
+
+You never write the field yourself. Change `value` and return.
+
+## What you can override
+
+| Member | Default | Use |
+|---|---|---|
+| `Draw(ControlContext, ref T)` | required | Draw and edit the value. |
+| `Height(Theme)` | one row | Row height in pixels. |
+| `Wide` | `false` | Take the whole card width, with no label. |
+| `FillsCard` | `false` | A wide control that is the card's content and starts at the heading. |
+| `Saved` | `true` | `false` for an action or a view: nothing is written. |
+| `ReadOnly` | `false` | Only reads the member; get-only properties are then allowed. |
+| `Hidden` | `false` | Save the value but show no row, like `[Saved]`. |
+| `Sanitize(ref T)` | nothing | Keep a value from a file, config, code or `Set` inside your limits. |
+| `ToJson(T)` / `FromJson(JsonNode, ref T)` | System.Text.Json with fields and enum names | Custom persistence. Return `false` from `FromJson` to keep the default; an exception there keeps the default too, and the other values still load. |
+
+## `ControlContext` at a glance
+
+| Member | What it gives you |
+|---|---|
+| `Bounds`, `Theme`, `Painter` | Where to draw, with what colours, and the draw API. |
+| `Label`, `Id`, `Enabled` | The row's label, a stable id, and whether `EnableIf` locks it. |
+| `Mouse`, `Clicked`, `Held`, `Within` | Input helpers that respect popups and disabled rows. |
+| `TextField`, `TextArea`, `StartTyping` | Text editing with Laniakea UI's shared text focus. |
+| `Popup`, `OpenPopup`, `ClosePopup`, `TogglePopup`, `PopupOpen` | One popup per control. |
+| `StartKeyCapture`, `StopKeyCapture`, `IsKeyDown`, `IsReserved` | Key capture for bind-like controls. |
+| `Child(bounds, id)` | A sub-context with its own id, popup, key capture and text focus. |
+| `Changed()` | Only when you edit an object **in place** instead of through `ref`. |
+
+## Composite controls
+
+Several parts in one row each get a child context, so they do not fight over
+the popup or focus:
+
+```csharp
+public override void Draw(ControlContext context, ref Vector2 pair)
+{
+    var b = context.Bounds;
+    var half = b.W * 0.5f;
+    var left  = context.Child(new Rect(b.X, b.Y, half, b.H), ".x");
+    var right = context.Child(new Rect(b.X + half, b.Y, half, b.H), ".y");
+    if (left.Clicked(left.Bounds, out _))   pair.X += 1;
+    if (right.Clicked(right.Bounds, out _)) pair.Y += 1;
+}
+```
+
+## Reusing the slider
+
+`SliderView`, `SliderRange` and `TextCache<T>` are public on purpose, so a
+custom control can draw Laniakea UI's own slider:
+
+```csharp
+public sealed class PercentControl : Control<float>
+{
+    private static readonly SliderRange Range = new(0f, 1f, 0.05f, "0%", "");
+    private readonly TextCache<float> _text = new(Range.Text);
+
+    public override void Draw(ControlContext context, ref float value) =>
+        SliderView.Draw(context, Range, ref value, _text);
+
+    public override void Sanitize(ref float value) =>
+        value = float.IsFinite(value) ? Math.Clamp(value, Range.Min, Range.Max) : Range.Min;
+}
+
+public sealed class PercentAttribute([CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+    : ControlAttribute<PercentControl>(line, file);
+```
+
+Do not reach into the internal `FloatSliderControl` or `IntSliderControl`.
+
+## Attributes with arguments
+
+When the control needs constructor arguments, derive `ControlAttribute`
+directly and build the control yourself. Throw `NotSupportedException` with a
+short reason to reject a member; Laniakea UI adds the member name.
+
+```csharp
+public sealed class StepperAttribute(int max, [CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+    : ControlAttribute(line, file)
+{
+    public override Control CreateControl(Type valueType)
+    {
+        RequireType(valueType, typeof(int));
+        if (max < 1) throw new NotSupportedException("max must be at least 1");
+        return new StepperControl(max);
+    }
+}
+```
+
+## Errors
+
+An exception thrown from `Draw` is logged to `error.log` and the menu,
+shown as a red notification and raised as `menu.ErrorReported`, and the menu
+keeps running.
+
+## See also
+
+- [Extension API](./extension-api.mdx): `Painter`, `Anim`, the views and the other helpers for controls.
+- [Components](../components/index.mdx): the built-in set.
+- [`[Slider]`](../components/slider.mdx): the slider `PercentControl` reuses.
+- [Rendering](../architecture/rendering.md): `Painter`, `Theme` and the frame order.

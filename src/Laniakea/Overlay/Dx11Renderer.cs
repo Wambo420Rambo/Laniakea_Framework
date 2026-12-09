@@ -1,0 +1,168 @@
+// Adapted from ClickableTransparentOverlay (https://github.com/zaafar/ClickableTransparentOverlay),
+// Copyright (c) zaafar, Apache License 2.0. See THIRD-PARTY-NOTICES.md.
+using ImGuiNET;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+
+namespace Laniakea.Overlay;
+
+/// <summary>
+/// Draws ImGui's draw data with DX11 and owns the textures ImGui draws with.
+/// Pictures are uploaded straight from RGBA bytes; nothing else reads them.
+/// </summary>
+internal sealed unsafe class Dx11Renderer : IDisposable
+{
+    private readonly ID3D11Device _device;
+    private readonly ID3D11DeviceContext _context;
+    private readonly Dx11Pipeline _pipeline;
+    private readonly Dictionary<IntPtr, ID3D11ShaderResourceView> _textures = [];
+    private ID3D11Buffer? _vertices, _indices;
+    private int _vertexCapacity, _indexCapacity;
+
+    public Dx11Renderer(ID3D11Device device, ID3D11DeviceContext context)
+    {
+        _device = device;
+        _context = context;
+        _pipeline = new Dx11Pipeline(device);
+    }
+
+    /// <summary>Uploads <paramref name="width"/> × <paramref name="height"/> RGBA pixels. Returns the ImGui texture id.</summary>
+    public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height)
+    {
+        if (width <= 0 || height <= 0 || rgba.Length < width * height * 4)
+            throw new ArgumentException("The picture's size doesn't match its pixels.", nameof(rgba));
+        fixed (byte* pixels = rgba)
+            return Upload(pixels, width, height);
+    }
+
+    public void DestroyTexture(IntPtr texture)
+    {
+        if (_textures.Remove(texture, out var view)) view.Dispose();
+    }
+
+    /// <summary>Builds ImGui's font atlas and uploads it, replacing the old one.</summary>
+    public void UploadFonts()
+    {
+        var fonts = ImGui.GetIO().Fonts;
+        DestroyTexture(fonts.TexID);
+        fonts.GetTexDataAsRGBA32(out byte* pixels, out var width, out var height);
+        fonts.SetTexID(Upload(pixels, width, height));
+        fonts.ClearTexData();
+    }
+
+    private IntPtr Upload(byte* pixels, int width, int height)
+    {
+        var description = new Texture2DDescription(Format.R8G8B8A8_UNorm, width, height, 1, 1);
+        using var texture = _device.CreateTexture2D(description, [new SubresourceData((IntPtr)pixels, width * 4)]);
+        var view = _device.CreateShaderResourceView(texture,
+            new ShaderResourceViewDescription(texture, Vortice.Direct3D.ShaderResourceViewDimension.Texture2D, Format.R8G8B8A8_UNorm, 0, 1));
+        _textures[view.NativePointer] = view;
+        return view.NativePointer;
+    }
+
+    /// <summary>Draws this frame's ImGui draw data onto the bound render target.</summary>
+    public void Render(ImDrawDataPtr data)
+    {
+        if (data.DisplaySize.X <= 0f || data.DisplaySize.Y <= 0f || data.TotalVtxCount == 0) return;
+        EnsureBuffers(data.TotalVtxCount, data.TotalIdxCount);
+        Upload(data);
+        WriteProjection(data);
+
+        _context.RSSetViewport(new Viewport(0f, 0f, data.DisplaySize.X, data.DisplaySize.Y, 0f, 1f));
+        _context.IASetVertexBuffer(0, _vertices!, sizeof(ImDrawVert));
+        _context.IASetIndexBuffer(_indices, Format.R16_UInt, 0);
+        _pipeline.Apply(_context);
+
+        var clip = data.DisplayPos;
+        var indexOffset = 0;
+        var vertexOffset = 0;
+        IntPtr bound = IntPtr.Zero;
+        for (var list = 0; list < data.CmdListsCount; list++)
+        {
+            var commands = data.CmdLists[list];
+            for (var i = 0; i < commands.CmdBuffer.Size; i++)
+            {
+                var command = commands.CmdBuffer[i];
+                if (command.UserCallback != IntPtr.Zero || command.ElemCount == 0) continue;
+                var rect = command.ClipRect;
+                if (rect.Z <= rect.X || rect.W <= rect.Y) continue;
+                _context.RSSetScissorRect((int)(rect.X - clip.X), (int)(rect.Y - clip.Y), (int)(rect.Z - rect.X), (int)(rect.W - rect.Y));
+
+                var id = command.GetTexID();
+                if (id != bound && _textures.TryGetValue(id, out var view))
+                {
+                    _context.PSSetShaderResource(0, view);
+                    bound = id;
+                }
+
+                _context.DrawIndexed((int)command.ElemCount, (int)command.IdxOffset + indexOffset, (int)command.VtxOffset + vertexOffset);
+            }
+
+            indexOffset += commands.IdxBuffer.Size;
+            vertexOffset += commands.VtxBuffer.Size;
+        }
+    }
+
+    private void EnsureBuffers(int vertices, int indices)
+    {
+        if (_vertices is null || _vertexCapacity < vertices)
+        {
+            _vertices?.Dispose();
+            _vertexCapacity = vertices + 5000;
+            _vertices = _device.CreateBuffer(new BufferDescription(_vertexCapacity * sizeof(ImDrawVert),
+                BindFlags.VertexBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write));
+        }
+
+        if (_indices is null || _indexCapacity < indices)
+        {
+            _indices?.Dispose();
+            _indexCapacity = indices + 10000;
+            _indices = _device.CreateBuffer(new BufferDescription(_indexCapacity * sizeof(ushort),
+                BindFlags.IndexBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write));
+        }
+    }
+
+    private void Upload(ImDrawDataPtr data)
+    {
+        var vertexMap = _context.Map(_vertices!, 0, MapMode.WriteDiscard);
+        var indexMap = _context.Map(_indices!, 0, MapMode.WriteDiscard);
+        var vertex = (ImDrawVert*)vertexMap.DataPointer;
+        var index = (ushort*)indexMap.DataPointer;
+        for (var list = 0; list < data.CmdListsCount; list++)
+        {
+            var commands = data.CmdLists[list];
+            var vertexBytes = commands.VtxBuffer.Size * sizeof(ImDrawVert);
+            Buffer.MemoryCopy((void*)commands.VtxBuffer.Data, vertex, vertexBytes, vertexBytes);
+            var indexBytes = commands.IdxBuffer.Size * sizeof(ushort);
+            Buffer.MemoryCopy((void*)commands.IdxBuffer.Data, index, indexBytes, indexBytes);
+            vertex += commands.VtxBuffer.Size;
+            index += commands.IdxBuffer.Size;
+        }
+
+        _context.Unmap(_vertices!, 0);
+        _context.Unmap(_indices!, 0);
+    }
+
+    private void WriteProjection(ImDrawDataPtr data)
+    {
+        float l = data.DisplayPos.X, r = l + data.DisplaySize.X;
+        float t = data.DisplayPos.Y, b = t + data.DisplaySize.Y;
+        var map = _context.Map(_pipeline.ConstantBuffer, 0, MapMode.WriteDiscard);
+        var m = (float*)map.DataPointer;
+        m[0] = 2f / (r - l); m[1] = 0f; m[2] = 0f; m[3] = 0f;
+        m[4] = 0f; m[5] = 2f / (t - b); m[6] = 0f; m[7] = 0f;
+        m[8] = 0f; m[9] = 0f; m[10] = 0.5f; m[11] = 0f;
+        m[12] = (r + l) / (l - r); m[13] = (t + b) / (b - t); m[14] = 0.5f; m[15] = 1f;
+        _context.Unmap(_pipeline.ConstantBuffer, 0);
+    }
+
+    public void Dispose()
+    {
+        foreach (var view in _textures.Values) view.Dispose();
+        _textures.Clear();
+        _vertices?.Dispose();
+        _indices?.Dispose();
+        _pipeline.Dispose();
+    }
+}

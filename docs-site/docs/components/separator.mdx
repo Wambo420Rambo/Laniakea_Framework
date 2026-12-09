@@ -1,0 +1,53 @@
+---
+title: "[Separator]"
+description: "[Separator] draws a thin line inside a card before a row; [Separator(text)] a small sub-heading."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {SeparatorDemo} from '@site/src/components/moreDemos';
+
+# `[Separator]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/SeparatorAttribute.cs</code> · category: structure</p>
+
+A separator splits a long card without starting a new one. Without text it is
+a thin line; with text it is a small sub-heading. It goes on the member whose
+row should come right after it.
+
+## Live demo
+
+The *Text* heading and the plain line both come from `[Separator]`.
+
+<SeparatorDemo />
+
+```csharp
+[Section("ESP", Icon = Icon.Eye)]
+[Toggle]                                  public bool Boxes = true;
+[Slider(1, 6)]                            public int  Thickness = 2;
+[Separator("Text"), Toggle]               public bool Names = true;
+[Separator, Toggle]                       public bool Distance;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[Separator]</K> <P>member</P></SyntaxRow>
+  <SyntaxRow n={2}><K>[Separator(</K> <P>text</P> <K>)]</K> <P>member</P></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="text">The sub-heading on the line.</Def>
+  <Def name="member">The row that comes after the separator.</Def>
+</SyntaxDefs>
+
+(1) A thin line. (2) A small sub-heading.
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Title` | `string` | `""` | The text on the line, or empty for a plain line. |
+
+## See also
+
+- [`[Section]`](./section.mdx)

@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Laniakea/Laniakea.csproj" />
+    <Project Path="src/Laniakea.Bridge/Laniakea.Bridge.csproj" />
+    <Project Path="src/Laniakea.Analyzers/Laniakea.Analyzers.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Laniakea.Tests/Laniakea.Tests.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/Laniakea.Templates/Laniakea.Templates.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Laniakea.Sample/Laniakea.Sample.csproj" />
+    <Project Path="samples/Laniakea.Bridge.Sample/Laniakea.Bridge.Sample.csproj" />
+    <Project Path="samples/Laniakea.BepInEx.Sample/Laniakea.BepInEx.Sample.csproj" />
+    <Project Path="samples/Laniakea.Attach.Sample/Laniakea.Attach.Sample.csproj" />
+    <Project Path="samples/Laniakea.Genres.Sample/Laniakea.Genres.Sample.csproj" />
+    <Project Path="samples/Laniakea.MockMemory.Sample/Laniakea.MockMemory.Sample.csproj" />
+  </Folder>
+</Solution>

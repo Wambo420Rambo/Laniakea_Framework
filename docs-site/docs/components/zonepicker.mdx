@@ -1,0 +1,76 @@
+---
+title: "[ZonePicker]"
+description: "[ZonePicker] fills a card with a body model and a list of body parts for a Zone field."
+---
+
+import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syntax';
+import {ZonePickerDemo} from '@site/src/components/moreDemos';
+
+# `[ZonePicker]`
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/ZonePicker/ZonePickerAttribute.cs</code> · category: composite</p>
+
+Pick a body part by clicking it: where to aim, which hitbox to draw. The
+control fills its card with the card's heading and the picked part, a body
+model, the list of parts and a hint. `Zones` limits which parts are offered.
+
+## Live demo
+
+Click a body part or a row in the list. Only the four zones in `Zones` can be
+picked; the rest of the body is drawn but not clickable.
+
+<ZonePickerDemo />
+
+```csharp
+[Section("Aim point", Column = 1)]
+[ZonePicker(Zones = [Zone.Head, Zone.Chest, Zone.Arms, Zone.Legs])]
+public Zone AimZone = Zone.Head;
+```
+
+## Syntax
+
+<Syntax>
+  <SyntaxRow n={1}><K>[ZonePicker]</K> <K>public Zone</K> <P>name</P> <K>= Zone.</K><P opt>zone</P> <K>;</K></SyntaxRow>
+  <SyntaxRow n={2}><K>[ZonePicker(Zones = [</K> <P>zone</P> <K>,</K> <P opt>…</P> <K>])]</K> <K>public Zone</K> <P>name</P> <K>;</K></SyntaxRow>
+</Syntax>
+
+<SyntaxDefs>
+  <Def name="name">The field or property. Its name in words is the row's label.</Def>
+  <Def name="zone">A <code>Zone</code>: <code>Head</code>, <code>Neck</code>, <code>Chest</code>, <code>Stomach</code>, <code>Pelvis</code>, <code>Arms</code>, <code>Legs</code>.</Def>
+</SyntaxDefs>
+
+(1) All seven parts. (2) Only the parts listed; their order doesn't matter,
+the list always runs head to legs.
+
+## Member types
+
+| Type | Control |
+|---|---|
+| `Zone` | Body model and zone list. |
+
+## Properties
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `Zones` | `Zone[]?` | all seven | The parts offered. |
+
+Plus the [common properties](./index.mdx#common-properties).
+
+## Behaviour
+
+- It fills its card's width and starts at the heading: give it a
+  `[Section]` of its own, usually in the right column.
+- Attribute-only: there is no code-page version.
+
+## Errors at start-up
+
+- A zone that doesn't exist: "names a zone that doesn't exist".
+- A member that is not a `Zone`.
+
+## Styling
+
+The model reads `Theme.ZonePicker`, a `ZonePickerStyle`.
+
+## See also
+
+- [`[Section]`](./section.mdx) · [`[Dropdown]`](./dropdown.mdx) for a plain list.

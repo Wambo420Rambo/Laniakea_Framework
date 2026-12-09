@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Trimmed and Native AOT apps: no reflection fallback. Every settings class and saved
+    value then comes from Laniakea UI's source generator, and a type it doesn't cover is a clear
+    error at start-up instead of a silent reflection call. The trimmer removes the fallback.
+  -->
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true' or '$(PublishAot)' == 'true'">
+    <RuntimeHostConfigurationOption Include="Laniakea.ReflectionFallback" Value="false" Trim="true" />
+  </ItemGroup>
+</Project>

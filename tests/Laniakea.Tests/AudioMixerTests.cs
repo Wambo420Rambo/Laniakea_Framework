@@ -1,0 +1,137 @@
+using Laniakea.Audio;
+
+namespace Laniakea.Tests;
+
+/// <summary>One audio device for every sound (the mixer), the decoded-sound cache and closing the sound thread.</summary>
+public sealed class AudioMixerTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"laniakea-mixer-{Guid.NewGuid():N}");
+
+    public AudioMixerTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
+
+    [Fact]
+    public void Two_sounds_are_added_and_a_mono_sound_plays_on_both_sides()
+    {
+        var mixer = new Mixer();
+        mixer.Add([1000, 1000, 1000, 1000], 1, Mixer.Rate);        // mono
+        mixer.Add([200, -200, 200, -200, 200, -200], 2, Mixer.Rate); // stereo, 3 frames
+        var output = new short[8];
+        mixer.Render(output);
+        Assert.Equal(new short[] { 1200, 800, 1200, 800, 1200, 800, 1000, 1000 }, output);
+        Assert.False(mixer.Active); // both ended inside this buffer
+    }
+
+    [Fact]
+    public void A_sound_at_half_the_rate_takes_twice_as_long_and_is_interpolated()
+    {
+        var mixer = new Mixer();
+        mixer.Add([0, 1000, 2000], 1, Mixer.Rate / 2);
+        var output = new short[12];
+        mixer.Render(output);
+        Assert.Equal(new short[] { 0, 0, 500, 500, 1000, 1000, 1500, 1500, 2000, 2000, 2000, 2000 }, output[..12]);
+    }
+
+    [Fact]
+    public void Loud_sounds_are_clipped_and_silence_follows_the_end()
+    {
+        var mixer = new Mixer();
+        mixer.Add([30000], 1, Mixer.Rate);
+        mixer.Add([30000], 1, Mixer.Rate);
+        var output = new short[6];
+        mixer.Render(output);
+        Assert.Equal(new short[] { short.MaxValue, short.MaxValue, 0, 0, 0, 0 }, output);
+    }
+
+    [Fact]
+    public void At_most_32_sounds_play_and_the_oldest_makes_room()
+    {
+        var mixer = new Mixer();
+        for (var i = 0; i < Mixer.MaxVoices + 5; i++) mixer.Add([1, 1, 1, 1], 1, Mixer.Rate);
+        Assert.Equal(Mixer.MaxVoices, mixer.Voices);
+        mixer.Clear();
+        Assert.False(mixer.Active);
+    }
+
+    [Fact]
+    public void Rendering_a_buffer_allocates_nothing_once_warm()
+    {
+        var mixer = new Mixer();
+        var long_ = new short[Mixer.Rate];
+        mixer.Add(long_, 1, 44_100);
+        var output = new short[960];
+        mixer.Render(output);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10; i++) mixer.Render(output);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private sealed class CountingOutput : ISoundOutput, IDisposable
+    {
+        public int Started, Disposed;
+
+        public void Start(short[] samples, int channels, int rate) => Started++;
+
+        public void Collect() { }
+
+        public void StopAll() { }
+
+        public void Dispose() => Disposed++;
+    }
+
+    private string Wav(string name, int samples)
+    {
+        var path = Path.Combine(_folder, name);
+        using var stream = File.Create(path);
+        using var w = new BinaryWriter(stream);
+        w.Write("RIFF"u8); w.Write(36 + samples * 2); w.Write("WAVE"u8);
+        w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(22050);
+        w.Write(22050 * 2); w.Write((short)2); w.Write((short)16);
+        w.Write("data"u8); w.Write(samples * 2);
+        for (var i = 0; i < samples; i++) w.Write((short)1);
+        return path;
+    }
+
+    [Fact]
+    public void The_decoded_sounds_kept_stay_under_the_limit_dropping_the_one_used_longest_ago()
+    {
+        var player = new SoundPlayer { Output = new CountingOutput(), Failed = _ => { } };
+        var size = (int)(SoundPlayer.CacheSamples / 5) + 1; // five don't fit, but each is under the file limit
+        var a = Wav("a.wav", size);
+        var b = Wav("b.wav", size);
+        var c = Wav("c.wav", size);
+        var d = Wav("d.wav", size);
+        var e = Wav("e.wav", size);
+        player.Preload(a);
+        player.Preload(b);
+        player.Play(a, 1f); // a is used again: b is now the oldest
+        player.Preload(c);
+        player.Preload(d);
+        player.Preload(e);
+        Assert.True(player.Flush(TimeSpan.FromSeconds(20)));
+        Assert.Equal(4L * size, player.Cached);
+    }
+
+    [Fact]
+    public void Closing_frees_the_device_and_ends_the_thread_and_a_later_play_starts_again()
+    {
+        var output = new CountingOutput();
+        var player = new SoundPlayer { Output = output, Failed = _ => { } };
+        var path = Wav("x.wav", 10);
+        player.Play(path, 1f);
+        player.Close();
+        var deadline = Environment.TickCount64 + 5000;
+        while (player.Running && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        Assert.False(player.Running);
+        Assert.Equal(1, output.Disposed);
+        Assert.Equal(0, player.Cached);
+
+        player.Play(path, 1f);
+        Assert.True(player.Flush(TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, output.Started);
+    }
+}
