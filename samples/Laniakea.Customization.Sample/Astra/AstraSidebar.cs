@@ -63,7 +63,7 @@ public sealed class AstraSidebar
             var row = new Rect(inner.X, top + i * step, inner.W, theme.NavItemHeight);
             if (shell.Clicked(row, page.Name, out var hovered)) shell.Open(page);
             var lit = page == shell.Page || hovered;
-            painter.Icon(page.Icon, new Rect(row.X + 18f, row.Center.Y - 11f, 22f, 22f), lit ? theme.Ink : theme.Accent2);
+            Neon.PageIcon(painter, page, new Rect(row.X + 18f, row.Center.Y - 11f, 22f, 22f), lit ? theme.Ink : theme.Accent2);
             painter.Text(TextStyle.Body, new Rect(row.X + 56f, row.Y, row.W - 56f, row.H), page.Name, lit ? theme.Ink : theme.Ink2);
         }
     }

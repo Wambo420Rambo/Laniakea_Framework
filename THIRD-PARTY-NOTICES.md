@@ -23,6 +23,16 @@ there is nothing to draw.
 The Inter font in `src/Laniakea/Fonts/` is licensed under the SIL Open Font
 License; see `src/Laniakea/Fonts/Inter-LICENSE.txt`.
 
+## Rei Ayanami wallpaper
+
+The Astra pictures in
+`samples/Laniakea.Customization.Sample/Assets/astra-background.jpg` and
+`astra-portrait.jpg`, and the Astra screenshots made from them, use the
+[Rei Ayanami (Evangelion) wallpaper from wallpapercg.com](https://wallpapercg.com/rei-ayanami-evangelion-wallpapers).
+The artwork is third-party; its rights remain with its owners. It is included
+as the customization sample's example and is not covered by the MIT license
+that applies to Laniakea UI's source code.
+
 ## NVorbis
 
 OGG Vorbis sounds (`src/Laniakea/Audio/SoundDecoder.cs`) are decoded by NVorbis

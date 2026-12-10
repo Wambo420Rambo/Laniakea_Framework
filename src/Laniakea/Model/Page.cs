@@ -1,8 +1,18 @@
+using System.Runtime.CompilerServices;
+
 namespace Laniakea.Model;
 
 /// <summary>One sidebar entry and the cards on it, split into tabs when it has <c>[Tab]</c>s.</summary>
 internal sealed record Page(string Name, string? Group, Icon Icon, IReadOnlyList<Section> Sections)
 {
+    /// <summary>
+    /// Pages are identity objects: two pages are equal only when they are the same page.
+    /// The lazy handles below must not change a page's hash while it is a dictionary key.
+    /// </summary>
+    public bool Equals(Page? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+
     /// <summary>A custom icon's name, drawn instead of <see cref="Icon"/> when it exists.</summary>
     public string? IconName { get; init; }
 

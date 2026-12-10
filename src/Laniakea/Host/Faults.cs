@@ -43,8 +43,12 @@ internal static class Faults
         }
         catch (Exception error)
         {
-            painter.PopClipsTo(clips);
             Report($"{kind} \"{name}\"", error);
+        }
+        finally
+        {
+            // The body may have left a clip open, also when it returned normally.
+            painter.PopClipsTo(clips);
         }
     }
 

@@ -8,7 +8,8 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <summary>
     /// The app's own theme: <see cref="LaniakeaOptions.Theme"/> until you set another one, which the menu
     /// shows from the next frame. From any thread. With the Theme page it is the "Default" entry: a user who
-    /// picked another theme or accent keeps it. It isn't saved; set it again at the next start.
+    /// picked another theme or accent keeps it. The accent follows the app theme until the user picks one;
+    /// the Theme page then saves the accent that is showing.
     /// <code>menu.Watch(s =&gt; s.Accent, colour =&gt; menu.Theme = MyTheme.WithAccent(colour));</code>
     /// </summary>
     public Theme Theme

@@ -63,10 +63,14 @@ public sealed class MenuShell
     public string? Tab => _window.CurrentTab ?? (Page.Tabs.Count > 0 ? Page.Tabs[0] : null);
 
     /// <summary>Opens <paramref name="page"/>, on <paramref name="tab"/> if given (else on the tab it was left on).</summary>
-    /// <exception cref="ArgumentException">The page has no tab with that name.</exception>
+    /// <exception cref="ArgumentException">The page does not belong to this menu, or has no tab with that name.</exception>
+    /// <exception cref="InvalidOperationException">Called outside the callback.</exception>
     public void Open(MenuPage page, string? tab = null)
     {
         ArgumentNullException.ThrowIfNull(page);
+        _ = Drawing(_area); // the shell only works while the menu draws
+        if (!_window.PageHandles.Contains(page))
+            throw new ArgumentException("The page does not belong to this menu.", nameof(page));
         if (tab is not null && !page.Tabs.Contains(tab))
             throw new ArgumentException($"The {page.Name} page has no tab called \"{tab}\".", nameof(tab));
         _window.ShowPage(page.Source, tab);

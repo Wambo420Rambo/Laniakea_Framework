@@ -111,6 +111,7 @@ is always the same object, so compare with `==`.
 
 - Set `DrawSidebar` or `DrawLayout`, not both: `Create` refuses that.
 - Use the shell only inside the callback, on the menu's thread.
+- `Open` accepts only pages from this menu. A page from another menu is refused.
 - Coordinates are layout pixels. The UI scale is applied for you.
 - Draw each standard part at most once a frame. A second one throws.
 - The top edge of the window (`Theme.DragStripHeight`) still drags it, except

@@ -40,7 +40,8 @@ internal sealed partial class MenuPages
     /// </summary>
     public void SetApp(Theme app)
     {
-        var followsApp = Preset == "Default" && Accent with { W = 1f } == _app.Accent with { W = 1f };
+        var followsApp = string.Equals(Preset, "Default", StringComparison.OrdinalIgnoreCase)
+            && Accent with { W = 1f } == _app.Accent with { W = 1f };
         _app = app;
         Themes.SetApp(app);
         if (followsApp) Accent = app.Accent;

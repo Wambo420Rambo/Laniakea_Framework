@@ -11,6 +11,13 @@ public static class Neon
 {
     public const float SwitchWidth = 46f;
 
+    /// <summary>A page's icon: its <see cref="MenuPage.IconName"/> when that custom icon exists, else its <see cref="MenuPage.Icon"/>.</summary>
+    public static void PageIcon(Painter painter, MenuPage page, Rect box, Vector4 colour)
+    {
+        if (page.IconName is null || !painter.Icon(page.IconName, box, colour))
+            painter.Icon(page.Icon, box, colour);
+    }
+
     /// <summary>Light around a rounded shape: outlines that get wider and fainter.</summary>
     public static void Glow(Painter painter, Rect area, Vector4 colour, float radius, float strength = 1f, int reach = 7)
     {

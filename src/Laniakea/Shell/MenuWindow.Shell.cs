@@ -57,12 +57,13 @@ internal sealed partial class MenuWindow
         }
         catch (Exception error)
         {
-            p.PopClipsTo(clips);
             _shellFailed = true;
             Faults.Report(where, error);
         }
         finally
         {
+            // A callback may leave a clip open, also when it returns normally: never let it clip the rest of the menu.
+            p.PopClipsTo(clips);
             _inLayout = false;
             _shell.End();
         }
@@ -74,10 +75,16 @@ internal sealed partial class MenuWindow
         if (!_widgets.TryGetValue(id, out var ui))
             _widgets[id] = ui = new Ui(_skin, _interaction, "shell." + id);
         p.PushClip(area);
-        ui.Begin(p, area, area);
-        Faults.Body(p, body, ui, "Widgets", id);
-        ui.End(area);
-        p.PopClip();
+        try
+        {
+            ui.Begin(p, area, area);
+            Faults.Body(p, body, ui, "Widgets", id);
+            ui.End(area);
+        }
+        finally
+        {
+            p.PopClip();
+        }
     }
 
     internal bool DrawSearch(Painter p, Rect field, Rect results)

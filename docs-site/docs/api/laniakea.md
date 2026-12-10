@@ -2375,7 +2375,8 @@ running and finds the game again if it restarts.
 
 The app's own theme: `Theme` until you set another one, which the menu
 shows from the next frame. From any thread. With the Theme page it is the "Default" entry: a user who
-picked another theme or accent keeps it. It isn't saved; set it again at the next start.
+picked another theme or accent keeps it. The accent follows the app theme until the user picks one;
+the Theme page then saves the accent that is showing.
 
 ```csharp
 menu.Watch(s => s.Accent, colour => menu.Theme = MyTheme.WithAccent(colour));
@@ -3257,7 +3258,8 @@ Closes the menu, like the X. The menu key opens it again.
 
 Opens `page`, on `tab` if given (else on the tab it was left on).
 
-- `ArgumentException`: The page has no tab with that name.
+- `ArgumentException`: The page does not belong to this menu, or has no tab with that name.
+- `InvalidOperationException`: Called outside the callback.
 
 #### `public Laniakea.MenuPage Page { get; }`
 

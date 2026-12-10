@@ -79,9 +79,9 @@ public sealed partial class WayfinderLayout(WayfinderSettings settings)
         {
             var tab = new Rect(x, area.Y, Painter.Measure(TextStyle.Body, pages[i].Name).X + extra, area.H);
             x = tab.Right;
-            if (shell.Clicked(tab, TabIds[Math.Min(i, TabIds.Length - 1)], out var hovered)) shell.Open(pages[i]);
+            if (shell.Clicked(tab, "tab." + pages[i].Name, out var hovered)) shell.Open(pages[i]);
 
-            var on = Anim.Toward(TabIds[Math.Min(i, TabIds.Length - 1)], pages[i] == shell.Page ? 1f : 0f);
+            var on = Anim.Toward("wayfinder.tab." + pages[i].Name, pages[i] == shell.Page ? 1f : 0f);
             if (on > 0.01f)
             {
                 var (low, high) = (Painter.WithAlpha(theme.Accent, 0.5f * on), Painter.WithAlpha(theme.Accent, 0.06f * on));
@@ -96,8 +96,6 @@ public sealed partial class WayfinderLayout(WayfinderSettings settings)
             painter.Text(TextStyle.Body, new Rect(left + 22f, tab.Y, tab.W, tab.H), pages[i].Name, ink);
         }
     }
-
-    private static readonly string[] TabIds = ["tab0", "tab1", "tab2", "tab3", "tab4", "tab5", "tab6"];
 
     // Laniakea UI's own "Saved … Reset" line ends up in the left half of this bar: the page reaches down to its lower edge.
     private void DrawBar(MenuShell shell, Rect bar)

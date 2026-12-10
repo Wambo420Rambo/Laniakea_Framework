@@ -26,8 +26,8 @@ The docs explain both menus step by step, with a live copy in the browser:
 The default pictures in `Assets/` are the sample's Rei Ayanami artwork:
 `astra-background.jpg` is the wallpaper, `astra-portrait.jpg` a square crop of
 the face, and `astra-character.png` an empty, see-through placeholder because
-the character is already in the wallpaper. The wallpaper is third-party fan
-art from
+the character is already in the wallpaper. The wallpaper is third-party
+artwork from
 [Rei Ayanami (Evangelion) at wallpapercg.com](https://wallpapercg.com/rei-ayanami-evangelion-wallpapers);
 the rights stay with its owners. Replace a file with your own under the same
 name, or put it into `Assets/Local/`: the sample prefers the files there, and

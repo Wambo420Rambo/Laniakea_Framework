@@ -43,7 +43,7 @@ public static class WayfinderSidebar
             var row = new Rect(area.X, area.Y + i * step, area.W, theme.NavItemHeight);
             if (shell.Clicked(row, pages[i].Name, out var hovered)) shell.Open(pages[i]);
             var ink = pages[i] == shell.Page || hovered ? theme.Ink : theme.Ink2;
-            painter.Icon(pages[i].Icon, new Rect(row.X + 16f, row.Center.Y - 10f, 20f, 20f), pages[i] == shell.Page ? theme.Accent2 : ink);
+            Neon.PageIcon(painter, pages[i], new Rect(row.X + 16f, row.Center.Y - 10f, 20f, 20f), pages[i] == shell.Page ? theme.Accent2 : ink);
             painter.Text(TextStyle.Body, new Rect(row.X + 50f, row.Y, row.W - 50f, row.H), pages[i].Name, ink);
         }
     }

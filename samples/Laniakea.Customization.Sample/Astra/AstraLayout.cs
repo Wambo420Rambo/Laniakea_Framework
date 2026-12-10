@@ -41,7 +41,7 @@ public sealed class AstraLayout(Appearance look)
     private static void DrawHeader(Painter painter, Theme theme, Rect card, MenuPage page)
     {
         Neon.Panel(painter, theme, card, theme.CardRadius);
-        painter.Icon(page.Icon, new Rect(card.X + 20f, card.Center.Y - 17f, 34f, 34f), theme.Accent2);
+        Neon.PageIcon(painter, page, new Rect(card.X + 20f, card.Center.Y - 17f, 34f, 34f), theme.Accent2);
         var (title, subtitle) = TextOf(page);
         painter.TextAt(new Vector2(card.X + 72f, card.Y + 15f), title, theme.Ink, 25f, outline: false);
         painter.Text(TextStyle.Caption, new Rect(card.X + 72f, card.Y + 45f, 300f, 20f), subtitle, theme.Ink2);

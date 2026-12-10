@@ -9,7 +9,8 @@ package. Newest first.
   sidebar or the whole menu frame. `MenuShell` and `MenuPage` give you the
   pages, clicks, widgets, search and the standard parts to place.
 - `menu.Theme`: change the theme while the menu runs. It becomes the Theme
-  page's Default entry; a user's picked theme or accent stays.
+  page's Default entry; a user's picked theme or accent stays, and the accent
+  follows the app theme until the user picks one.
 - `menu.Pages.Insert`: put a code page at a place of your choice, including
   first, so the menu can open on it.
 - New sample `Laniakea.Customization.Sample` with two menus, Astra and

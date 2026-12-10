@@ -1,6 +1,7 @@
 using System.Numerics;
 using ImGuiNET;
 using Laniakea.Builtin;
+using Laniakea.Host;
 using Laniakea.Input;
 using Laniakea.Persistence;
 using Laniakea.Rendering;
@@ -234,6 +235,27 @@ public sealed class CustomShellTests : IDisposable
         Frame(menu);
         Assert.Throws<InvalidOperationException>(() => kept!.Painter);
         Assert.Throws<InvalidOperationException>(() => kept!.Clicked(default, "x", out _));
+        Assert.Throws<InvalidOperationException>(() => kept!.Open(kept!.Page));
+    }
+
+    [Fact]
+    public void A_body_that_leaves_a_clip_open_is_balanced_again()
+    {
+        var (before, after) = (-1, -1);
+        var menu = Build(new LaniakeaOptions
+        {
+            DrawSidebar = shell =>
+            {
+                var painter = shell.Painter;
+                before = painter.ClipDepth;
+                var ui = new Ui(new Skin(new Theme()), new Interaction(Key.Insert, Key.Delete), "test");
+                Faults.Body(painter, _ => painter.PushClip(new Rect(0f, 0f, 10f, 10f)), ui, "Test", "body");
+                after = painter.ClipDepth;
+            },
+        });
+        Frame(menu);
+        Assert.NotEqual(-1, before);
+        Assert.Equal(before, after);
     }
 
     [Fact]
