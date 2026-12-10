@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 104 | 104 | 952 | 895 | 57 | 0 |
+| 106 | 106 | 978 | 921 | 57 | 0 |
 
 ## Types
 
@@ -2371,6 +2371,17 @@ closed or crashed). The menu then closes, unless
 `CloseWhenTargetExits` is false: then it keeps
 running and finds the game again if it restarts.
 
+#### `public Laniakea.Theme Theme { get; set; }`
+
+The app's own theme: `Theme` until you set another one, which the menu
+shows from the next frame. From any thread. With the Theme page it is the "Default" entry: a user who
+picked another theme or accent keeps it. The accent follows the app theme until the user picks one;
+the Theme page then saves the accent that is showing.
+
+```csharp
+menu.Watch(s => s.Accent, colour => menu.Theme = MyTheme.WithAccent(colour));
+```
+
 #### `public long Version { get; }`
 
 Goes up by one for every setting that changes. Compare it to skip work when nothing changed.
@@ -2686,6 +2697,34 @@ A relative path is placed next to the exe; an absolute path is
 used as given. With this set, Laniakea UI does not check or write the exe
 folder, so it is the choice for a menu that runs inside another
 program.
+
+#### `public Action<Laniakea.MenuShell> DrawLayout { get; init; }`
+
+Draws the menu's whole frame: you decide where the navigation, the top bar and the
+open page go. Only the window's background and border are drawn for you, and the
+top edge (`DragStripHeight`) still drags the window.
+Null (the default): the standard layout, which also stands in when this throws.
+
+```csharp
+DrawLayout = shell =>
+            {
+                var (bar, page) = (shell.Area with { H = 56 }, shell.Area);
+                MyTabs.Draw(shell, bar);
+                shell.DrawPage(new Rect(page.X, bar.Bottom, page.W, page.H - bar.H));
+            }
+```
+
+#### `public Action<Laniakea.MenuShell> DrawSidebar { get; init; }`
+
+Draws your own sidebar instead of Laniakea UI's, every frame the menu is open.
+The sidebar's background is already drawn, `SidebarWidth` wide;
+the top bar and the pages stay Laniakea UI's. Null (the default): the standard sidebar.
+If it throws, the error is reported and the standard sidebar shows until the menu
+is opened again. Set this or `DrawLayout`, not both.
+
+```csharp
+DrawSidebar = shell => MySidebar.Draw(shell)
+```
 
 #### `public Laniakea.ErrorDialog ErrorDialog { get; init; }`
 
@@ -3067,6 +3106,35 @@ Something happened.
 
 Something looks wrong but the app goes on.
 
+## Laniakea.MenuPage
+
+public sealed class MenuPage
+
+One page of the menu, for your own navigation (`Pages`).
+The same page is always the same object, so compare with `==`.
+
+### Members
+
+#### `public string Group { get; }`
+
+The heading the page belongs under, or null.
+
+#### `public Laniakea.Icon Icon { get; }`
+
+The page's icon.
+
+#### `public string IconName { get; }`
+
+A `CustomIcons` name to draw instead of `Icon`, or null.
+
+#### `public string Name { get; }`
+
+The page's name, as in `[Page("Name")]` or `Add`.
+
+#### `public IReadOnlyList<string> Tabs { get; }`
+
+The page's tabs in order; empty for a page without `[Tab]`.
+
 ## Laniakea.MenuParts
 
 public enum MenuParts
@@ -3114,6 +3182,124 @@ Ctrl+Z undoes the last change.
 
 The Unload button at the bottom of the sidebar (a double click closes the app).
 Without it, the app closes through the panic key, `Stop` or your own button.
+
+## Laniakea.MenuShell
+
+public sealed class MenuShell
+
+The menu's frame, handed to your own sidebar (`DrawSidebar`)
+or your own layout (`DrawLayout`) every frame the menu is open.
+You draw and place things; Laniakea UI keeps the pages, controls, saving, undo,
+configs, popups, window dragging and resizing.
+
+```csharp
+DrawSidebar = shell =>
+            {
+                var row = new Rect(shell.Area.X + 12, shell.Area.Y + 60, shell.Area.W - 24, 32);
+                foreach (var page in shell.Pages)
+                {
+                    if (shell.Clicked(row, page.Name, out var hovered)) shell.Open(page);
+                    shell.Painter.Text(TextStyle.Body, row, page.Name,
+                        page == shell.Page ? shell.Theme.Accent : hovered ? shell.Theme.Ink : shell.Theme.Ink2);
+                    row = row with { Y = row.Bottom + 4 };
+                }
+            }
+```
+
+Use it only inside the callback, on the menu's thread. Coordinates are layout
+pixels: the UI scale is applied for you.
+
+### Members
+
+#### `public Laniakea.Rendering.Rect Area { get; }`
+
+The part that is yours: the sidebar in `DrawSidebar`, the whole window in `DrawLayout`.
+
+#### `public bool Clicked(Laniakea.Rendering.Rect area, string id, out bool hovered)`
+
+True on the frame the left button goes down over `area`. Shows the hand
+cursor while hovered, and ignores the mouse while a popup is open.
+
+- `area`: Where it can be clicked.
+- `id`: Tells it apart from your other clickable areas: use each one once a frame.
+- `hovered`: The mouse is over it.
+
+#### `public void DrawPage(Laniakea.Rendering.Rect area)`
+
+Draws the open page in `area`: its cards and controls, or your code page. It scrolls
+when it doesn't fit. Only in `DrawLayout`; with your own sidebar Laniakea UI does it.
+
+- `InvalidOperationException`: It was already drawn this frame.
+
+#### `public bool DrawSearch(Laniakea.Rendering.Rect field, Laniakea.Rendering.Rect results)`
+
+Draws Laniakea UI's search (Ctrl+K). While something is typed, the matches fill
+`results` and it returns true: leave your page list out then.
+
+- `InvalidOperationException`: The search was already drawn this frame (the standard sidebar has one).
+
+#### `public void DrawSidebar(Laniakea.Rendering.Rect area)`
+
+Draws Laniakea UI's own sidebar in `area`. Its outer corners are rounded for the window's left edge.
+
+- `InvalidOperationException`: It was already drawn this frame.
+
+#### `public void DrawTopBar(Laniakea.Rendering.Rect area)`
+
+Draws Laniakea UI's own top bar in `area`: breadcrumb, title, tabs and the X. Only in `DrawLayout`.
+
+- `InvalidOperationException`: It was already drawn this frame.
+
+#### `public void Hide()`
+
+Closes the menu, like the X. The menu key opens it again.
+
+#### `public void Open(Laniakea.MenuPage page, string tab = null)`
+
+Opens `page`, on `tab` if given (else on the tab it was left on).
+
+- `ArgumentException`: The page does not belong to this menu, or has no tab with that name.
+- `InvalidOperationException`: Called outside the callback.
+
+#### `public Laniakea.MenuPage Page { get; }`
+
+The open page.
+
+#### `public IReadOnlyList<Laniakea.MenuPage> Pages { get; }`
+
+Every page in menu order: yours, code pages, then Laniakea UI's own (Configs, Theme).
+
+#### `public Laniakea.Rendering.Painter Painter { get; }`
+
+Draws shapes, text, icons and pictures.
+
+#### `public string Tab { get; }`
+
+The open tab of `Page`, or null when it has no tabs.
+
+#### `public Laniakea.Theme Theme { get; }`
+
+The theme to draw with: the app's, with the user's choices from the Theme page.
+
+#### `public string Title { get; }`
+
+The app's name (`Title`).
+
+#### `public void Unload()`
+
+Closes the whole app at once, like a confirmed Unload. Ask the user first.
+
+#### `public void Widgets(string id, Laniakea.Rendering.Rect area, Action<Laniakea.Ui> body)`
+
+Fills `area` with the same widgets a code page has (`Ui`), cut off at its edges.
+
+- `id`: Names the place: its widgets keep their state under it.
+- `area`: Where the widgets go.
+- `body`: Draws them.
+
+#### `public Laniakea.Rendering.Rect Window { get; }`
+
+The whole menu window.
 
 ## Laniakea.Mouse
 
@@ -3363,6 +3549,27 @@ widgets (`Ui`). It goes after the attribute pages, under
 
 
 - `ArgumentException`: There is already a page with that name.
+
+#### `public void Insert(int index, string name, Action<Laniakea.Ui> draw, Laniakea.Icon icon = Sliders, string group = null, string iconName = null)`
+
+Like `Add`, but at a place of your choice: 0 is before your first page, and
+the menu opens on the page that is first when it starts. A number past your last page
+puts it there, before Laniakea UI's own pages (Configs, Theme).
+
+```csharp
+menu.Pages.Insert(0, "Overview", DrawOverview, Icon.Monitor);
+```
+
+- `index`: How many pages come before it.
+- `name`: The page's name in the sidebar.
+- `draw`: Fills the page every frame.
+- `icon`: Its icon.
+- `group`: The sidebar heading it goes under, or null.
+- `iconName`: A `CustomIcons` name to draw instead of `icon`.
+
+
+- `ArgumentException`: There is already a page with that name.
+- `ArgumentOutOfRangeException`: `index` is negative.
 
 #### `public IReadOnlyList<string> Names { get; }`
 

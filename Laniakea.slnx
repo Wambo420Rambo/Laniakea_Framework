@@ -16,6 +16,7 @@
     <Project Path="samples/Laniakea.BepInEx.Sample/Laniakea.BepInEx.Sample.csproj" />
     <Project Path="samples/Laniakea.Attach.Sample/Laniakea.Attach.Sample.csproj" />
     <Project Path="samples/Laniakea.Genres.Sample/Laniakea.Genres.Sample.csproj" />
+    <Project Path="samples/Laniakea.Customization.Sample/Laniakea.Customization.Sample.csproj" />
     <Project Path="samples/Laniakea.MockMemory.Sample/Laniakea.MockMemory.Sample.csproj" />
   </Folder>
 </Solution>

@@ -18,7 +18,7 @@ internal sealed partial class MenuPages
     public const string ConfigsPage = "Configs";
     public const string ThemePage = "Theme";
 
-    private readonly Theme _app;
+    private Theme _app;
     private readonly LaniakeaOptions _start; // the developer's start values for the Theme page's fields
 
     public MenuPages(ConfigStore configs, Theme app, ConfigSharing sharing, Theming.ThemeRegistry? themes = null, LaniakeaOptions? options = null)

@@ -133,4 +133,17 @@ public class CardEnableIfTests
         settings.Enabled = true;
         Assert.True(rows[1].Enabled);
     }
+
+    private sealed class Outer
+    {
+        [Page("Aim")] public Sample Aim = new();
+    }
+
+    [Fact]
+    public void The_switch_stays_usable_on_a_nested_settings_page_too()
+    {
+        var rows = MenuModel.Build(new Outer()).AllRows.ToList();
+        Assert.True(rows[0].Enabled);
+        Assert.False(rows[1].Enabled);
+    }
 }

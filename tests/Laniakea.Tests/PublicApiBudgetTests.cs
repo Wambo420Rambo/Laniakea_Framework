@@ -15,9 +15,9 @@ public class PublicApiBudgetTests
 {
     private static readonly Assembly Library = typeof(LaniakeaMenu).Assembly;
 
-    private const int PublicTypeCeiling = 104; // +1 RuntimeIdentity (2026-12-08); +2 Glyphs, FontFiles, owner decision 2026-12-09 (scripts and own fonts); +3 MenuParts, ThemePageParts, ScreenCorner, owner decision 2026-12-09 (10/10 list: the developer decides)
-    private const int NonEnumMemberCeiling = 728; // +11 LaniakeaOptions menu frame and start values, owner decision 2026-12-09 (10/10 list); +16 identity API, +4 storage/picture options (DataDirectory, PictureFolder, StorePickedPictures, Keep overload); +8 owner decision 2026-12-09 (Glyphs, Fonts, FontFiles x5, ExclusiveFullscreen)
-    private const int PublicApiLineCeiling = 1056; // +31 owner decision 2026-12-09 (10/10 list): MenuParts, ThemePageParts, ScreenCorner, 11 LaniakeaOptions; 2026-12-08 identity and storage API; +17 owner decision 2026-12-09: Glyphs, FontFiles, LaniakeaOptions.Glyphs/Fonts, ExclusiveFullscreen
+    private const int PublicTypeCeiling = 106; // +2 MenuShell, MenuPage, owner decision 2026-12-10 (own sidebar, layout and runtime theme); +1 RuntimeIdentity (2026-12-08); +2 Glyphs, FontFiles, owner decision 2026-12-09 (scripts and own fonts); +3 MenuParts, ThemePageParts, ScreenCorner, owner decision 2026-12-09 (10/10 list: the developer decides)
+    private const int NonEnumMemberCeiling = 754; // +26 MenuShell, MenuPage, DrawSidebar, DrawLayout, LaniakeaApp.Theme, PageList.Insert, owner decision 2026-12-10 (own sidebar, layout and runtime theme); +11 LaniakeaOptions menu frame and start values, owner decision 2026-12-09 (10/10 list); +16 identity API, +4 storage/picture options (DataDirectory, PictureFolder, StorePickedPictures, Keep overload); +8 owner decision 2026-12-09 (Glyphs, Fonts, FontFiles x5, ExclusiveFullscreen)
+    private const int PublicApiLineCeiling = 1084; // +28 owner decision 2026-12-10 (own sidebar, layout and runtime theme); +31 owner decision 2026-12-09 (10/10 list): MenuParts, ThemePageParts, ScreenCorner, 11 LaniakeaOptions; 2026-12-08 identity and storage API; +17 owner decision 2026-12-09: Glyphs, FontFiles, LaniakeaOptions.Glyphs/Fonts, ExclusiveFullscreen
 
     private static readonly string[] TypeKinds =
         ["sealed class ", "static class ", "abstract class ", "interface ", "struct ", "enum ", "class ", "delegate "];

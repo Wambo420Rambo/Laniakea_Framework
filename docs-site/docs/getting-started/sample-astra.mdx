@@ -1,0 +1,208 @@
+---
+title: "Custom menu: Astra"
+description: A complete sample menu with its own window, custom controls and a theme that changes live, explained with its real source.
+---
+
+import AstraDemo from '@site/src/components/CustomizationDemos/Astra';
+import {SampleSource, SampleLink} from '@site/src/components/SampleSource';
+import {SampleShot} from '@site/src/components/Samples';
+
+# Custom menu: Astra
+
+How do you give a menu a look that is all its own? This page answers it with
+one small, complete menu.
+
+## What this sample builds
+
+Astra is an offline loadout menu with three pages. It draws its own window and
+every control on it, and changes its theme while it runs. The pages, their
+rows, saving and undo stay Laniakea UI's.
+
+It is for readers who have built a [first menu](./first-menu.mdx) and want it
+to look like their own. The equipment is made up: nothing here touches a game.
+
+## Live result
+
+Click through the pages. Below the menu are the C# files of the page you have
+open.
+
+<AstraDemo />
+
+This is a browser copy. The real sample looks like this:
+
+<SampleShot
+  file="customization-astra.png"
+  alt="Astra: the Overview page, with the character between navigation and cards"
+  caption="The sample on its Overview page"
+/>
+
+## Project structure
+
+```text
+samples/Laniakea.Customization.Sample/
+├─ Program.cs                      starts Astra or Wayfinder
+├─ SampleMode.cs                   reads the argument, picks the data folder
+├─ SampleFonts.cs                  a font that comes with Windows
+├─ SamplePictures.cs               draws the files in Assets/
+├─ Neon.cs                         the look both menus share
+├─ Assets/                         the pictures
+└─ Astra/
+   ├─ AstraMenu.cs                 options, window and theme put together
+   ├─ AstraSettings.cs             the three pages
+   ├─ Loadout.cs                   slots and presets
+   ├─ Appearance.cs                the look settings
+   ├─ SaveStatus.cs                the "Last saved" text
+   ├─ AstraLayout.cs               the window
+   ├─ AstraSidebar.cs              its sidebar
+   ├─ AstraTheme.cs                look settings to Theme
+   ├─ AstraScene.cs                picture, character, portrait, star
+   ├─ EquipmentArt.cs              a silhouette per item
+   └─ Controls/
+      ├─ AstraToggle.cs, AstraSlider.cs, AstraStepper.cs, AstraButton.cs
+      ├─ AccentPicker.cs, ArtworkPicker.cs
+      ├─ PresetSelector.cs, LoadoutSlotSelector.cs
+      └─ LoadoutOrbit.cs, OperatorCard.cs, AppearancePreview.cs
+```
+
+## How the menu is composed
+
+`DrawLayout` replaces the whole window. The pages stay Laniakea UI's: the
+layout only says where the open one goes.
+
+<SampleSource file="Astra/AstraMenu.cs" from="var menu = LaniakeaMenu.Create" to="});" />
+
+<SampleSource file="Astra/AstraLayout.cs" from="public void Draw(MenuShell shell)" to="painter.Border(window" />
+
+The three destinations are the three `[Page]` members. Loadout and Appearance
+are classes of their own, so each page can be read alone.
+
+<SampleSource file="Astra/AstraSettings.cs" from="[Page(&quot;Overview&quot;" to="public Appearance Appearance" />
+
+The sidebar goes through `shell.Pages`, so a new `[Page]` shows up without a
+change here. `shell.Clicked` handles the mouse and `shell.Open` switches the
+content. `Anim.Toward` moves one light to the open page.
+
+<SampleSource file="Astra/AstraSidebar.cs" from="private static void DrawNavigation" to="page.Name, lit" />
+
+## One look for everything
+
+A menu looks like one design when its parts share a few shapes. Here they are
+dark glass, a thin bright edge and light that spills over it. The header, the
+lit page and every tile you can pick are drawn by the same method:
+
+<SampleSource file="Neon.cs" from="public static void Glow" to="Edge(painter, theme, area" />
+
+`Neon` has no colours of its own. It takes them from the theme, so
+[Wayfinder](./sample-wayfinder.mdx) uses the same code and is ice blue.
+
+## Pictures
+
+The scene behind the menu is a picture file, and a second picture can hold a
+character with a see-through background. `Pictures.TryGet` loads a file once
+and `Painter.Image` draws it:
+
+<SampleSource file="SamplePictures.cs" from="public static bool Cover" to="return true;" />
+
+The default Astra pictures are the Rei Ayanami wallpaper example: the character
+is already in the background, so `astra-character.png` is an empty, see-through
+placeholder. To use your own, replace the files in `Assets/` and keep their
+names. Pictures that must stay on your computer go into `Assets/Local/`: the
+sample prefers them, and git ignores the folder. Publish only pictures you have
+the rights to. The sample's README names the wallpaper's source.
+
+## Custom control: AstraToggle
+
+A control is two small classes: an attribute, and a `Control<T>` that draws the
+value and changes it. The label, its help text, saving, undo and right-click
+reset come from Laniakea UI.
+
+<SampleSource file="Astra/Controls/AstraToggle.cs" from="public sealed class AstraToggleAttribute" to="Neon.Switch(context.Painter" />
+
+`Draw` runs every frame and draws everything from the current state. `Anim.On`
+remembers how far the knob has travelled.
+
+## Custom control: LoadoutSlotSelector
+
+Three tiles show what is in each slot. A click selects the slot to edit. The
+control's value is only *which slot is selected*; what is in the slots belongs
+to `Loadout`, which the control gets from its attribute.
+
+<SampleSource file="Astra/Controls/LoadoutSlotSelector.cs" from="public sealed class LoadoutSlotSelectorAttribute" to="return owner is Loadout" />
+
+`part` gives each tile its own click area:
+
+<SampleSource file="Astra/Controls/LoadoutSlotSelector.cs" from="public override void Draw" to="tile = tile with" />
+
+The page uses it like any built-in attribute. `ShowIf` shows only the stepper
+of the selected slot:
+
+<SampleSource file="Astra/Loadout.cs" from="[Section(&quot;Equipment&quot;" to="public string Utility" />
+
+## Custom control: PresetSelector
+
+The three plates never write the slots. They set one value, the preset:
+
+<SampleSource file="Astra/Controls/PresetSelector.cs" from="public override void Draw" to="value = preset;" />
+
+What a preset means is in `Loadout`. Setting the property fills the three
+slots. Reading it compares them, so it says *Custom* as soon as you change a
+slot by hand and can never disagree with them.
+
+<SampleSource file="Astra/Loadout.cs" from="private static readonly Dictionary" to="Support] =" />
+
+<SampleSource file="Astra/Loadout.cs" from="[PresetSelector" to="if (Presets.TryGetValue" />
+
+The silhouettes are lists of points, drawn with `PolygonFill`, so
+they take any colour and size.
+
+## Theme and preview
+
+The Appearance page is a plain settings class. The preview is a read-only
+control on a get-only property:
+
+<SampleSource file="Astra/Appearance.cs" from="[Section(&quot;Look&quot;" to="public SidebarArtwork Preview" />
+
+`AstraTheme.For` turns these values into a `Theme`. `AstraMenu` calls it for
+every change, so a click, undo, *Reset appearance* and the settings file all
+take the same way:
+
+<SampleSource file="Astra/AstraMenu.cs" from="// The theme is worked out" to="menu.Changed +=" />
+
+<SampleSource file="Astra/AstraTheme.cs" from="public static Theme For" to="AnimationSpeed =" />
+
+The real window and the preview read the same theme and call the same
+`AstraScene.Draw`. That is why the preview always shows what you get.
+
+## What stays Laniakea UI's
+
+The line "Saved … Reset" under the left column of an attribute page takes your
+colours and font, but a menu can't hide or replace it yet.
+
+## Run the sample
+
+```powershell
+dotnet run --project samples/Laniakea.Customization.Sample -- custom
+```
+
+**Insert** shows and hides the menu, **End** closes the app. The settings are
+saved in `data/astra` next to the exe.
+
+## Explore the source
+
+Start with these files, in this order:
+
+1. <SampleLink file="Astra/AstraMenu.cs" />: how the parts are put together.
+2. <SampleLink file="Astra/AstraSettings.cs" />: the pages.
+3. <SampleLink file="Astra/AstraLayout.cs" />: the window.
+4. <SampleLink file="Neon.cs" />: the look.
+5. <SampleLink file="Astra/Controls/AstraToggle.cs" />: the simplest of the controls.
+6. <SampleLink file="Astra/AstraTheme.cs" />: settings to theme.
+
+The <SampleLink file="Astra/README.md">README</SampleLink> says which parts you
+can copy on their own. Everything is in the <SampleLink>sample's folder</SampleLink>.
+
+## See also
+
+- [Your own sidebar or layout](../features/custom-layouts.mdx): `DrawSidebar`, `DrawLayout` and `MenuShell`.
+- [Writing a custom component](../custom-components/overview.mdx): the two classes of a control.
+- [Complex menu: Wayfinder](./sample-wayfinder.mdx): how to structure a larger menu.

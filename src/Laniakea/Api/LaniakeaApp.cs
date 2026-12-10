@@ -45,6 +45,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
             options.StorageFallbackFolder, options.DialogsVariable);
         setup.Context.Faults.Errors = _errors;
         Setup = setup;
+        _theme = options.Theme;
         _file = new SettingsFile(setup.Model, options.SettingsPath(), setup.CreateDefaults, setup.Changes)
         {
             Version = options.SettingsVersion,

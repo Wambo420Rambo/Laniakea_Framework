@@ -53,13 +53,14 @@ internal sealed class MenuModel
         .Select(group => new PageGroup(group.Key, group.ToList()))
         .ToList();
 
-    /// <summary>Adds a code page after the developer's pages (on the render thread, or before the menu starts).</summary>
-    public void AddPage(Page page)
+    /// <summary>Adds a code page at <paramref name="index"/>, at most after the developer's last page (on the render thread, or before the menu starts).</summary>
+    public void AddPage(Page page, int index = int.MaxValue)
     {
         var pages = _pages;
         if (pages.Any(existing => existing.Name.Equals(page.Name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"There is already a page called \"{page.Name}\".", nameof(page));
-        _pages = [.. pages[.._ownPagesAt], page, .. pages[_ownPagesAt..]];
+        var at = Math.Min(index, _ownPagesAt);
+        _pages = [.. pages[..at], page, .. pages[at..]];
         _ownPagesAt++;
         Version++;
         Regroup();

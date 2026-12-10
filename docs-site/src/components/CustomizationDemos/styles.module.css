@@ -1,0 +1,27 @@
+/* The live Astra and Wayfinder menus. Their look is drawn on a canvas (Astra.js,
+   Wayfinder.js); this file only places the HTML elements that lie on top of it. */
+.backdrop { padding: 22px !important; margin-bottom: 18px; }
+.stage { position: relative; margin: 0 auto; }
+.stage canvas { display: block; }
+.icon { position: absolute; pointer-events: none; }
+
+.hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }
+.hit:disabled { cursor: default; }
+.hit:focus-visible, .hit:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
+.hit input { width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; appearance: none; }
+/* A thumb without a width: the value is exactly where the pointer is. */
+.hit input::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+.hit input::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
+
+.search {
+  position: absolute; box-sizing: border-box; padding: 0 12px 0 34px; border: 0; background: none; outline-offset: 0;
+  font: 14px 'Laniakea Inter', sans-serif; color: #f0f9ff;
+}
+.search::placeholder { color: #b0cae6; opacity: 1; }
+.search:focus-visible { outline: 1px solid #2fc4f8; border-radius: 8px; }
+
+.notice {
+  position: absolute; right: 24px; bottom: 76px; padding: 10px 18px; visibility: hidden; pointer-events: none;
+  background: #0a1a36; border: 1px solid #2fc4f8; border-radius: 8px; color: #f0f9ff; font-size: 14px;
+}
+.notice.noticeOn { visibility: visible; }

@@ -25,14 +25,13 @@ internal sealed class Sidebar(MenuModel model, LaniakeaOptions options, Interact
     public void ClearSearch() => _search.Clear();
 
     /// <summary>
-    /// Draws the sidebar. <paramref name="current"/> is updated when a page is
+    /// Draws the sidebar in <paramref name="area"/>. <paramref name="current"/> is updated when a page is
     /// clicked; <paramref name="jump"/> is set when a search result or the profile card was picked.
     /// Returns true when Unload was confirmed.
     /// </summary>
-    public bool Draw(Painter p, Rect window, ref Page current, out SearchResult? jump)
+    public bool Draw(Painter p, Rect area, ref Page current, out SearchResult? jump)
     {
         jump = null;
-        var area = new Rect(window.X, window.Y, t.SidebarWidth, window.H);
         DrawBackground(p, area);
 
         var inner = new Rect(area.X + t.SidebarPadding, area.Y, area.W - t.SidebarPadding * 2f, area.H);
@@ -65,6 +64,15 @@ internal sealed class Sidebar(MenuModel model, LaniakeaOptions options, Interact
         return showUnload && Unload.Draw(p, unload, blocked: interaction.PopupOpen);
     }
 
+    /// <summary>Only the search, for the developer's own sidebar or layout. True while the matches show in <paramref name="results"/>.</summary>
+    public bool DrawSearch(Painter p, Rect field, Rect results, out SearchResult? jump)
+    {
+        jump = _search.DrawField(p, field);
+        if (!_search.Active) return false;
+        jump ??= _search.DrawResults(p, results);
+        return true;
+    }
+
     // Reference profile card: avatar, name, tagline. Clicking it opens the profile editor.
     private bool DrawProfile(Painter p, Rect card, SearchResult target)
     {
@@ -87,7 +95,8 @@ internal sealed class Sidebar(MenuModel model, LaniakeaOptions options, Interact
         return clicked;
     }
 
-    private void DrawBackground(Painter p, Rect area)
+    /// <summary>The sidebar's colours and its right edge, also under the developer's own sidebar.</summary>
+    public void DrawBackground(Painter p, Rect area)
     {
         // The gradient covers the whole strip; a fill under it would double a see-through sidebar's alpha.
         if (t.Sidebar.W >= 1f) p.Fill(area, t.Sidebar, t.WindowRadius, Corners.Left);

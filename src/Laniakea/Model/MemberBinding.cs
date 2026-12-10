@@ -113,6 +113,6 @@ internal sealed class MemberBinding
     {
         var member = Shapes.Find(target.GetType(), name,
             m => m.Kind != MemberKind.Method && m.IsPublic && !m.IsStatic);
-        return member is null ? null : new MemberBinding(target, member, owner);
+        return member is null ? null : new MemberBinding(target, member, owner, owner is null ? "" : owner.Name + ".");
     }
 }

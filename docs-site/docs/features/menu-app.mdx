@@ -48,6 +48,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `IsRunning` | `bool` | True between `Start` and closing. |
 | `Closed` | `Task` | Completes when the menu has closed and the settings are saved. |
 | `Error` | `Exception?` | The error that closed the menu, or `null`. |
+| `Theme` | `Theme` | The app's theme. Set it from any thread to [change the look while the menu runs](./themes.mdx#changing-the-theme-while-the-menu-runs). |
 | `Pages` | `PageList` | [Code pages](./code-pages.mdx). |
 | `Panels` | `PanelList` | [Panels and HUDs](./panels.mdx). |
 | `Log` | `LaniakeaLog` | [The log](./log.mdx). |

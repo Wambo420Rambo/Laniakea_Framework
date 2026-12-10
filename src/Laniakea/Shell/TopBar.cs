@@ -17,16 +17,16 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
     private Theme t => skin.Theme;
 
     /// <summary>
-    /// The close button, in window coordinates. The drag strip stops short of it.
+    /// The close button in the bar that starts at <paramref name="bar"/>'s top. The drag strip stops short of it.
     /// Without the X (<see cref="MenuParts.CloseButton"/> off) it has no width, at the right margin.
     /// </summary>
-    public Rect CloseButton(Rect window)
+    public Rect CloseButton(Rect bar)
     {
         var size = t.CloseButtonSize;
         var top = (t.TopBarHeight - size) * 0.5f; // vertically centred in the bar
         return closeButton
-            ? new Rect(window.Right - t.CloseButtonMargin - size, window.Y + top, size, size)
-            : new Rect(window.Right - t.CloseButtonMargin, window.Y + top, 0f, size);
+            ? new Rect(bar.Right - t.CloseButtonMargin - size, bar.Y + top, size, size)
+            : new Rect(bar.Right - t.CloseButtonMargin, bar.Y + top, 0f, size);
     }
 
     private const float TabHeight = 28f;
@@ -36,25 +36,25 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
     /// Draws the bar. <paramref name="tab"/> changes when another tab is
     /// clicked. Returns true when the X was clicked.
     /// </summary>
-    public bool Draw(Painter p, Rect window, Page page, ref string? tab, bool blocked)
+    public bool Draw(Painter p, Rect bar, Page page, ref string? tab, bool blocked)
     {
-        var x = window.X + t.SidebarWidth + t.WorkspacePaddingX;
-        var close = CloseButton(window);
-        var width = close.X - t.ItemInset - x;
+        var x = bar.X + t.WorkspacePaddingX;
+        var close = CloseButton(bar);
+        var width = MathF.Max(0f, close.X - t.ItemInset - x);
         if (page.Tabs.Count > 0)
         {
             var tabsRight = close.X - t.ItemInset * 2f;
-            var tabsLeft = DrawTabs(p, tabsRight, window.Y + (t.TopBarHeight - TabHeight) * 0.5f, page, ref tab, blocked);
+            var tabsLeft = DrawTabs(p, tabsRight, bar.Y + (t.TopBarHeight - TabHeight) * 0.5f, page, ref tab, blocked);
             width = MathF.Max(0f, tabsLeft - t.ItemInset - x); // wide tabs mustn't give the title a negative width
         }
 
-        DrawBreadcrumb(p, new Rect(x, window.Y + t.BreadcrumbTop, width, t.GroupLabelHeight), page);
-        p.Text(TextStyle.Title, new Rect(x, window.Y + t.PageTitleTop, width, 24f), page.Name, t.Ink);
+        DrawBreadcrumb(p, new Rect(x, bar.Y + t.BreadcrumbTop, width, t.GroupLabelHeight), page);
+        p.Text(TextStyle.Title, new Rect(x, bar.Y + t.PageTitleTop, width, 24f), page.Name, t.Ink);
 
-        var closed = closeButton && DrawClose(p, close, window);
+        var closed = closeButton && DrawClose(p, close, bar);
 
-        var lineY = window.Y + t.TopBarHeight;
-        p.Line(new Vector2(window.X + t.SidebarWidth, lineY), new Vector2(window.Right, lineY), t.Line);
+        var lineY = bar.Y + t.TopBarHeight;
+        p.Line(new Vector2(bar.X, lineY), new Vector2(bar.Right, lineY), t.Line);
         return closed;
     }
 
@@ -120,9 +120,9 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
     }
 
     // The X stays clickable while a popup is open (the reference allows it too).
-    private bool DrawClose(Painter p, Rect r, Rect window)
+    private bool DrawClose(Painter p, Rect r, Rect visible)
     {
-        var clicked = Interact.Clicked("##close", r, window, out var hovered);
+        var clicked = Interact.Clicked("##close", r, visible, out var hovered);
         if (hovered)
         {
             Interact.HandCursor();

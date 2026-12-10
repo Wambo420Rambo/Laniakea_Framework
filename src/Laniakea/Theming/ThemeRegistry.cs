@@ -10,7 +10,7 @@ internal sealed class ThemeRegistry
 {
     private const long CheckEvery = 1000;
 
-    private readonly Theme _app;
+    private Theme _app;
     private readonly IReadOnlyDictionary<string, Theme> _extra;
     private readonly Action<string> _report;
     private Dictionary<string, Theme> _themes = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +43,13 @@ internal sealed class ThemeRegistry
         if (Folder is null || now - _checkedAt < CheckEvery) return;
         _checkedAt = now;
         if (Stamp() != _stamp) Reload();
+    }
+
+    /// <summary>A new theme of the app's own: "Default", and what the presets and parentless theme files build on.</summary>
+    public void SetApp(Theme app)
+    {
+        _app = app;
+        Reload();
     }
 
     public void Reload()

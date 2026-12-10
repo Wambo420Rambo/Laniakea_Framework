@@ -7,6 +7,7 @@
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
 [Samples](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/samples) ·
+[Custom](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) ·
 [API reference](https://wambo420rambo.github.io/Laniakea_Framework/api/laniakea)
 
 > [!WARNING]
@@ -21,6 +22,14 @@ Write a settings class, mark its fields with attributes, and Laniakea UI draws
 the complete menu: pages, cards, more than twenty controls, search, undo,
 saving, configs, themes, HUD panels, notifications and sounds. The game-side
 `Laniakea.Bridge` package connects a mod to the menu over a named pipe.
+
+## Samples
+
+Two complete menus with their source, and a live copy of each in the browser.
+
+| [Custom menu: Astra](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) | [Complex menu: Wayfinder](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder) |
+|:---:|:---:|
+| [![Astra: the Overview page, with the character between navigation and cards](docs-site/static/img/samples/customization-astra.png)](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) | [![Wayfinder: the World and HUD page with its live preview](docs-site/static/img/samples/customization-wayfinder.png)](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder) |
 
 ## Install
 

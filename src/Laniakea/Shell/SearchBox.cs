@@ -60,7 +60,8 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
         p.Border(field, typing ? t.AccentLine : hovered ? t.Line2 : t.Line, t.FrameRadius);
         p.Icon(Icon.Search, new Rect(field.X + t.ItemInset, field.Center.Y - 7f, 14f, 14f), t.Ink3);
 
-        var badge = new Rect(field.Right - t.ItemInset - 36f, field.Center.Y - 9f, 36f, 18f);
+        var badgeWidth = MathF.Max(36f, Painter.Measure(TextStyle.Caption, "Ctrl K").X + 6f); // a theme may have a bigger caption font
+        var badge = new Rect(field.Right - t.ItemInset - badgeWidth, field.Center.Y - 9f, badgeWidth, 18f);
         p.Fill(badge, t.Hover, t.BadgeRadius);
         p.Border(badge, t.Line, t.BadgeRadius);
         p.Text(TextStyle.Caption, badge, "Ctrl K", t.Ink3, Align.Center);

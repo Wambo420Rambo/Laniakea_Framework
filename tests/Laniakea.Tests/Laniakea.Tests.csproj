@@ -46,6 +46,8 @@
     <Compile Include="..\..\samples\Laniakea.Sample\SampleTheme.cs" Link="Sample\SampleTheme.cs" />
     <Compile Include="..\..\samples\Laniakea.Sample\ColorWheel.cs" Link="Sample\ColorWheel.cs" />
     <Compile Include="..\..\samples\Laniakea.Sample\Waypoints.cs" Link="Sample\Waypoints.cs" />
+    <!-- The Customization sample, all of it but Program.cs: CustomizationSampleTests checks what it promises. -->
+    <Compile Include="..\..\samples\Laniakea.Customization.Sample\**\*.cs" Exclude="..\..\samples\Laniakea.Customization.Sample\Program.cs;..\..\samples\Laniakea.Customization.Sample\bin\**;..\..\samples\Laniakea.Customization.Sample\obj\**" LinkBase="CustomizationSample" />
     <None Include="ThemeFixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\samples\Laniakea.Sample\themes\*.json" Link="SampleThemes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

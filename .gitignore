@@ -22,3 +22,6 @@ tests/Laniakea.Tests/*.received.txt
 # Local AOT publish output
 /aot/
 TestResults/
+
+# Pictures only for this computer (may belong to someone else)
+samples/Laniakea.Customization.Sample/Assets/Local/

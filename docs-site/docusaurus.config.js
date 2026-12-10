@@ -2,7 +2,7 @@
 const laniakeaCode = require('./src/prism/laniakeaThemes');
 
 /** The Laniakea UI version these docs describe. Keep in step with Directory.Build.props. */
-const laniakeaVersion = '1.0.1';
+const laniakeaVersion = '1.1.0';
 
 /** The official repository. Keep in step with RepositoryUrl in Directory.Build.props. */
 const repositoryUrl = 'https://github.com/Wambo420Rambo/Laniakea_Framework';
@@ -20,7 +20,7 @@ const config = {
     hooks: {onBrokenMarkdownLinks: 'throw'},
   },
   i18n: {defaultLocale: 'en', locales: ['en']},
-  customFields: {laniakeaVersion},
+  customFields: {laniakeaVersion, repositoryUrl},
 
   presets: [
     [
@@ -58,6 +58,13 @@ const config = {
     ],
   ],
   clientModules: ['./src/clientModules/d3Transition.js'],
+  plugins: [
+    // Lets a page import a sample's .cs file as text, so the docs show the code that builds and is tested.
+    () => ({
+      name: 'csharp-source',
+      configureWebpack: () => ({module: {rules: [{test: /\.cs$/, type: 'asset/source'}]}}),
+    }),
+  ],
 
 
   themeConfig:

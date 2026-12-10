@@ -11,6 +11,30 @@ public sealed partial class LaniakeaOptions
     public MenuParts MenuParts { get; init; } = MenuParts.All;
 
     /// <summary>
+    /// Draws your own sidebar instead of Laniakea UI's, every frame the menu is open.
+    /// The sidebar's background is already drawn, <see cref="Laniakea.Theme.SidebarWidth"/> wide;
+    /// the top bar and the pages stay Laniakea UI's. Null (the default): the standard sidebar.
+    /// If it throws, the error is reported and the standard sidebar shows until the menu
+    /// is opened again. Set this or <see cref="DrawLayout"/>, not both.
+    /// <code>DrawSidebar = shell => MySidebar.Draw(shell)</code>
+    /// </summary>
+    public Action<MenuShell>? DrawSidebar { get; init; }
+
+    /// <summary>
+    /// Draws the menu's whole frame: you decide where the navigation, the top bar and the
+    /// open page go. Only the window's background and border are drawn for you, and the
+    /// top edge (<see cref="Laniakea.Theme.DragStripHeight"/>) still drags the window.
+    /// Null (the default): the standard layout, which also stands in when this throws.
+    /// <code>DrawLayout = shell =>
+    /// {
+    ///     var (bar, page) = (shell.Area with { H = 56 }, shell.Area);
+    ///     MyTabs.Draw(shell, bar);
+    ///     shell.DrawPage(new Rect(page.X, bar.Bottom, page.W, page.H - bar.H));
+    /// }</code>
+    /// </summary>
+    public Action<MenuShell>? DrawLayout { get; init; }
+
+    /// <summary>
     /// Which cards the Theme page shows when <see cref="ThemePage"/> is on. All by
     /// default. A card left out keeps the values from these options.
     /// <code>ThemePage = true, ThemePageParts = ThemePageParts.Colours | ThemePageParts.Size</code>
@@ -59,6 +83,9 @@ public sealed partial class LaniakeaOptions
 
     private void ValidateMenu()
     {
+        if (DrawSidebar is not null && DrawLayout is not null)
+            throw new InvalidOperationException(
+                "LaniakeaOptions.DrawSidebar and DrawLayout are both set. A layout draws its own sidebar: keep one of them.");
         if ((MenuParts & ~MenuParts.All) != 0)
             throw new InvalidOperationException($"LaniakeaOptions.MenuParts has an unknown value: {MenuParts}.");
         if ((ThemePageParts & ~ThemePageParts.All) != 0)

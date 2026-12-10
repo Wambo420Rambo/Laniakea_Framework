@@ -1,6 +1,6 @@
 # Makes one reproducible local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
 #
-#   .\release.ps1                    next patch number (1.0.0 -> 1.0.1)
+#   .\release.ps1                    next patch number (1.1.0 -> 1.1.1)
 #   .\release.ps1 -Version 1.0.0     exactly this version
 #   .\release.ps1 -NoDesktopTests    skip the desktop/overlay facts (headless agent)
 #
