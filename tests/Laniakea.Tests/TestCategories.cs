@@ -21,6 +21,9 @@ internal static class TestCategories
     /// <summary>Needs DX11; the test uses WARP where it can.</summary>
     public const string GPU = "GPU";
 
+    /// <summary>Renders with WARP and compares the pictures with the baselines in tests/Laniakea.Tests/Visuals.</summary>
+    public const string Visual = "Visual";
+
     /// <summary>Longer end-to-end smoke test.</summary>
     public const string Slow = "Slow";
 

@@ -4,6 +4,8 @@ namespace Laniakea.Model;
 /// The last changes, newest last, for Ctrl+Z. One entry per check that found
 /// changes (a config load is one entry). Repeated changes to the same single
 /// row close together (a slider drag) are one entry that keeps the first value.
+/// Each undo leaves a redo entry (Ctrl+Y) holding the values it replaced; a new
+/// edit, reset or config clears the redo entries, as in any editor.
 /// </summary>
 internal sealed class UndoHistory
 {
@@ -11,6 +13,10 @@ internal sealed class UndoHistory
     private const long MergeMilliseconds = 1000;
 
     private readonly List<Entry> _entries = [];
+    private readonly List<Entry> _redo = [];
+
+    // An entry put back by undo or redo never merges with the user's next edit.
+    private const long NoMerge = long.MinValue / 2;
 
     internal sealed class Entry(Row[] rows, object?[] before, long at)
     {
@@ -20,6 +26,9 @@ internal sealed class UndoHistory
     }
 
     public int Count => _entries.Count;
+
+    /// <summary>How many undone steps Ctrl+Y can bring back.</summary>
+    public int RedoCount => _redo.Count;
 
     /// <summary>Adds an entry. <paramref name="merge"/> false (a Reset) always starts a new one, so Ctrl+Z takes back just that.</summary>
     public void Record(List<(Row Row, SettingChange Change)> changes, long now, bool merge = true)
@@ -42,8 +51,47 @@ internal sealed class UndoHistory
             before[i] = changes[i].Change.OldValue;
         }
 
-        if (_entries.Count == Capacity) _entries.RemoveAt(0);
-        _entries.Add(new Entry(rows, before, now));
+        _redo.Clear(); // a new change: what was undone before it can't be redone on top of it
+        Add(_entries, new Entry(rows, before, now));
+    }
+
+    /// <summary>The values an undo (or redo) replaced, from the changes it reported; null when it changed nothing.</summary>
+    public static Entry? From(IReadOnlyList<SettingChange> changes)
+    {
+        var rows = new List<Row>(changes.Count);
+        var before = new List<object?>(changes.Count);
+        foreach (var change in changes)
+        {
+            if (change.Row is not { } row) continue; // a hotkey rebind isn't part of the history
+            rows.Add(row);
+            before.Add(change.OldValue);
+        }
+
+        return rows.Count == 0 ? null : new Entry([.. rows], [.. before], NoMerge);
+    }
+
+    /// <summary>After an undo: what it replaced, for Ctrl+Y.</summary>
+    public void PushRedo(Entry entry) => Add(_redo, entry);
+
+    /// <summary>After a redo: what it replaced, for Ctrl+Z again. Unlike <see cref="Record"/> it keeps the other redo entries.</summary>
+    public void PushUndo(Entry entry) => Add(_entries, entry);
+
+    /// <summary>Takes the newest redo entry off, or null if there is none.</summary>
+    public Entry? PopRedo()
+    {
+        if (_redo.Count == 0) return null;
+        var last = _redo[^1];
+        _redo.RemoveAt(_redo.Count - 1);
+        return last;
+    }
+
+    /// <summary>Drops the redo entries: something other than undo and redo changed the settings.</summary>
+    public void ClearRedo() => _redo.Clear();
+
+    private static void Add(List<Entry> list, Entry entry)
+    {
+        if (list.Count == Capacity) list.RemoveAt(0);
+        list.Add(entry);
     }
 
     /// <summary>Takes the newest entry off, or null if there is none.</summary>
@@ -55,5 +103,9 @@ internal sealed class UndoHistory
         return last;
     }
 
-    public void Clear() => _entries.Clear();
+    public void Clear()
+    {
+        _entries.Clear();
+        _redo.Clear();
+    }
 }

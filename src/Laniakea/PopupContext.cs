@@ -38,6 +38,9 @@ public readonly ref struct PopupContext
         ImGui.Begin("##menu.popup", Flags);
 
         UiScale.Track(ImGui.GetWindowDrawList());
+        // Like the menu window: clip to the popup's own layout rectangle, not to the
+        // screen in layout coordinates (a scaled-down menu's popup lies past it).
+        ImGui.PushClipRect(bounds.Min, bounds.Max, false);
         Painter = new Painter(ImGui.GetWindowDrawList());
         Painter.Fill(bounds, theme.Popup, theme.CardRadius);
         Painter.Border(bounds, theme.Line2, theme.CardRadius);
@@ -75,6 +78,7 @@ public readonly ref struct PopupContext
         if (clickedOutside || ImGui.IsKeyPressed(ImGuiKey.Escape))
             _interaction.ClosePopup();
 
+        ImGui.PopClipRect();
         ImGui.End();
         ImGui.PopStyleVar(2);
     }

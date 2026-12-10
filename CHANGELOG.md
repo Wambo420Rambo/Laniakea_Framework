@@ -3,6 +3,20 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.1.1 - 2026-12-11
+
+- Redo: Ctrl+Y (or Ctrl+Shift+Z) brings back what Ctrl+Z took back, reported
+  as the new `ChangeReason.Redo`. A new edit, a reset or a loaded config gives
+  the redo steps up. Ctrl+Shift+Z used to undo; it now redoes.
+- Fixed: on a screen smaller than 1080 px (720p) the scaled-down menu's right
+  and bottom part was cut off and could not be clicked, and so were popups
+  there.
+- `tools/Laniakea.Benchmarks` and `PERFORMANCE.md`: measured idle, open-menu,
+  1,000-row and bridge numbers with the test setup; `--soak` adds a long
+  bridge run.
+- Tests: screenshot comparison with WARP (`.\run-windows-e2e.ps1 -Visual`),
+  start/stop leak checks, a config loaded while the menu runs, undo and redo.
+
 ## 1.1.0 - 2026-12-10
 
 - `LaniakeaOptions.DrawSidebar` and `LaniakeaOptions.DrawLayout`: draw your own

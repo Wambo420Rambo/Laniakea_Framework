@@ -23,7 +23,7 @@ public enum MenuParts
     /// <summary>The search field in the sidebar and Ctrl+K.</summary>
     Search = 4,
 
-    /// <summary>Ctrl+Z undoes the last change.</summary>
+    /// <summary>Ctrl+Z undoes the last change; Ctrl+Y (or Ctrl+Shift+Z) redoes it.</summary>
     Undo = 8,
 
     /// <summary>A right-click on a row's label puts its value back to the default.</summary>

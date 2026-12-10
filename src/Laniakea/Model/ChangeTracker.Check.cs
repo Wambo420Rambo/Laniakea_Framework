@@ -87,6 +87,10 @@ internal sealed partial class ChangeTracker
         // (a game loop's Set would flood it).
         if (values.Count > 0 && reason is ChangeReason.User or ChangeReason.Reset)
             History.Record(values, Environment.TickCount64, merge: reason == ChangeReason.User);
+        // A loaded config replaces what Ctrl+Y would bring back. Code and the game don't:
+        // a game loop that sets a value every frame would make redo useless.
+        else if (values.Count > 0 && reason == ChangeReason.Config)
+            History.ClearRedo();
 
         foreach (var (row, change, hotkey) in changes)
         {

@@ -93,15 +93,35 @@ internal sealed partial class ChangeTracker
 
     /// <summary>
     /// Puts back the values from before the newest recorded change and reports
-    /// them as <see cref="ChangeReason.Undo"/>. Returns the rows it put back, or null if there was nothing to undo.
+    /// them as <see cref="ChangeReason.Undo"/>. The values it replaced go on the
+    /// redo list. Returns the rows it put back, or null if there was nothing to undo.
     /// </summary>
     public Row[]? Undo()
     {
         if (History.Pop() is not { } entry) return null;
+        var changes = Put(entry, ChangeReason.Undo);
+        if (UndoHistory.From(changes) is { } redo) History.PushRedo(redo);
+        return entry.Rows;
+    }
+
+    /// <summary>
+    /// Brings back what the last <see cref="Undo"/> took back and reports it as
+    /// <see cref="ChangeReason.Redo"/>; Ctrl+Z then undoes it again. Returns the
+    /// rows it changed, or null if there was nothing to redo.
+    /// </summary>
+    public Row[]? Redo()
+    {
+        if (History.PopRedo() is not { } entry) return null;
+        var changes = Put(entry, ChangeReason.Redo);
+        if (UndoHistory.From(changes) is { } undo) History.PushUndo(undo);
+        return entry.Rows;
+    }
+
+    private IReadOnlyList<SettingChange> Put(UndoHistory.Entry entry, ChangeReason reason)
+    {
         for (var i = entry.Rows.Length - 1; i >= 0; i--)
             entry.Rows[i].Control.Restore(entry.Rows[i].Member!, entry.Before[i]);
-        Check(ChangeReason.Undo, entry.Rows);
-        return entry.Rows;
+        return Check(reason, entry.Rows);
     }
 
     private object? _defaults;

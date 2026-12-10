@@ -1,13 +1,13 @@
 ---
 title: Search, undo and reset
-description: The menu's search box (Ctrl+K), Ctrl+Z and its history, and setting one row or every row back to its default.
+description: The menu's search box (Ctrl+K), Ctrl+Z and Ctrl+Y and their history, and setting one row or every row back to its default.
 ---
 
 # Search, undo and reset
 
 <p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Model/SearchIndex.cs</code>, <code>src/Laniakea/Model/UndoHistory.cs</code>, <code>src/Laniakea/Model/ChangeTracker.cs</code></p>
 
-Every Laniakea UI menu has a search box, Ctrl+Z and reset, with nothing to set up.
+Every Laniakea UI menu has a search box, Ctrl+Z, Ctrl+Y and reset, with nothing to set up.
 They work on every row the settings class makes, nested cards, `[ListOf]`
 items and custom controls included. Each can be turned off with
 [`LaniakeaOptions.MenuParts`](./options.mdx#menu-frame) (`Search`, `Undo`,
@@ -30,11 +30,15 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
   **Esc** clears the box.
 - Pages added or removed at run time are found at once.
 
-## Undo
+## Undo and redo
 
 **Ctrl+Z** takes back the last change while the menu is open and you are not
 typing or setting a key. A notification says what was undone ("Undid Fov",
 or "Nothing to undo").
+
+**Ctrl+Y** (or **Ctrl+Shift+Z**) brings back what Ctrl+Z took back, one step
+at a time, newest first ("Redid Fov", or "Nothing to redo"). A redone step can
+be undone again.
 
 | Goes into the history | Doesn't |
 |---|---|
@@ -51,7 +55,12 @@ or "Nothing to undo").
 - A change an `OnChange` method makes in reaction is part of the same entry
   when the user (or a reset) caused it.
 - Undone values go through the usual path: `Changed` fires with
-  `ChangeReason.Undo`, and the file is saved.
+  `ChangeReason.Undo`, and the file is saved. Redone values fire with
+  `ChangeReason.Redo`.
+- What can be redone is given up by your next edit, a reset or a loaded
+  config, as in any editor. `menu.Set` and changes from the game keep it, so a
+  game loop that sets a value every frame doesn't break redo.
+- `MenuParts.Undo` turns both keys on or off.
 
 ## Reset
 
