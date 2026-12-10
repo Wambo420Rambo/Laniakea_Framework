@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 978 | 921 | 57 | 0 |
+| 106 | 106 | 979 | 922 | 57 | 0 |
 
 ## Types
 
@@ -235,6 +235,10 @@ The game changed it through the bridge (`link.Set`, see `AllowGameChanges`).
 #### `public const Laniakea.ChangeReason Load`
 
 The settings file was read at start-up.
+
+#### `public const Laniakea.ChangeReason Redo`
+
+The user pressed Ctrl+Y (or Ctrl+Shift+Z) in the menu and got back what Ctrl+Z took back.
 
 #### `public const Laniakea.ChangeReason Reset`
 
@@ -3176,7 +3180,7 @@ The search field in the sidebar and Ctrl+K.
 
 #### `public const Laniakea.MenuParts Undo`
 
-Ctrl+Z undoes the last change.
+Ctrl+Z undoes the last change; Ctrl+Y (or Ctrl+Shift+Z) redoes it.
 
 #### `public const Laniakea.MenuParts UnloadButton`
 

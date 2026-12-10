@@ -23,6 +23,9 @@ public enum ChangeReason
 
     /// <summary>The game changed it through the bridge (<c>link.Set</c>, see <see cref="LaniakeaBridge.AllowGameChanges"/>).</summary>
     Game,
+
+    /// <summary>The user pressed Ctrl+Y (or Ctrl+Shift+Z) in the menu and got back what Ctrl+Z took back.</summary>
+    Redo,
 }
 
 /// <summary>

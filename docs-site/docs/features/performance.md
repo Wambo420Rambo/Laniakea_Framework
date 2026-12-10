@@ -13,6 +13,14 @@ and a code page allocates nothing either; tests fail if a change adds
 per-frame garbage (`PerformanceTests`, `CodePageTests`). This page lists the
 patterns that keep *your* side of it just as cheap.
 
+The repository also ships `tools/Laniakea.Benchmarks`: it measures the hidden,
+open and 1,000-row menus, both custom sample menus (Astra and Wayfinder),
+headless and on a real overlay, plus bridge latency and throughput. Current
+numbers and the test setup are in the
+[README](https://github.com/Wambo420Rambo/Laniakea_Framework#performance);
+the full run is in
+[PERFORMANCE.md](https://github.com/Wambo420Rambo/Laniakea_Framework/blob/main/PERFORMANCE.md).
+
 ## Reading settings
 
 | Need | Do | Cost |

@@ -27,6 +27,7 @@ Laniakea.ChangeReason.const Code : Laniakea.ChangeReason
 Laniakea.ChangeReason.const Config : Laniakea.ChangeReason
 Laniakea.ChangeReason.const Game : Laniakea.ChangeReason
 Laniakea.ChangeReason.const Load : Laniakea.ChangeReason
+Laniakea.ChangeReason.const Redo : Laniakea.ChangeReason
 Laniakea.ChangeReason.const Reset : Laniakea.ChangeReason
 Laniakea.ChangeReason.const Undo : Laniakea.ChangeReason
 Laniakea.ChangeReason.const User : Laniakea.ChangeReason

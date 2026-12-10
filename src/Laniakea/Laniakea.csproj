@@ -59,6 +59,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Laniakea.Tests" />
+    <!-- The benchmark uses the same headless font setup and model counts as the tests. -->
+    <InternalsVisibleTo Include="Laniakea.Benchmarks" />
   </ItemGroup>
 
   <ItemGroup>

@@ -144,7 +144,12 @@ internal sealed partial class MenuWindow
         ImGui.Begin("##menu", Flags);
         UiScale.Track(ImGui.GetWindowDrawList());
         var p = new Painter(ImGui.GetWindowDrawList());
-        p.PushClip(window);
+        // ImGui clips a window to the screen in the coordinates it is laid out in. Scaled
+        // down (a 720p screen), the 100 % layout reaches past the screen's right or bottom
+        // edge although the scaled menu fits: that part was cut off and its items never
+        // hovered. The window's own rectangle is the clip instead; UiScale.End turns it into
+        // the on-screen rectangle, which is on the screen.
+        ImGui.PushClipRect(window.Min, window.Max, false);
         _hideRequested = false;
         _drawn = Part.None;
         // Whatever a section throws, the ImGui window stack, style vars and clip are balanced again:
@@ -164,7 +169,7 @@ internal sealed partial class MenuWindow
         }
         finally
         {
-            p.PopClip();
+            ImGui.PopClipRect();
             ImGui.End();
             ImGui.PopStyleVar(3);
         }

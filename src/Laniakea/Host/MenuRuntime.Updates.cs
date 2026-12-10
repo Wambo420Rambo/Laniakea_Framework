@@ -9,7 +9,7 @@ using Laniakea.Shell;
 
 namespace Laniakea.Host;
 
-// Once-a-frame updates: binds, hotkeys, config keys, the UI scale's fonts, edits, undo and reset.
+// Once-a-frame updates: binds, hotkeys, config keys, the UI scale's fonts and edits (undo and reset: MenuRuntime.Undo.cs).
 internal sealed partial class MenuRuntime
 {
     // A new UI scale is baked into the fonts once it has stayed put this long (a slider drag passes through several).
@@ -118,35 +118,6 @@ internal sealed partial class MenuRuntime
         if ((MathF.Abs(_wantedScale - Fonts.Requested) > 0.001f || sizes != Fonts.RequestedSizes)
             && now - _scaleChangedAt >= FontRebuildMilliseconds)
             Fonts.Load(_backend, theme, _wantedScale);
-    }
-
-    // A right-clicked row goes back to its default; Ctrl+Z (menu open, not typing) undoes the last change.
-    // Either can be turned off in LaniakeaOptions.MenuParts.
-    private void UndoAndReset()
-    {
-        if (_interaction.ResetRequested is { } row)
-        {
-            _interaction.ResetRequested = null;
-            if (_options.Has(MenuParts.ResetOnRightClick) && _changes.ResetRow(row))
-            {
-                _file.MarkChanged(Environment.TickCount64);
-                Notice(_options.Has(MenuParts.Undo)
-                    ? $"{row.Label} is back to its default (Ctrl+Z to undo)"
-                    : $"{row.Label} is back to its default", NoticeKind.Info);
-            }
-        }
-
-        if (!_options.Has(MenuParts.Undo) || !Menu.Visible || _interaction.Typing || _interaction.Capturing) return;
-        var io = ImGui.GetIO();
-        if (!io.KeyCtrl || !ImGui.IsKeyPressed(ImGuiKey.Z, false)) return;
-        if (_changes.Undo() is not { } undone)
-        {
-            Notice("Nothing to undo", NoticeKind.Info);
-            return;
-        }
-
-        _file.MarkChanged(Environment.TickCount64);
-        Notice(undone.Length == 1 ? $"Undid {undone[0].Label}" : $"Undid {undone.Length} changes", NoticeKind.Info);
     }
 
     // A config's hotkey loads it, menu open or not (paused like binds while typing or setting a key).

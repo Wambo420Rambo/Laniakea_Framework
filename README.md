@@ -103,6 +103,82 @@ offsets, hooks or injection. Your game code stays your own.
 - **Ready for trimming and Native AOT:** a source generator describes settings
   classes at compile time; the public API is documented and tested.
 
+## Performance
+
+<!-- performance:start -->
+
+### Measured performance
+
+These are measurements from `tools/Laniakea.Benchmarks`, not targets. They depend on
+the machine, the resolution and the GPU; run the tool on yours to compare.
+
+| Area | Metric | Result |
+|---|---|---|
+| Idle overlay | CPU (process) | 0.23 % |
+| Idle overlay | Working set (process) | 108.9 MiB |
+| Idle overlay | GPU (3D) | 0 % |
+| Idle overlay | Threads (process) | 49 (+41 over baseline) |
+| Idle overlay | UI loop ticks (menu hidden) | 54.1 /s |
+| Sample menu | UI loop ticks | 180 /s |
+| Sample menu | Process CPU | 0.86 % |
+| Large menu | UI loop ticks | 180 /s |
+| Large menu | Process CPU | 0.45 % |
+| Large menu | GPU (3D) | 0.3 % |
+| Astra (custom) | UI loop ticks | 180 /s |
+| Astra (custom) | Process CPU | 0.61 % |
+| Wayfinder (custom) | UI loop ticks | 180 /s |
+| Wayfinder (custom) | Process CPU | 0.45 % |
+| Sample menu | Frame CPU (worst of 11 pages) | 0.094 ms |
+| Sample menu | Allocations (median page) | < 0.1 B/frame |
+| Sample menu | Allocations (worst page) | 40.04 B/frame — "Overlay" |
+| Astra (custom) | Frame CPU (worst of 3 pages) | 0.109 ms |
+| Astra (custom) | Allocations (median page) | 416.04 B/frame |
+| Astra (custom) | Allocations (worst page) | 416.5 B/frame — "Loadout" |
+| Wayfinder (custom) | Frame CPU (worst of 7 pages) | 0.109 ms |
+| Wayfinder (custom) | Allocations (median page) | 1048.04 B/frame |
+| Wayfinder (custom) | Allocations (worst page) | 1472.04 B/frame — "Overview" |
+| Large menu | Frame CPU (1000 rows) | 0.055 ms |
+| Large menu | Allocations (static) | 0 B/frame |
+| Large menu | GC collections (static) | 0 / 0 / 0 over 2000 frames |
+| Large menu | Frame CPU (20 changes/frame) | 0.063 ms |
+| Large menu | Allocations (20 changes/frame) | 18680 B/frame |
+| Large menu | GC collections (20 changes/frame) | 0 / 0 / 0 over 2000 frames |
+| Bridge | Latency P50 | 0.025 ms |
+| Bridge | Latency P95 | 0.052 ms |
+| Bridge | Latency P99 | 0.091 ms |
+| Bridge | Latency max | 13.855 ms |
+| Bridge | Throughput (menu→game) | 65,600 msg/s |
+| Bridge | Managed heap after 600 s | −1.89 MiB |
+
+Process CPU, RAM and thread counts cover the whole process (runtime, DX11 and the
+driver included). UI loop ticks are capped by the display's refresh rate.
+Desktop rows use a real DX11 overlay; frame rows are headless at 1920 × 1080 with a
+300-frame warm-up. Astra and Wayfinder run with their own layouts and sample code.
+The bridge rows use a real named pipe.
+The 1,000-row menu draws one page (100 rows) at a time, as a real menu does; the model holds all 1,000.
+Allocation rows show the worst page and the 20-changes-per-frame load next to the quiet numbers;
+the custom samples (Astra, Wayfinder) allocate in their own drawing code, not in Laniakea UI's.
+
+<details>
+<summary>Test setup</summary>
+
+| | |
+|---|---|
+| CPU | AMD Ryzen 7 7800X3D 8-Core Processor |
+| GPU | NVIDIA GeForce RTX 4080 SUPER |
+| RAM | 32 GiB |
+| Display | 2560 × 1440 @ 180 Hz |
+| OS | Microsoft Windows 10.0.26200 |
+| Runtime | .NET 10.0.15, X64, 16 logical cores |
+| Build | Release |
+
+</details>
+
+Reproduce with `dotnet run -c Release --project tools/Laniakea.Benchmarks -- --desktop --seconds 20 --soak 600 --out PERFORMANCE.md --write-readme`.
+The full run, including every scenario and its notes, is in [PERFORMANCE.md](PERFORMANCE.md).
+
+<!-- performance:end -->
+
 ## Documentation
 
 | Read | For |

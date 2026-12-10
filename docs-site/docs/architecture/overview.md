@@ -89,7 +89,7 @@ back to Created. It also holds the queue of changes for the menu thread.
 1. A control writes a new value and the row reports it.
 2. The change tracker compares old and new, bumps `Version`, calls `OnChange`, raises `Changed`.
 3. If an `OnChange` changed another setting, up to four extra passes report it in the same frame.
-4. The change is recorded for Ctrl+Z only when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`): not for load, undo, configs, the game or `menu.Set`. Follow-up changes from `OnChange` keep the reason of the change that caused them, so only reactions to user changes are recorded.
+4. The change is recorded for Ctrl+Z (and, once undone, Ctrl+Y) only when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`): not for load, undo, configs, the game or `menu.Set`. Follow-up changes from `OnChange` keep the reason of the change that caused them, so only reactions to user changes are recorded.
 5. 500 ms after the last change, the JSON is built on the render thread and written on a background thread. A failed write retries every 2 s.
 
 `menu.Set` and `Setting.Set` run the same pipeline with `ChangeReason.Code`;
