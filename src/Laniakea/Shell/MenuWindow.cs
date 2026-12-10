@@ -50,10 +50,14 @@ internal sealed partial class MenuWindow
         _file = file;
         _position = file.WindowPosition;
         _model = model;
+        (_customSidebar, _customLayout) = (options.DrawSidebar, options.DrawLayout);
+        _searchInSidebar = options.Has(MenuParts.Search);
+        _shell = new MenuShell(this, options.Title);
         _page = model.Pages[0];
     }
 
     private readonly MenuModel _model;
+    private readonly bool _searchInSidebar;
 
     // The open page was a code page that was removed: back to the first page.
     private void KeepPageValid()
@@ -97,6 +101,7 @@ internal sealed partial class MenuWindow
     public void Hide()
     {
         Visible = false;
+        _shellFailed = false; // the next opening tries the developer's drawing again
         _sidebar.Unload.Disarm();
         _sidebar.ClearSearch(); // reopen on the page list, not a stale search
         _interaction.Reset();
@@ -140,7 +145,8 @@ internal sealed partial class MenuWindow
         UiScale.Track(ImGui.GetWindowDrawList());
         var p = new Painter(ImGui.GetWindowDrawList());
         p.PushClip(window);
-        var closeClicked = false;
+        _hideRequested = false;
+        _drawn = Part.None;
         // Whatever a section throws, the ImGui window stack, style vars and clip are balanced again:
         // an unbalanced stack corrupts the context and would break the error message and the log too.
         try
@@ -153,35 +159,8 @@ internal sealed partial class MenuWindow
                 _file.MarkChanged(Environment.TickCount64);
             }
 
-            // Behind the pages only: the sidebar has its own colour and opacity.
-            p.Fill(PagesArea(window), _theme.Base, _theme.WindowRadius, Corners.Right);
-            if (DrawBackground(p, window))
-            {
-                // Keeps the breadcrumb and page title readable on a busy picture.
-                var pages = PagesArea(window);
-                p.Fill(pages with { H = _theme.TopBarHeight }, _theme.Surface, _theme.WindowRadius, Corners.TopRight);
-            }
-            if (_sidebar.Draw(p, window, ref _page, out var jump))
-                UnloadRequested = true;
-            if (jump is not null)
-            {
-                _page = jump.Page;
-                if (jump.Section is { } section)
-                {
-                    if (section.Tab is { } jumpTab) _tabs[_page.Name] = jumpTab;
-                    section.Collapsed = false;
-                    if (jump.Row?.Parent is { } parent) parent.Expanded = true;
-                    _pageView.Reveal(section, jump.Row);
-                }
-            }
-            var tab = _tabs.GetValueOrDefault(_page.Name);
-            _pageView.Draw(p, window, _page, tab);
-            p.Border(window, _theme.Line, _theme.WindowRadius);
-            Resize(p, window, display);
-
-            // Last, so the X still works while a popup is open.
-            closeClicked = _topBar.Draw(p, window, _page, ref tab, _interaction.PopupOpen);
-            _tabs[_page.Name] = tab;
+            if (UsesLayout) DrawCustomLayout(p, window, display);
+            else DrawStandardLayout(p, window, display);
         }
         finally
         {
@@ -190,7 +169,6 @@ internal sealed partial class MenuWindow
             ImGui.PopStyleVar(3);
         }
 
-        if (closeClicked) Hide();
+        if (_hideRequested) Hide();
     }
-
 }

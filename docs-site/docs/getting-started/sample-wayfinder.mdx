@@ -1,0 +1,222 @@
+---
+title: "Complex menu: Wayfinder"
+description: A larger sample menu with its own window and seven pages that combines generated settings, hand-drawn pages, HUD panels, a table, a chart and profiles.
+---
+
+import WayfinderDemo from '@site/src/components/CustomizationDemos/Wayfinder';
+import {SampleSource, SampleLink} from '@site/src/components/SampleSource';
+import {SampleShot} from '@site/src/components/Samples';
+
+# Complex menu: Wayfinder
+
+How do you structure a larger mod menu, and combine generated settings with
+pages you draw yourself? This page answers it with a menu of seven pages.
+
+## What this sample builds
+
+Wayfinder is a comfort menu for a single-player exploration game: interaction,
+camera, HUD, keys, a pickup log and profiles. It runs offline. The world, the
+objective and the pickups are simulated, and settings a real mod would act on
+say so in their help text.
+
+## Live result
+
+Switch things on the World & HUD page and watch the preview and the two panels
+above the menu. Below the menu are the C# files of the page you have open.
+
+<WayfinderDemo />
+
+This is a browser copy. In the real sample you can also drag the panels:
+
+<SampleShot
+  file="customization-wayfinder.png"
+  alt="Wayfinder: the World and HUD page with its live preview"
+  caption="The sample on its World & HUD page"
+/>
+
+## Project structure
+
+```text
+samples/Laniakea.Customization.Sample/
+├─ Program.cs                  starts Astra or Wayfinder
+├─ SampleMode.cs               reads the argument, picks the data folder
+├─ SampleFonts.cs              a font that comes with Windows
+├─ SamplePictures.cs           draws the files in Assets/
+├─ Neon.cs                     the look both menus share
+├─ Assets/                     the pictures
+└─ Wayfinder/
+   ├─ WayfinderMenu.cs         options, pages and panels put together
+   ├─ WayfinderSettings.cs     everything that is saved
+   ├─ GameplaySettings.cs      one class per settings page
+   ├─ WorldSettings.cs
+   ├─ ControlSettings.cs
+   ├─ OverviewPage.cs          one class per hand-drawn page
+   ├─ ActivityLogPage.cs
+   ├─ ProfilesPage.cs
+   ├─ AboutPage.cs
+   ├─ HudView.cs               draws the HUD's parts
+   ├─ HudPanels.cs             … in panels
+   ├─ ActivityLog.cs           the pickups
+   ├─ CategoryChart.cs         the bars
+   ├─ Profile.cs               the three profiles
+   ├─ SampleWorld.cs           the simulated values
+   ├─ WayfinderTheme.cs        colours, and high contrast
+   ├─ WayfinderLayout.cs       the window, with switch and button in .Widgets.cs
+   ├─ WayfinderSidebar.cs      its sidebar
+   ├─ KeptSettings.cs          Apply and Cancel
+   ├─ WayfinderShapes.cs       frame, sheet, compass rose
+   └─ Controls/
+      ├─ WayfinderToggle.cs, WayfinderSlider.cs, Keycap.cs
+      └─ LivePreview.cs, HudPreview.cs, KeyMap.cs
+```
+
+## Page architecture
+
+A page whose rows are values comes from attributes. A page that shows anything
+else is drawn by a class of its own.
+
+| Page | Why it exists | Made with |
+|---|---|---|
+| Overview | state at a glance, shortcuts to three settings | code |
+| Gameplay | interaction, auto-pickup, camera | attributes and custom controls |
+| World & HUD | what the HUD shows, with a preview | attributes and custom controls |
+| Controls | keys, movement, mouse | attributes and custom controls |
+| Activity Log | a table and a chart | code |
+| Profiles | several settings with one click | code |
+| About | what the sample is | code |
+
+`WayfinderMenu` is the only file that knows all of them:
+
+<SampleSource file="Wayfinder/WayfinderMenu.cs" from="// Gameplay, World" to="};" />
+
+## The window
+
+The window has a sidebar, the same pages again as tabs, and a bar with *Apply
+changes* and *Cancel*. `DrawLayout` draws all of it; `shell.DrawSearch` brings
+the search, and `shell.DrawPage` the open page.
+
+<SampleSource file="Wayfinder/WayfinderLayout.cs" from="public void Draw(MenuShell shell)" to="painter.Border(window" />
+
+## Apply and Cancel
+
+In Laniakea UI a change works at once, and that is what makes a live preview
+possible. So *Apply* has nothing to write. It only remembers the settings as
+they are, and *Cancel* goes back to what was remembered last:
+
+<SampleSource file="Wayfinder/KeptSettings.cs" from="public KeptSettings(" to="private string Code()" />
+
+`Config.ToCode` gives all settings as one text, and `Config.FromCode` sets
+them again.
+
+## Generated settings
+
+Each settings page is a class. `EnableIf` on the section locks the rows while
+auto-pickup is off; `!` turns a condition around. `[WayfinderToggle]`
+and `[WayfinderSlider]` are the sample's own controls, used like `[Toggle]` and
+`[Slider]`.
+
+<SampleSource file="Wayfinder/GameplaySettings.cs" from="[Section(&quot;Interaction&quot;" to="public bool ReduceCameraShake" />
+
+The pages are members of one settings object, and that object is what gets
+saved:
+
+<SampleSource file="Wayfinder/WayfinderSettings.cs" from="[Page(&quot;Gameplay&quot;" to="public bool ReduceMotion" />
+
+## Hand-composed overview
+
+The Overview page starts with a picture that has text on it, which
+attributes don't have. `ui.Next`
+reserves the space; the page draws into it with the painter.
+
+<SampleSource file="Wayfinder/OverviewPage.cs" from="public void Draw(Ui ui)" to="right => WayfinderShapes.Sheet" />
+
+The quick settings are the same values as on the other pages, not copies.
+`menu.Set` writes them, so the change is saved and reported like any other:
+
+<SampleSource file="Wayfinder/OverviewPage.cs" from="private void DrawQuickSettings" to="menu.Set(s => { s.World.ShowCompass" />
+
+### The same switch on both kinds of page
+
+A hand-drawn page can't show a custom control yet, and `Ui` has no method for a
+click on something you drew. The sample keeps the *look* in one method,
+`Neon.Switch`, and calls it from two places: from the control
+behind `[WayfinderToggle]`, and from this row for hand-drawn pages.
+
+<SampleSource file="Wayfinder/WayfinderLayout.Widgets.cs" from="public bool Switch" to="return clicked;" />
+
+The click comes from the window. The pages are drawn inside `shell.DrawPage`,
+so `shell.Clicked` works there too:
+
+<SampleSource file="Wayfinder/WayfinderLayout.cs" from="public bool Clicked" to="shell.Clicked(visible" />
+
+## HUD panels
+
+`Panels.Add` takes a name, a draw method, a place and a size. `Follow` shows
+and hides the panels when a setting changes.
+
+<SampleSource file="Wayfinder/HudPanels.cs" from="public HudPanels(" to="_stamina.Visible =" />
+
+The drawing is in `HudView`. The panels, the preview and the pictures on the
+Profiles page all call it with a `WorldSettings`, so they always look alike:
+
+<SampleSource file="Wayfinder/HudView.cs" from="public static void DrawStamina" to="DrawFields(theme.Mint);" />
+
+## Activity log and graph
+
+There is one list. The table shows its rows, and the chart asks it for counts,
+so there is no second set of numbers to keep in step.
+
+<SampleSource file="Wayfinder/ActivityLog.cs" from="private readonly List<Pickup>" to="return count;" />
+
+<SampleSource file="Wayfinder/ActivityLogPage.cs" from="private static readonly TableColumn" to="ui.Table(" />
+
+`ui.Graph` draws a line over time. Three unrelated counts need bars, so the
+chart draws them with the painter:
+
+<SampleSource file="Wayfinder/CategoryChart.cs" from="public static void Draw" to="count.ToString()" />
+
+## Profiles
+
+A profile is a name, a method that sets its values and a check whether they are
+still set. It changes only what it lists.
+
+<SampleSource file="Wayfinder/Profile.cs" from="public static readonly Profile MinimalHud" to="{ ShowCompass: true" />
+
+Applying one is a single `menu.Set`. The Overview page asks `ActiveName`, which
+says *Custom* after a change by hand:
+
+<SampleSource file="Wayfinder/ProfilesPage.cs" from="private void DrawProfile" to="Notify(" />
+
+<SampleSource file="Wayfinder/Profile.cs" from="public static string ActiveName" to="return &quot;Custom&quot;" />
+
+The three profiles are fixed in code. If your users should save their own, turn
+on the built-in [Configs page](../features/saving.mdx#configs-and-share-codes).
+
+## Run the sample
+
+```powershell
+dotnet run --project samples/Laniakea.Customization.Sample -- complex
+```
+
+**Insert** shows and hides the menu, **End** closes the app. The settings are
+saved in `data/wayfinder` next to the exe. The log starts fresh every time.
+
+## Explore the source
+
+Start with these files, in this order:
+
+1. <SampleLink file="Wayfinder/WayfinderMenu.cs" />: how the parts are put together.
+2. <SampleLink file="Wayfinder/WayfinderSettings.cs" />: what is saved.
+3. <SampleLink file="Wayfinder/GameplaySettings.cs" />: a generated page.
+4. <SampleLink file="Wayfinder/OverviewPage.cs" />: a hand-drawn page.
+5. <SampleLink file="Wayfinder/WayfinderLayout.cs" />: the window.
+6. <SampleLink file="Wayfinder/HudView.cs" />: one drawing, used in three places.
+
+The <SampleLink file="Wayfinder/README.md">README</SampleLink> says which parts
+you can copy on their own. Everything is in the <SampleLink>sample's folder</SampleLink>.
+
+## See also
+
+- [Code pages](../features/code-pages.mdx): every widget a hand-drawn page has.
+- [Panels](../features/panels.mdx): windows outside the menu.
+- [Custom menu: Astra](./sample-astra.mdx): a smaller menu with its own window and controls.

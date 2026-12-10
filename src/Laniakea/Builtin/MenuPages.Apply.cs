@@ -34,6 +34,18 @@ internal sealed partial class MenuPages
     public Theme Picked => Themes.Get(Preset) ?? _app;
     private readonly Rendering.TextCache<string?> _background = new(PictureFiles.Resolve!);
 
+    /// <summary>
+    /// The app changed its own theme (<c>menu.Theme</c>). It is the Default entry, so a user who
+    /// picked another theme keeps that one, and an accent the user chose stays too.
+    /// </summary>
+    public void SetApp(Theme app)
+    {
+        var followsApp = Preset == "Default" && Accent with { W = 1f } == _app.Accent with { W = 1f };
+        _app = app;
+        Themes.SetApp(app);
+        if (followsApp) Accent = app.Accent;
+    }
+
     /// <summary>Puts the Theme page's choices into <paramref name="skin"/>. Cheap when nothing changed; call every frame.</summary>
     public void Apply(Skin skin)
     {

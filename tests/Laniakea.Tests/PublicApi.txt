@@ -383,6 +383,7 @@ Laniakea.LaniakeaApp<TSettings>.ShowPage(System.String page, System.String tab =
 Laniakea.LaniakeaApp<TSettings>.Snapshot() -> TSettings
 Laniakea.LaniakeaApp<TSettings>.Start() -> System.Void
 Laniakea.LaniakeaApp<TSettings>.Stop() -> System.Void
+Laniakea.LaniakeaApp<TSettings>.Theme : Laniakea.Theme { get; set; }
 Laniakea.LaniakeaApp<TSettings>.Version : System.Int64 { get; }
 Laniakea.LaniakeaApp<TSettings>.Visible : System.Boolean { get; set; }
 Laniakea.LaniakeaApp<TSettings>.Watch(System.String member, System.Action<System.Object> handler) -> System.IDisposable
@@ -433,6 +434,8 @@ Laniakea.LaniakeaOptions.CloseWhenTargetExits : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.ConfigsFolder : System.String { get; init; }
 Laniakea.LaniakeaOptions.ConfigsPage : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.DataDirectory : System.String { get; init; }
+Laniakea.LaniakeaOptions.DrawLayout : System.Action<Laniakea.MenuShell> { get; init; }
+Laniakea.LaniakeaOptions.DrawSidebar : System.Action<Laniakea.MenuShell> { get; init; }
 Laniakea.LaniakeaOptions.ErrorDialog : Laniakea.ErrorDialog { get; init; }
 Laniakea.LaniakeaOptions.ExcludeFromCapture : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.ExtraThemes : System.Collections.Generic.IReadOnlyDictionary<System.String, Laniakea.Theme> { get; init; }
@@ -488,6 +491,11 @@ Laniakea.LogEntry.ctor(System.DateTime time, Laniakea.LogLevel level, System.Str
 Laniakea.LogLevel.const Error : Laniakea.LogLevel
 Laniakea.LogLevel.const Info : Laniakea.LogLevel
 Laniakea.LogLevel.const Warn : Laniakea.LogLevel
+Laniakea.MenuPage.Group : System.String { get; }
+Laniakea.MenuPage.Icon : Laniakea.Icon { get; }
+Laniakea.MenuPage.IconName : System.String { get; }
+Laniakea.MenuPage.Name : System.String { get; }
+Laniakea.MenuPage.Tabs : System.Collections.Generic.IReadOnlyList<System.String> { get; }
 Laniakea.MenuParts.const All : Laniakea.MenuParts
 Laniakea.MenuParts.const CloseButton : Laniakea.MenuParts
 Laniakea.MenuParts.const None : Laniakea.MenuParts
@@ -496,6 +504,23 @@ Laniakea.MenuParts.const ResetOnRightClick : Laniakea.MenuParts
 Laniakea.MenuParts.const Search : Laniakea.MenuParts
 Laniakea.MenuParts.const Undo : Laniakea.MenuParts
 Laniakea.MenuParts.const UnloadButton : Laniakea.MenuParts
+Laniakea.MenuShell.Area : Laniakea.Rendering.Rect { get; }
+Laniakea.MenuShell.Clicked(Laniakea.Rendering.Rect area, System.String id, out System.Boolean hovered) -> System.Boolean
+Laniakea.MenuShell.DrawPage(Laniakea.Rendering.Rect area) -> System.Void
+Laniakea.MenuShell.DrawSearch(Laniakea.Rendering.Rect field, Laniakea.Rendering.Rect results) -> System.Boolean
+Laniakea.MenuShell.DrawSidebar(Laniakea.Rendering.Rect area) -> System.Void
+Laniakea.MenuShell.DrawTopBar(Laniakea.Rendering.Rect area) -> System.Void
+Laniakea.MenuShell.Hide() -> System.Void
+Laniakea.MenuShell.Open(Laniakea.MenuPage page, System.String tab = null) -> System.Void
+Laniakea.MenuShell.Page : Laniakea.MenuPage { get; }
+Laniakea.MenuShell.Pages : System.Collections.Generic.IReadOnlyList<Laniakea.MenuPage> { get; }
+Laniakea.MenuShell.Painter : Laniakea.Rendering.Painter { get; }
+Laniakea.MenuShell.Tab : System.String { get; }
+Laniakea.MenuShell.Theme : Laniakea.Theme { get; }
+Laniakea.MenuShell.Title : System.String { get; }
+Laniakea.MenuShell.Unload() -> System.Void
+Laniakea.MenuShell.Widgets(System.String id, Laniakea.Rendering.Rect area, System.Action<Laniakea.Ui> body) -> System.Void
+Laniakea.MenuShell.Window : Laniakea.Rendering.Rect { get; }
 Laniakea.Mouse.Delta : System.Numerics.Vector2 { get; }
 Laniakea.Mouse.Position : System.Numerics.Vector2 { get; }
 Laniakea.Mouse.Wheel : System.Single { get; }
@@ -528,6 +553,7 @@ Laniakea.PageAttribute.Line : System.Int32 { get; }
 Laniakea.PageAttribute.Name : System.String { get; }
 Laniakea.PageAttribute.ctor(System.String name, System.Int32 line = 0, System.String file = "")
 Laniakea.PageList.Add(System.String name, System.Action<Laniakea.Ui> draw, Laniakea.Icon icon = Sliders, System.String group = null, System.String iconName = null) -> System.Void
+Laniakea.PageList.Insert(System.Int32 index, System.String name, System.Action<Laniakea.Ui> draw, Laniakea.Icon icon = Sliders, System.String group = null, System.String iconName = null) -> System.Void
 Laniakea.PageList.Names : System.Collections.Generic.IReadOnlyList<System.String> { get; }
 Laniakea.PageList.Remove(System.String name) -> System.Void
 Laniakea.Panel.Background : System.Boolean { get; set; }
@@ -998,6 +1024,8 @@ sealed class Laniakea.LaniakeaLog
 sealed class Laniakea.LaniakeaOptions
 sealed class Laniakea.ListOfAttribute : Laniakea.ControlAttribute
 sealed class Laniakea.LogEntry
+sealed class Laniakea.MenuPage
+sealed class Laniakea.MenuShell
 sealed class Laniakea.NotSavedAttribute : System.Attribute
 sealed class Laniakea.NotSharedAttribute : System.Attribute
 sealed class Laniakea.NumberAttribute : Laniakea.ControlAttribute

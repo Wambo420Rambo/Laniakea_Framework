@@ -157,7 +157,7 @@ public readonly partial struct ControlContext
     internal void KeepKeyCapture() => _interaction.MarkCaptureDrawn();
 
     /// <summary>True while <paramref name="key"/> is held, anywhere in Windows.</summary>
-    public bool IsKeyDown(Key key) => Keyboard.IsDown(key);
+    public bool IsKeyDown(Key key) => Host.LaniakeaContext.Current.IsKeyDown(key);
 
     /// <summary>The menu and panic keys. They can't be bound to settings.</summary>
     public bool IsReserved(Key key) => _interaction.IsReserved(key);

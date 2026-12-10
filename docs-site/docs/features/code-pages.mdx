@@ -36,6 +36,7 @@ menu.Pages.Add("Stats", ui =>
 | Member | Meaning |
 |---|---|
 | `Add(name, draw, icon = Sliders, group = null, iconName = null)` | Adds a page that `draw` fills every frame. Safe from any thread. |
+| `Insert(index, name, draw, …)` | Like `Add`, with `index` pages before it: `0` puts it first, and the menu opens on the page that is first when it starts. |
 | `Remove(name)` | Removes a code page. Attribute pages stay. A page of the same name can be added right after. |
 | `Names` | Every page, in sidebar order. |
 
@@ -88,4 +89,6 @@ or clicked.
 ## See also
 
 - [Panels](./panels.mdx): the same widgets in a window of their own.
+- [Your own sidebar or layout](./custom-layouts.mdx): draw the frame around the pages.
+- [Complex menu: Wayfinder](../getting-started/sample-wayfinder.mdx): generated and hand-drawn pages in one menu.
 - [Custom components](../custom-components/overview.mdx)

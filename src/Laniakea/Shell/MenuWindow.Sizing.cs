@@ -24,7 +24,7 @@ internal sealed partial class MenuWindow
     private bool DrawBackground(Painter p, Rect window)
     {
         if (_skin.Background is not { } picture || !Textures.TryGet(picture, out var texture, out var size)) return false;
-        if (_skin.BackgroundUnderSidebar)
+        if (_skin.BackgroundUnderSidebar || UsesLayout) // your own layout has no sidebar to leave out
             p.Image(window, texture, size, _theme.WindowRadius, _skin.BackgroundStrength);
         else
             p.Image(PagesArea(window), texture, size, _theme.WindowRadius, _skin.BackgroundStrength, Corners.Right);
@@ -63,8 +63,9 @@ internal sealed partial class MenuWindow
     /// <summary>Dragging the strip along the top edge moves the window. True on the frame the drag ends.</summary>
     private (Vector2 Position, bool Finished) HandleDrag(Rect window, Vector2 display)
     {
-        var close = _topBar.CloseButton(window);
-        var strip = new Rect(window.X, window.Y, close.X - _theme.ItemInset - window.X, _theme.DragStripHeight);
+        // Your own layout may have no X there: the whole top edge drags, and what you draw on it is clicked first.
+        var right = UsesLayout ? window.Right : _topBar.CloseButton(PagesArea(window)).X - _theme.ItemInset;
+        var strip = new Rect(window.X, window.Y, right - window.X, _theme.DragStripHeight);
 
         // A window too narrow for a strip leaves no drag area; ImGui asserts on a zero- or negative-size button.
         if (strip.W < 1f || strip.H < 1f)

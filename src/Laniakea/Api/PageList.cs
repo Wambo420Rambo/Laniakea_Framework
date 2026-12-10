@@ -30,8 +30,26 @@ public sealed class PageList
     /// <param name="icon">Its icon.</param>
     /// <param name="group">The sidebar heading it goes under, or null.</param>
     /// <param name="iconName">A <see cref="CustomIcons"/> name to draw instead of <paramref name="icon"/>.</param>
-    public void Add(string name, Action<Ui> draw, Icon icon = Icon.Sliders, string? group = null, string? iconName = null)
+    public void Add(string name, Action<Ui> draw, Icon icon = Icon.Sliders, string? group = null, string? iconName = null) =>
+        Insert(int.MaxValue, name, draw, icon, group, iconName);
+
+    /// <summary>
+    /// Like <see cref="Add"/>, but at a place of your choice: 0 is before your first page, and
+    /// the menu opens on the page that is first when it starts. A number past your last page
+    /// puts it there, before Laniakea UI's own pages (Configs, Theme).
+    /// <code>menu.Pages.Insert(0, "Overview", DrawOverview, Icon.Monitor);</code>
+    /// </summary>
+    /// <exception cref="ArgumentException">There is already a page with that name.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative.</exception>
+    /// <param name="index">How many pages come before it.</param>
+    /// <param name="name">The page's name in the sidebar.</param>
+    /// <param name="draw">Fills the page every frame.</param>
+    /// <param name="icon">Its icon.</param>
+    /// <param name="group">The sidebar heading it goes under, or null.</param>
+    /// <param name="iconName">A <see cref="CustomIcons"/> name to draw instead of <paramref name="icon"/>.</param>
+    public void Insert(int index, string name, Action<Ui> draw, Icon icon = Icon.Sliders, string? group = null, string? iconName = null)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(draw);
         // Two quick Adds of one name from different threads must not both pass:
@@ -51,7 +69,7 @@ public sealed class PageList
         {
             try
             {
-                _model.AddPage(page);
+                _model.AddPage(page, index);
             }
             finally
             {

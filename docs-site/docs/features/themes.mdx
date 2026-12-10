@@ -80,6 +80,22 @@ Per-control styles are records of their own: `Toggle` (`ToggleStyle`),
 (`ZonePickerStyle`). Their fields are listed on each component page under
 *Styling*.
 
+## Changing the theme while the menu runs
+
+Set `menu.Theme`, from any thread. The menu shows it from the next frame:
+
+```csharp
+menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour));
+```
+
+- It isn't saved. Work it out from saved settings in `menu.Changed`, which is
+  also raised for the values read at start-up.
+- With the Theme page it is the *Default* entry: a user who picked another
+  theme or accent keeps it.
+
+The [Astra sample](../getting-started/sample-astra.mdx#theme-and-preview) has
+a whole page of such settings.
+
 ## Theme files
 
 Theme files are JSON in `ThemesFolder` (off by default; `"themes"` is the usual name, placed like the

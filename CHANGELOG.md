@@ -3,6 +3,24 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.1.0 - 2026-12-10
+
+- `LaniakeaOptions.DrawSidebar` and `LaniakeaOptions.DrawLayout`: draw your own
+  sidebar or the whole menu frame. `MenuShell` and `MenuPage` give you the
+  pages, clicks, widgets, search and the standard parts to place.
+- `menu.Theme`: change the theme while the menu runs. It becomes the Theme
+  page's Default entry; a user's picked theme or accent stays.
+- `menu.Pages.Insert`: put a code page at a place of your choice, including
+  first, so the menu can open on it.
+- New sample `Laniakea.Customization.Sample` with two menus, Astra and
+  Wayfinder, and a docs page for each, with a live copy. The Astra sample's
+  default pictures are the Rei Ayanami wallpaper example; the wallpaper is
+  third-party art and its rights stay with its owners.
+- Fixed: the switch named by a section's `EnableIf` locked itself when the
+  section was in a nested settings class, so it could not be turned on.
+- Fixed: the search field's "Ctrl K" badge was too narrow for a theme with a
+  bigger caption font.
+
 ## 1.0.1 - 2026-12-10
 
 Branding and packaging update. No library API or runtime behavior changed.

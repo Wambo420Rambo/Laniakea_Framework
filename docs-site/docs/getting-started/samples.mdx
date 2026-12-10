@@ -27,6 +27,9 @@ the whole app at once.
   <SampleCard title="Laniakea.Genres.Sample" to="#laniakeagenressample" file="genres-shooter.png" kinds={['menu']}>
     Four complete mod menus with four themes: shooter, survival, anime gacha RPG, racing.
   </SampleCard>
+  <SampleCard title="Laniakea.Customization.Sample" to="#laniakeacustomizationsample" file="customization-astra.png" kinds={['menu']}>
+    Two menus to copy from: one with its own sidebar and controls, one with seven pages.
+  </SampleCard>
   <SampleCard title="Laniakea.MockMemory.Sample" to="#laniakeamockmemorysample" file="mock-memory.png" kinds={['menu']}>
     A menu wired to a pretend memory hook. No real process is touched.
   </SampleCard>
@@ -46,6 +49,8 @@ the whole app at once.
 | If you want to… | Start with | Then |
 |---|---|---|
 | build your first menu | `Laniakea.Sample` | the menu in `Laniakea.Genres.Sample` closest to your game |
+| give a menu your own look and controls | `Laniakea.Customization.Sample`: [Astra](./sample-astra.mdx) | [Your own sidebar or layout](../features/custom-layouts.mdx) |
+| structure a larger menu | `Laniakea.Customization.Sample`: [Wayfinder](./sample-wayfinder.mdx) | [Code pages](../features/code-pages.mdx) |
 | write a Unity or BepInEx mod | the [tutorial](./bepinex.mdx) | `Laniakea.BepInEx.Sample`, then `Laniakea.Bridge.Sample` for the smallest game side |
 | build a tool that changes a game's memory | `Laniakea.MockMemory.Sample` | [Panels](../features/panels.mdx) and [Code pages](../features/code-pages.mdx) |
 | put Laniakea UI in your own ImGui program | `Laniakea.Attach.Sample` | [Your own ImGui program](../architecture/rendering.md#your-own-imgui-program) |
@@ -158,6 +163,46 @@ dotnet run --project samples/Laniakea.Genres.Sample -- racing
 Without an argument the sample asks which menu to start. The themes are in
 `GenreThemes.cs`; each menu has a `<Genre>Settings.cs` for the attribute pages
 and a `<Genre>Menu.cs` for options, code pages, panels and drawing.
+
+## Laniakea.Customization.Sample
+
+Two menus made to be read and copied. Each has a page of its own here, with a
+live copy in the browser and its real source.
+
+<Tabs groupId="customization" queryString>
+<TabItem value="astra" label="Custom · Astra" default>
+
+<SampleShot
+  file="customization-astra.png"
+  alt="Astra: the Overview page, with the character between navigation and cards"
+  caption="Astra: its own window, controls and live theme"
+/>
+
+Its own window, a set of controls that belong together and a theme that changes
+while the menu runs. Read [Custom menu: Astra](./sample-astra.mdx).
+
+```powershell
+dotnet run --project samples/Laniakea.Customization.Sample -- custom
+```
+
+</TabItem>
+<TabItem value="wayfinder" label="Complex · Wayfinder">
+
+<SampleShot
+  file="customization-wayfinder.png"
+  alt="Wayfinder: the World and HUD page with its live preview"
+  caption="Wayfinder: seven pages, live previews, Apply and Cancel"
+/>
+
+Generated settings next to hand-drawn pages in one look, HUD panels, a table, a
+chart and profiles. Read [Complex menu: Wayfinder](./sample-wayfinder.mdx).
+
+```powershell
+dotnet run --project samples/Laniakea.Customization.Sample -- complex
+```
+
+</TabItem>
+</Tabs>
 
 ## Laniakea.MockMemory.Sample
 

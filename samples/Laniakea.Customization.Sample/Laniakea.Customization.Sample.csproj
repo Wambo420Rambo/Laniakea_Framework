@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Two menus to copy from: "custom" (Astra, its own window and controls) and
+    "complex" (Wayfinder, generated and hand-drawn pages together).
+    UI only: nothing here touches a game.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Laniakea.Customization</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea\Laniakea.csproj" />
+    <ProjectReference Include="..\..\src\Laniakea.Analyzers\Laniakea.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The menus' pictures, made for this sample. Swap a file for your own with the same name. -->
+  <ItemGroup>
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Your own pictures for this computer only: git ignores the folder. -->
+    <Content Include="Assets\Local\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\Laniakea\build\Laniakea.targets" />
+
+</Project>

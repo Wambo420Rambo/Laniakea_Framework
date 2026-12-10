@@ -20,14 +20,15 @@ themselves are in **English**.
 The sidebar has this order, and new pages go into one of these sections:
 
 1. **Introduction** (`intro.mdx`, the home page)
-2. **Getting started** (Installation, First menu) comes **right after the
+2. **Getting started** (Installation, First menu, …, Samples and one learning
+   page each for Astra and Wayfinder) comes **right after the
    introduction**, so a reader who wants to start doesn't scroll past every
    page (changed 2026-12-08 after the docs audit)
 3. **Showcase**: its own navbar tab (`/showcase`), not a sidebar page
 4. **Components**: an index page, then **one page per component**
 5. **Custom components**
 6. **Menu features**: the app object, options, saving, themes, icons,
-   notifications and sounds, log, panels, code pages, search/undo/reset,
+   notifications and sounds, log, panels, code pages, own sidebar or layout, search/undo/reset,
    errors and lifecycle, shipping, performance, security, runtime identity
    (one page each)
 7. **Laniakea.Bridge**: a category of four pages: overview (pitch, demo, menu
@@ -100,6 +101,11 @@ Use `Syntax`, `SyntaxRow`, `K`, `P`, `SyntaxDefs`, `Def` from
 - The **Showcase** tab is one complete menu that shows **every feature**: all
   icons, all controls, the menu features (search, notifications, panels,
   theme page, configs), with the C# for the open page below it.
+- The **Astra and Wayfinder** pages have a live copy of the sample menu
+  (`src/components/CustomizationDemos/`). They draw on a canvas with a small
+  copy of the `Painter`, function by function like the sample's C#: change both
+  together. Their code is never pasted: `SampleSource` reads it from
+  `samples/Laniakea.Customization.Sample` when the site is built.
 
 ### Design rules for the demo base (from the ImGui interface design skill)
 

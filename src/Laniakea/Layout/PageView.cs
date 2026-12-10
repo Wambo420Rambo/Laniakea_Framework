@@ -34,14 +34,15 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         _highlightUntil = Environment.TickCount64 + HighlightMilliseconds;
     }
 
-    public void Draw(Painter p, Rect window, Page page, string? tab)
+    /// <summary>Draws the page in <paramref name="workspace"/>, inside the theme's padding.</summary>
+    public void Draw(Painter p, Rect workspace, Page page, string? tab)
     {
         // Widths and heights are clamped to zero so a hand-made theme can't produce a negative rectangle (ImGui asserts).
         var area = new Rect(
-            window.X + t.SidebarWidth + t.WorkspacePaddingX,
-            window.Y + t.TopBarHeight + t.WorkspacePaddingTop,
-            MathF.Max(0f, window.W - t.SidebarWidth - t.WorkspacePaddingX * 2f),
-            MathF.Max(0f, window.H - t.TopBarHeight - t.WorkspacePaddingTop - t.WorkspacePaddingBottom));
+            workspace.X + t.WorkspacePaddingX,
+            workspace.Y + t.WorkspacePaddingTop,
+            MathF.Max(0f, workspace.W - t.WorkspacePaddingX * 2f),
+            MathF.Max(0f, workspace.H - t.WorkspacePaddingTop - t.WorkspacePaddingBottom));
 
         if (page.Custom is { } custom)
         {

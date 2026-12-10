@@ -19,6 +19,11 @@ internal sealed record Page(string Name, string? Group, Icon Icon, IReadOnlyList
 
     public string NavId { get; } = "##page:" + Name;
 
+    /// <summary>The page as the developer's own navigation sees it, made once.</summary>
+    public MenuPage Handle => _handle ??= new MenuPage(this);
+
+    private MenuPage? _handle;
+
     /// <summary>The ImGui id of each tab button, made once.</summary>
     public IReadOnlyList<string> TabIds => _tabIds ??= Tabs.Select(tab => "##tab:" + Name + ":" + tab).ToList();
 

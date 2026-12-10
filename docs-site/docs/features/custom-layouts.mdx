@@ -1,0 +1,144 @@
+---
+title: Your own sidebar or layout
+description: Replace the standard sidebar with DrawSidebar or the whole menu frame with DrawLayout, and choose how much of the menu to draw yourself.
+---
+
+# Your own sidebar or layout
+
+<p className="ref-header">Namespace <code>Laniakea</code> · <code>public sealed class MenuShell</code>, <code>MenuPage</code> · <code>src/Laniakea/Api/MenuShell.cs</code>, <code>src/Laniakea/LaniakeaOptions.Menu.cs</code></p>
+
+Laniakea UI draws a sidebar, a top bar and the open page. With one option you
+draw the sidebar yourself, or decide where everything goes. Your pages,
+controls, saving, undo, configs and popups keep working: you replace the
+frame, not the menu.
+
+## Which level do you need
+
+Start at the top and go down only when the level above can't do it. Each one
+works together with the others in the same menu.
+
+| You want to change… | Use | You write |
+|---|---|---|
+| which settings there are | [attributes](../components/index.mdx) | a settings class |
+| colours, sizes, rounding | [a theme](./themes.mdx) | a `Theme` |
+| how one value is shown and edited | [a custom component](../custom-components/overview.mdx) | a `Control<T>` and its attribute |
+| what one page shows | [a code page](./code-pages.mdx) | a method with a `Ui` |
+| something outside the menu window | [a panel](./panels.mdx) or `OnDraw` | a method that draws |
+| the navigation | `DrawSidebar` | a method with a `MenuShell` |
+| where navigation, title and page are | `DrawLayout` | a method with a `MenuShell` |
+| everything, in your own ImGui program | [`Attach`](../architecture/rendering.md#your-own-imgui-program) | an `ILaniakeaBackend` |
+
+## Your own sidebar
+
+Set `LaniakeaOptions.DrawSidebar`. It runs every frame the menu is open. The
+sidebar's background is already drawn, `Theme.SidebarWidth` wide; the top bar
+and the page stay Laniakea UI's.
+
+```csharp
+var options = new LaniakeaOptions
+{
+    DrawSidebar = shell =>
+    {
+        var row = new Rect(shell.Area.X + 12, shell.Area.Y + 60, shell.Area.W - 24, 32);
+        foreach (var page in shell.Pages)
+        {
+            if (shell.Clicked(row, page.Name, out var hovered)) shell.Open(page);
+            shell.Painter.Text(TextStyle.Body, row, page.Name,
+                page == shell.Page ? shell.Theme.Accent : hovered ? shell.Theme.Ink : shell.Theme.Ink2);
+            row = row with { Y = row.Bottom + 4 };
+        }
+    },
+};
+```
+
+The [Astra sample](../getting-started/sample-astra.mdx) has a complete sidebar
+with artwork and a highlight that slides.
+
+## Your own layout
+
+Set `LaniakeaOptions.DrawLayout` to place everything. Only the window's
+background and border are drawn for you. This one has its navigation along the
+top and no sidebar:
+
+```csharp
+var options = new LaniakeaOptions
+{
+    DrawLayout = shell =>
+    {
+        var area = shell.Area;
+        var tab = new Rect(area.X + 16, area.Y + 12, 100, 32);
+        foreach (var page in shell.Pages)
+        {
+            if (shell.Clicked(tab, page.Name, out _)) shell.Open(page);
+            if (page == shell.Page) shell.Painter.Fill(tab, shell.Theme.AccentTint, shell.Theme.FrameRadius);
+            shell.Painter.Text(TextStyle.Body, tab, page.Name, shell.Theme.Ink, Align.Center);
+            tab = tab with { X = tab.Right + 8 };
+        }
+
+        shell.DrawPage(new Rect(area.X, area.Y + 56, area.W, area.H - 56));
+    },
+};
+```
+
+`DrawSidebar`, `DrawTopBar` and `DrawPage` on the shell draw the standard
+parts, so you can keep the ones you like and move only the rest.
+
+## `MenuShell`
+
+| Member | Meaning |
+|---|---|
+| `Title` | The app's name. |
+| `Theme` | The theme to draw with, including the user's choices from the Theme page. |
+| `Painter` | Draws shapes, text, icons and pictures. See [Extension API](../custom-components/extension-api.mdx). |
+| `Area` | The part that is yours: the sidebar in `DrawSidebar`, the whole window in `DrawLayout`. |
+| `Window` | The whole menu window. |
+| `Pages` | Every page in menu order, Laniakea UI's own (Configs, Theme) last. |
+| `Page`, `Tab` | The open page and its open tab (`null` without tabs). |
+| `Open(page, tab = null)` | Opens a page, on a tab if given. |
+| `Clicked(area, id, out hovered)` | True on the frame the left button goes down over `area`. Give each area its own `id`. |
+| `Widgets(id, area, body)` | Fills `area` with the [widgets of a code page](./code-pages.mdx#widgets). |
+| `DrawSearch(field, results)` | The search (Ctrl+K). Returns true while something is typed: leave your page list out then. |
+| `DrawSidebar(area)` | The standard sidebar. |
+| `DrawTopBar(area)` | The standard top bar. Only in `DrawLayout`. |
+| `DrawPage(area)` | The open page; it scrolls when it doesn't fit. Only in `DrawLayout`. |
+| `Hide()` | Closes the menu, like the X. |
+| `Unload()` | Closes the whole app at once. Ask the user first. |
+
+A `MenuPage` has `Name`, `Group`, `Icon`, `IconName` and `Tabs`. The same page
+is always the same object, so compare with `==`.
+
+## Rules
+
+- Set `DrawSidebar` or `DrawLayout`, not both: `Create` refuses that.
+- Use the shell only inside the callback, on the menu's thread.
+- Coordinates are layout pixels. The UI scale is applied for you.
+- Draw each standard part at most once a frame. A second one throws.
+- The top edge of the window (`Theme.DragStripHeight`) still drags it, except
+  where you handle a click with `Clicked`.
+- Your own sidebar has no search field and no Unload button unless you draw
+  them. Set a `PanicKey` so the user can close the app.
+- Don't allocate or wait in the callback: it runs every frame.
+
+## Limits
+
+- The line "Saved … Reset" under an attribute page belongs to the page. It
+  follows the theme, but you can't hide or replace it.
+- A [code page](./code-pages.mdx) can't show a custom control. For a click on
+  something a code page drew, call `shell.Clicked`: in a custom layout the page
+  is drawn inside `shell.DrawPage`, so the shell is valid there.
+  [Wayfinder](../getting-started/sample-wayfinder.mdx#the-same-switch-on-both-kinds-of-page)
+  shows how.
+
+## Errors
+
+When your drawing throws, the error is
+[reported](./errors-and-lifecycle.md#errorreported) and the standard frame
+stands in, so the user never loses the navigation. Your drawing is tried again
+when the menu is opened the next time.
+
+## See also
+
+- [Custom menu: Astra](../getting-started/sample-astra.mdx): a complete menu with its own window and controls.
+- [Complex menu: Wayfinder](../getting-started/sample-wayfinder.mdx): a sidebar, tabs, search, and a bar with Apply and Cancel.
+- [Options](./options.mdx#menu-frame): `MenuParts` switches single parts off.
+- [Themes](./themes.mdx#changing-the-theme-while-the-menu-runs): change the look while the menu runs.

@@ -61,6 +61,14 @@ MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices),
 | `ResetOnRightClick` | A right-click on a row's label puts it back to its default. | Right-clicks do nothing. |
 | `Notices` | Laniakea UI's own notifications: "Fov on" when a hotkey flips a toggle, "Undid …", "… is back to its default", "Nothing to undo", "Loaded config …". | They don't show. Errors and your own `LaniakeaMenu.Notify` calls still do. |
 
+To draw the sidebar or the whole frame yourself, set one of these. See
+[Your own sidebar or layout](./custom-layouts.mdx).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `DrawSidebar` | `Action<MenuShell>?` | `null` | Draws your own sidebar. The top bar and the pages stay. |
+| `DrawLayout` | `Action<MenuShell>?` | `null` | Draws the whole frame: you place the navigation, the top bar and the page. |
+
 ## Overlay extras
 
 These are the start values of the Theme page's fields. Without the Theme page
@@ -242,6 +250,7 @@ the monitor's scaling through
 | `MenuKey` is `Key.None` | `LaniakeaOptions.MenuKey can't be None` |
 | `PanicKey` is `Delete` or `Backspace` | `LaniakeaOptions.PanicKey can't be Delete` |
 | `MenuKey` and `PanicKey` are the same key | `LaniakeaOptions.MenuKey and PanicKey are both …` |
+| `DrawSidebar` and `DrawLayout` are both set | `LaniakeaOptions.DrawSidebar and DrawLayout are both set` |
 | `TargetProcessId` is negative | `LaniakeaOptions.TargetProcessId can't be negative` |
 | `Target` is set but empty (`""`) | `LaniakeaOptions.Target needs a process name` |
 | `ConfigsFolder` empty while `ConfigsPage` is on | `LaniakeaOptions.ConfigsFolder needs a folder name` |
