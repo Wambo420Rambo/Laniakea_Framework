@@ -6,7 +6,7 @@
     a version forever, so new contents under an old number are ignored.
   -->
   <PropertyGroup>
-    <LaniakeaVersion>1.1.1</LaniakeaVersion>
+    <LaniakeaVersion>1.2.0</LaniakeaVersion>
     <Authors>Laniakea UI contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) 2026 Laniakea UI contributors</Copyright>

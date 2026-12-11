@@ -25,7 +25,7 @@ the radar stays. Turn that off and it goes with the menu.
 var radar = menu.Panels.Add("Radar", ui => DrawRadar(ui),
     position: new Vector2(20, 200), size: new Vector2(190, 210));
 radar.ShowsWhenClosed = true;
-radar.FrameWhenClosed = false;   // no background or title while the menu is closed
+radar.FrameWhenClosed = false;   // no background or title while closed; the content stays put
 ```
 
 ## `menu.Panels`
@@ -46,7 +46,7 @@ radar.FrameWhenClosed = false;   // no background or title while the menu is clo
 | `Locked` | `false` | Can't be dragged or resized (saved). |
 | `Position`, `Size` | from `Add` | In overlay pixels (saved). |
 | `ShowsWhenClosed` | `false` | Also shown while the menu is closed. |
-| `FrameWhenClosed` | `true` | Background and title while the menu is closed. |
+| `FrameWhenClosed` | `true` | Background and title while the menu is closed. When off, the title is hidden but its space stays. |
 | `ClickThrough` | `true` | While the menu is closed, clicks go to the game. |
 | `ShowTitle` | `true` | Draws the title bar it is dragged by. |
 | `Resizable` | `true` | Resizable from its bottom-right corner while the menu is open. |

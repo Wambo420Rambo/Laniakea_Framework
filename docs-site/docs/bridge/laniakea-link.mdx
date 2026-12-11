@@ -51,7 +51,7 @@ a setting.
 | `On(string name, Action action)` | `IDisposable` | Runs `action` inside `Poll` when the menu's button `name` is pressed. Dispose the result to stop. |
 | `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected. |
 | `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected. A value over 1 MB as text is not sent; `Log` says so once per name. |
-| `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
+| `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu; at most 5 a second, the rest are only logged. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
 | `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end, so a hot-reloaded plugin leaves none behind. Safe to call twice. |
 
 ## Properties

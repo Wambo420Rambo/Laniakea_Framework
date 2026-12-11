@@ -3,57 +3,29 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## Unreleased
+## 1.2.0 - 2026-12-11
 
-Reliability fixes for the bridge, event delivery, saving and rendering.
+Reliability release for the bridge, saving and rendering.
 
-- Fixed: a setting whose `OnChange` handler changed it again (`A → B → A`) left
-  `Changed`, `Watch` and the game with the earlier value. The value the setting
-  ends on is now reported once more, with no extra `OnChange` call, so a cycle
-  still stops.
-- Fixed: the connect handshake's `ready` line could be lost when the game was
-  not reading yet or the menu had more shared settings than the bridge queue
-  holds, and the game never turned connected. `ready` now follows the full
-  resync.
-- The menu shows a notification when the game stops reading the bridge (button
-  presses are lost until it returns), and the resync log line reports how many
-  presses were dropped.
-- A game that calls `link.Set` in a tight loop no longer queues one piece of
-  menu work per call; the newest value per setting is applied. Game notes show
-  at most 5 notifications per second (the rest are logged), and queued work
-  runs on a per-frame time budget, so a flood can't freeze a frame.
-- `LaniakeaLink.Poll` reports each setting that changed since the last call
-  once, with its latest value. Above 10,000 pending callbacks, log lines are
-  dropped first, then presses, then changes; `MenuConnected`, `MenuLost` and
-  `MenuToggled` are never dropped.
-- `LaniakeaLink.Heartbeat` is per link. The static `HeartbeatInterval` now only
-  sets the default for new links; both are kept between 50 ms and 5 s, inside
-  the menu's 15-second timeout.
-- Settings and configs are flushed to disk before replacing the old file, so a
-  power loss can't leave an empty file.
-- Configs named after a Windows device (`con`, `nul`, `com1`, ...) get a
-  trailing `_` instead of failing to save.
-- `LaniakeaLink.Dispose` and the menu's bridge wait up to 2 s for their threads
-  to end and free their wait handles, so a hot-reloaded plugin leaves nothing
-  behind. Disposing twice is safe.
-- CI also runs the game side on .NET Framework 4.8, the runtime closest to
-  Unity's Mono (`tests/Laniakea.Bridge.FrameworkTests`).
-- Source generator: the work per compilation is done once instead of once per
-  class, base-class answers are cached, and classes whose base list holds only
-  interfaces are skipped. Less IDE latency in big solutions.
-- Sound: the sound thread sleeps while nothing plays instead of waking every
-  15 ms, and volume is applied while mixing instead of copying the clip.
-- Overlay renderer: ImGui draw callbacks (`ImDrawList.AddCallback`) and the
-  reset-render-state marker now run. The shaders ship precompiled, so
-  `Laniakea` no longer depends on `Vortice.D3DCompiler` or `d3dcompiler_47.dll`
-  and doesn't compile shaders at startup.
-- A panel with a title and `FrameWhenClosed = false` (a HUD such as the
-  sample's radar) no longer jumps up by the title band's height when the menu
-  closes: the band is hidden but its space stays.
-- Controls, popups, animations and buttons reach their own app's state through
-  the menu they belong to instead of the process-wide current context. No
-  public API changed; the static helpers (`Sound`, `Pictures`, `Mouse`, ...)
-  still work as before.
+- Bridge: a setting changed again by its `OnChange` handler now reports the
+  value it ends on, the connect handshake's `ready` line survives a full queue,
+  and the menu warns when the game stops reading, with the number of dropped
+  presses. `Poll` coalesces changes per setting, each link has its own clamped
+  heartbeat, `link.Set` floods are coalesced, notes are capped at 5 per second,
+  and queued work runs on a frame budget. Past 10,000 pending callbacks, log
+  lines and presses are dropped before changes; lifecycle callbacks are never
+  dropped.
+- Robustness: `Dispose` joins its threads and is safe to call twice, settings
+  and configs are flushed before replacing the old file, configs named after a
+  Windows device save with a trailing `_`, and CI covers .NET Framework 4.8.
+- Performance: the source generator works once per compilation, sound sleeps
+  while silent and applies volume while mixing, and the overlay shaders ship
+  precompiled (no `Vortice.D3DCompiler` or `d3dcompiler_47.dll` needed).
+- Overlay: ImGui draw callbacks and the reset-render-state marker now run, and
+  a HUD panel with `FrameWhenClosed = false` no longer jumps when the menu
+  closes.
+- Compatibility: controls, popups, animations and buttons use their own menu's
+  context. No public API changed.
 
 ## 1.1.1 - 2026-12-11
 

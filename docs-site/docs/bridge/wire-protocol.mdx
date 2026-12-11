@@ -43,7 +43,7 @@ are documented so you can read a log or build a client in another language.
 | → menu | `note <kind> <text>` | A notification from `Note`; kind is `Info`, `Success` or `Error`. |
 | → menu | `put <name> <value>` | `link.Set`: the game asks for a change (protocol 3). The menu answers with `set`, or with `no`. |
 | → game | `no <name> <reason>` | The menu refused a `put`. Written to `link.Log`. |
-| → menu | `beat` | The game is alive. Every `HeartbeatInterval` (1 s). |
+| → menu | `beat` | The game is alive; sent when nothing else was sent for `link.Heartbeat` (1 s by default, 50 ms to 5 s). |
 
 ## Values
 
@@ -101,7 +101,7 @@ sequenceDiagram
 
 | What | Value |
 |---|---|
-| Heartbeat from the game | every 1 s (`link.Heartbeat`, 50 ms to 5 s) |
+| Heartbeat from the game | after 1 s without another line (`link.Heartbeat`, 50 ms to 5 s) |
 | Handshake must finish within | 10 s |
 | Menu drops a game it hasn't heard from for | 15 s |
 | Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |

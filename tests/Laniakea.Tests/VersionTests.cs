@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Laniakea.Tests;
 
-/// <summary>One version everywhere: the build props and the template's default for new projects.</summary>
+/// <summary>One version everywhere: the build props, the template and the docs.</summary>
 public class VersionTests
 {
     private static string Root([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
@@ -37,5 +37,16 @@ public class VersionTests
         var named = Regex.Matches(text, @"Include=""Laniakea(\.Bridge)?"" Version=""([^""]+)""").Select(m => m.Groups[2].Value).ToList();
         Assert.NotEmpty(named);
         Assert.All(named, v => Assert.Equal(version, v));
+    }
+
+    [Fact]
+    public void The_docs_name_the_version_being_packed()
+    {
+        var props = File.ReadAllText(Path.Combine(Root(), "Directory.Build.props"));
+        var version = Regex.Match(props, "<LaniakeaVersion>([^<]+)</LaniakeaVersion>").Groups[1].Value;
+        var config = File.ReadAllText(Path.Combine(Root(), "docs-site", "docusaurus.config.js"));
+        Assert.Contains($"const laniakeaVersion = '{version}';", config);
+        var installation = File.ReadAllText(Path.Combine(Root(), "docs-site", "docs", "getting-started", "installation.md"));
+        Assert.Contains($"The current version is **{version}**", installation);
     }
 }

@@ -54,11 +54,11 @@ the game connecting and leaving, each value name the game publishes for the
 first time, game notes, bridge failures, and a `bridge.Value` for a name the
 game hasn't published 3 s after connecting. The same failure is reported once
 until a game connects again. If the game stops reading and the menu's queue
-fills up, the menu logs it once, drops lines meanwhile, and sends every
-setting again as soon as the game reads; button presses from that time are
-lost. On the game side, `link.Log` says when the menu isn't reading (its
-`Publish` and `Note` lines are dropped) and how many `Poll` callbacks were
-dropped.
+fills up, the menu logs it once and shows a notification, drops lines
+meanwhile, and sends every setting again as soon as the game reads; button
+presses from that time are lost. On the game side, `link.Log` says when the
+menu isn't reading (its `Publish` and `Note` lines are dropped) and how many
+`Poll` callbacks were dropped.
 :::
 
 
@@ -172,7 +172,7 @@ public sealed class Plugin : BaseUnityPlugin
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Laniakea.Bridge" Version="1.1.1" />
+    <PackageReference Include="Laniakea.Bridge" Version="1.2.0" />
   </ItemGroup>
 </Project>
 ```
