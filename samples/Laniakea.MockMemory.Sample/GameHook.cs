@@ -52,7 +52,7 @@ public sealed class GameHook
 
         if (_settings.GodMode) GodMode();
         if (_settings.InfiniteAmmo) InfiniteAmmo();
-        if (_settings.NoRecoil) NoRecoil();
+        NoRecoil(); // also writes the stock recoil back when it is off
         SpeedHack(); // also writes the normal speed back when it is off
         if (_settings.Aimbot && _settings.AimKey.IsActive) Aimbot();
     }
@@ -124,8 +124,8 @@ public sealed class GameHook
     /// <summary>Mock infinite ammo: keeps the magazine full.</summary>
     public void InfiniteAmmo() => Memory.Write(Layout.LocalAmmo, 30);
 
-    /// <summary>Mock no recoil: zeroes the view kick before the game applies it.</summary>
-    public void NoRecoil() => Memory.Write(Layout.Recoil, 0f);
+    /// <summary>Mock no recoil: sets the weapon's kick per shot to zero, so a shot doesn't move the view.</summary>
+    public void NoRecoil() => Memory.Write(Layout.Recoil, _settings.NoRecoil ? 0f : MockGame.StockRecoil);
 
     /// <summary>Mock speed hack: the fake game multiplies everyone's walking by this.</summary>
     public void SpeedHack() => Memory.Write(Layout.LocalSpeed, _settings.SpeedHack ? _settings.Speed : 1f);
