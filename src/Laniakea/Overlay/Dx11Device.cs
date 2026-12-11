@@ -27,6 +27,10 @@ internal sealed class Dx11Device : IDisposable
     internal static Dx11Device Create(IntPtr window, int width, int height) =>
         Create(window, width, height, static (handle, w, h, driver) => new Dx11Device(handle, w, h, driver));
 
+    /// <summary>Like <see cref="Create(IntPtr, int, int)"/>, with a flip-model swap chain when <paramref name="flip"/> is true.</summary>
+    internal static Dx11Device Create(IntPtr window, int width, int height, bool flip) =>
+        Create(window, width, height, (handle, w, h, driver) => new Dx11Device(handle, w, h, driver, flip));
+
     /// <summary>The fallback, with a replaceable maker so a test can fail hardware without a broken GPU.</summary>
     internal static Dx11Device Create(IntPtr window, int width, int height,
         Func<IntPtr, int, int, DriverType, Dx11Device> make)
@@ -46,8 +50,13 @@ internal sealed class Dx11Device : IDisposable
     }
 
     /// <param name="driverType">The D3D11 driver to use: hardware in production, WARP for headless/GPU-less tests.</param>
-    public Dx11Device(IntPtr window, int width, int height, DriverType driverType)
+    /// <param name="flip">
+    /// True: a flip-model swap chain (two buffers, FlipDiscard; less copying and latency in the
+    /// compositor, F10). False: the classic one-buffer Discard swap chain.
+    /// </param>
+    public Dx11Device(IntPtr window, int width, int height, DriverType driverType, bool flip = false)
     {
+        Flip = flip;
         Driver = driverType;
         D3D11.D3D11CreateDevice(null, driverType, DeviceCreationFlags.None,
             [FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0],
@@ -58,7 +67,7 @@ internal sealed class Dx11Device : IDisposable
         using var dxgiDevice = Device.QueryInterface<IDXGIDevice>();
         using var adapter = dxgiDevice.GetParent<IDXGIAdapter>();
         using var factory = adapter.GetParent<IDXGIFactory>();
-        _swapChain = factory.CreateSwapChain(Device, new SwapChainDescription
+        _swapChain = flip ? CreateFlip(factory, window, width, height) : factory.CreateSwapChain(Device, new SwapChainDescription
         {
             BufferCount = 1,
             BufferDescription = new ModeDescription(width, height, BufferFormat),
@@ -74,6 +83,28 @@ internal sealed class Dx11Device : IDisposable
 
     public ID3D11Device Device { get; }
 
+    /// <summary>True when the swap chain is flip-model (<see cref="LaniakeaOptions.FlipModelSwapChain"/>).</summary>
+    public bool Flip { get; }
+
+    // A window swap chain may not ask for premultiplied alpha; the see-through comes from the
+    // window's DWM glass (DwmExtendFrameIntoClientArea), as with the classic swap chain.
+    private IDXGISwapChain CreateFlip(IDXGIFactory factory, IntPtr window, int width, int height)
+    {
+        using var factory2 = factory.QueryInterface<IDXGIFactory2>();
+        return factory2.CreateSwapChainForHwnd(Device, window, new SwapChainDescription1
+        {
+            Width = width,
+            Height = height,
+            Format = BufferFormat,
+            SampleDescription = new SampleDescription(1, 0),
+            BufferUsage = Usage.RenderTargetOutput,
+            BufferCount = 2,
+            Scaling = Scaling.Stretch,
+            SwapEffect = SwapEffect.FlipDiscard,
+            AlphaMode = AlphaMode.Unspecified,
+        });
+    }
+
     /// <summary>The driver this device was made with (hardware, or WARP after the fallback).</summary>
     public DriverType Driver { get; }
 
@@ -88,11 +119,12 @@ internal sealed class Dx11Device : IDisposable
         Context.UnsetRenderTargets();
         _target?.Dispose();
         _target = null;
-        _swapChain.ResizeBuffers(1, width, height, BufferFormat, SwapChainFlags.None).CheckError();
+        _swapChain.ResizeBuffers(0, width, height, BufferFormat, SwapChainFlags.None).CheckError(); // 0: keep the buffer count
         CreateTarget();
     }
 
     /// <summary>Binds the back buffer and clears it to fully see-through.</summary>
+    /// <remarks>Binds every frame: with a flip-model chain the back buffer rotates after each Present.</remarks>
     public void Begin()
     {
         Context.OMSetRenderTargets(_target!);

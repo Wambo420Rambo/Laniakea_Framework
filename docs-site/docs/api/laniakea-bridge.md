@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 4 | 4 | 34 | 34 | 0 | 0 |
+| 4 | 4 | 35 | 35 | 0 | 0 |
 
 ## Types
 
@@ -78,7 +78,9 @@ True while the menu is connected.
 
 #### `public void Dispose()`
 
-Disconnects and stops reconnecting.
+Disconnects and stops reconnecting. Waits up to two seconds for the link's
+threads to end, so a plugin that is reloaded (hot reload) leaves none behind.
+Safe to call twice, and from a callback in `Poll`.
 
 #### `public T Get<T>(string name, T fallback = null)`
 
@@ -101,13 +103,20 @@ var aim = link.GetBind("AimKey", new LinkBind("None", LinkBindMode.Off));
             if (aim.Mode == LinkBindMode.Always || (aim.Mode == LinkBindMode.Hold && IsDown(aim.Key))) ...
 ```
 
-#### `public static TimeSpan HeartbeatInterval { get; set; }`
+#### `public TimeSpan Heartbeat { get; set; }`
 
-How often a connected game says it is still alive (the menu drops a
+How often this connected link says it is still alive (the menu drops a
 silent client). Sent from the bridge's own send thread, so a game whose
 update loop pauses (loading screen, minimized) stays connected; only a
 game process that exits (or a broken pipe) ends the connection; a hung main
-thread alone does not. A second by default; set it from a test if needed.
+thread alone does not. Starts as `HeartbeatInterval`; kept between
+50 ms and 5 s, so it can never outlast the menu's 15-second timeout.
+
+#### `public static TimeSpan HeartbeatInterval { get; set; }`
+
+The `Heartbeat` a new link starts with: a second by default.
+Changing it doesn't change links that already exist (each plugin's link keeps its own),
+and it is kept between 50 ms and 5 s, inside the menu's 15-second timeout.
 
 #### `public event Action<string> Log`
 
@@ -158,8 +167,13 @@ Runs `action` (inside `Poll`) when the menu's button
 Runs the callbacks that arrived since the last call, on this thread. Call
 it every frame from the game's update loop. A callback that throws is
 reported to `CallbackFailed` and never breaks the poll loop.
-At most 10,000 callbacks wait between calls; past that the oldest are
-dropped, and the next call says how many to `Log`.
+A setting that changed several times since the last call is reported once,
+with its newest value. At most 10,000 callbacks wait between calls; past that
+log lines are dropped first, then the oldest button presses, then the oldest
+changes, and the next call says how many to `Log`.
+`MenuConnected`, `MenuLost` and `MenuToggled`
+are never dropped, so a game that pauses Poll (a loading screen) still ends on
+the menu's real state.
 
 #### `public string Problem { get; }`
 
@@ -252,3 +266,5 @@ Neutral.
 #### `public const Laniakea.Bridge.LinkNotice Success`
 
 Green.
+
+

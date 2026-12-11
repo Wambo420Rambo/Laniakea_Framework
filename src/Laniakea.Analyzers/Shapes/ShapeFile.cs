@@ -24,14 +24,20 @@ internal sealed class ShapeFile(string hint, string code) : IEquatable<ShapeFile
     /// <summary>The file for a settings class (and the data classes it holds), or null.</summary>
     public static ShapeFile? ForClass(GeneratorSyntaxContext context, CancellationToken token)
     {
+        // Once per compilation, not per class: no Laniakea UI here means nothing to do (F9).
+        if (ShapeContext.For(context.SemanticModel.Compilation) is not { } laniakea) return null;
         if (context.SemanticModel.GetDeclaredSymbol(context.Node, token) is not INamedTypeSymbol type) return null;
+        // Picked only for its base list (no attributed member here): a base list of interfaces alone can't bring rows.
+        if (!HasAttributedMember((TypeDeclarationSyntax)context.Node) && type.BaseType is not { SpecialType: not SpecialType.System_Object })
+            return null;
         // A partial class may come here once per declaration: the same file each time, written once (by hint).
-        var compilation = context.SemanticModel.Compilation;
-        if (compilation.GetTypeByMetadataName("Laniakea.Generated.LaniakeaShapes") is null) return null; // no Laniakea UI here
-        var laniakea = new ShapeContext(compilation);
         if (!laniakea.IsSettingsClass(type)) return null;
         return Build(laniakea, "LaniakeaShape.", type, [(type, false)], token);
     }
+
+    private static bool HasAttributedMember(TypeDeclarationSyntax type) =>
+        type.Members.Any(member => member.AttributeLists.Count > 0)
+        || type.ParameterList?.Parameters.Any(parameter => parameter.AttributeLists.Count > 0) == true;
 
     /// <summary>The file for the type of a <c>menu.Saved&lt;T&gt;(...)</c> call (its data classes and collections), or null.</summary>
     public static ShapeFile? ForSaved(GeneratorSyntaxContext context, CancellationToken token)
@@ -39,7 +45,7 @@ internal sealed class ShapeFile(string hint, string code) : IEquatable<ShapeFile
         var invocation = (InvocationExpressionSyntax)context.Node;
         if (context.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol method) return null;
         if (method.Name != "Saved" || method.TypeArguments.Length != 1 || !ShapeContext.IsLaniakeaAssembly(method.ContainingAssembly)) return null;
-        var laniakea = new ShapeContext(context.SemanticModel.Compilation);
+        if (ShapeContext.For(context.SemanticModel.Compilation) is not { } laniakea) return null;
         var saved = method.TypeArguments[0];
         var types = new ShapeTypes(laniakea);
         types.Collect(saved);

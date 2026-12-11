@@ -67,6 +67,32 @@ public class GeneratorDriverTests
             output => Assert.Contains(output.Reason, new[] { IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged }));
     }
 
+    // F9: the generator looks at a class picked for its base list only when that list has a class,
+    // and a base class's answer is reused; a class with no attributes of its own still gets its
+    // shape from a settings base class, in this file or another.
+    [Fact]
+    public void A_class_gets_its_shape_from_a_settings_base_class_and_interface_only_classes_cost_nothing()
+    {
+        var noise = string.Join("\n", Enumerable.Range(0, 2000).Select(i =>
+            $"public class Plain{i} : IDisposable, IComparable {{ [Obsolete] public int X; public void Dispose() {{ }} public int CompareTo(object o) => 0; }}"));
+        var compilation = Compile(
+            Tree("public class Base { [Toggle] public bool On; }", "Base.cs"),
+            Tree("public class Child : Base, IDisposable { public void Dispose() { } }", "Child.cs"),
+            Tree("public class Grandchild : Child { }", "Grandchild.cs"),
+            Tree(noise, "Noise.cs"));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = Driver().RunGenerators(compilation, TestContext.Current.CancellationToken).GetRunResult();
+        watch.Stop();
+
+        var hints = result.Results[0].GeneratedSources.Select(source => source.HintName).ToList();
+        Assert.Contains(hints, hint => hint.Contains("Child") && !hint.Contains("Grandchild"));
+        Assert.Contains(hints, hint => hint.Contains("Grandchild"));
+        Assert.Contains(hints, hint => hint.Contains("Base"));
+        Assert.DoesNotContain(hints, hint => hint.Contains("Plain"));
+        Assert.True(watch.ElapsedMilliseconds < 20_000, $"2,000 plain classes took {watch.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public void Two_classes_whose_names_look_alike_get_their_own_files()
     {

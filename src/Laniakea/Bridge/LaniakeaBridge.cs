@@ -129,10 +129,16 @@ public sealed partial class LaniakeaBridge : IDisposable
     public void Dispose() => _server.Dispose();
 
     // Every line to the game goes through here, so LogTraffic sees it.
-    private void Send(string line)
+    private bool Send(string line)
     {
-        if (_server.Send(line)) Traffic("→", line);
-        else Overflowed();
+        if (_server.Send(line))
+        {
+            Traffic("→", line);
+            return true;
+        }
+
+        Overflowed();
+        return false;
     }
 
     private void Traffic(string arrow, string line)
@@ -155,7 +161,7 @@ public sealed partial class LaniakeaBridge : IDisposable
 
     internal void Pressed(string name)
     {
-        if (_connected) Send(Wire.Line(Wire.Press, name));
+        if (_connected && !Send(Wire.Line(Wire.Press, name))) Interlocked.Increment(ref _lostPresses);
     }
 
     internal void MenuToggled(bool open)

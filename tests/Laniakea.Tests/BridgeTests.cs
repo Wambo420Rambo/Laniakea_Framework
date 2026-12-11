@@ -289,6 +289,32 @@ public sealed class BridgeTests : IDisposable
         }
     }
 
+    // F8: each link has its own heartbeat, kept inside the menu's read timeout.
+    [Fact]
+    public void Each_link_keeps_its_own_heartbeat_within_the_menus_timeout()
+    {
+        var beat = LaniakeaLink.HeartbeatInterval;
+        try
+        {
+            using var first = LaniakeaLink.Connect("beat-" + Guid.NewGuid().ToString("N")[..8]);
+            using var second = LaniakeaLink.Connect("beat-" + Guid.NewGuid().ToString("N")[..8]);
+            first.Heartbeat = TimeSpan.FromMinutes(1);
+            Assert.Equal(TimeSpan.FromSeconds(5), first.Heartbeat); // never past the menu's 15 s timeout
+            Assert.Equal(beat, second.Heartbeat);
+
+            second.Heartbeat = TimeSpan.Zero;
+            Assert.Equal(TimeSpan.FromMilliseconds(50), second.Heartbeat);
+
+            LaniakeaLink.HeartbeatInterval = TimeSpan.FromHours(1);
+            Assert.Equal(TimeSpan.FromSeconds(5), LaniakeaLink.HeartbeatInterval);
+            Assert.Equal(TimeSpan.FromSeconds(5), first.Heartbeat); // the default doesn't touch existing links
+        }
+        finally
+        {
+            LaniakeaLink.HeartbeatInterval = beat;
+        }
+    }
+
     [Fact]
     public void A_game_whose_update_loop_pauses_stays_connected_past_the_read_timeout()
     {

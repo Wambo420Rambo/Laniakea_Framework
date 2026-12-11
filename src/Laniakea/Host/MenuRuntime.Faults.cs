@@ -3,11 +3,21 @@ namespace Laniakea.Host;
 // The developer's code runs inside guards: an error is reported (Faults) and the frame goes on.
 internal sealed partial class MenuRuntime
 {
+    /// <summary>How long one frame may spend on queued work before the rest waits for the next frame (F3).</summary>
+    internal static readonly long PostedBudgetTicks = System.Diagnostics.Stopwatch.Frequency * 4 / 1000; // 4 ms
+
     // menu.Set changes, Visible, ShowPage, bridge messages: each runs alone, so one that throws doesn't drop the rest.
+    // Work queued by work (a connect that follows the game's window) still runs this frame, but only
+    // for PostedBudgetTicks: a flood from another thread or the game, or work that keeps queueing
+    // more, waits for the next frame instead of freezing this one (shutdown still drains everything,
+    // AppLifecycle.Drain). The first item always runs, so the queue always moves.
     private void RunPosted()
     {
-        while (_posted.TryDequeue(out var action))
+        var until = System.Diagnostics.Stopwatch.GetTimestamp() + PostedBudgetTicks;
+        var first = true;
+        while ((first || System.Diagnostics.Stopwatch.GetTimestamp() <= until) && _posted.TryDequeue(out var action))
         {
+            first = false;
             try
             {
                 action();

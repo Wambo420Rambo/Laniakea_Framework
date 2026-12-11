@@ -73,7 +73,6 @@
     <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
     <!-- The overlay (Overlay/) draws with DX11 through Vortice. -->
     <PackageReference Include="Vortice.Direct3D11" Version="3.5.0" />
-    <PackageReference Include="Vortice.D3DCompiler" Version="3.5.0" />
     <!--
       Pictures (profile, [Picture], Theme background, GIFs) are read by
       StbImageSharp (Rendering/PictureDecoder.cs): pure C#, Unlicense or MIT.

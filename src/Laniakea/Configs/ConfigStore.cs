@@ -53,12 +53,24 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         return _entries;
     }
 
-    /// <summary>A name safe for a file: letters, digits, spaces, - and _, at most 32 characters. Empty if nothing is left.</summary>
+    /// <summary>
+    /// A name safe for a file: letters, digits, spaces, - and _, at most 32 characters. Empty if nothing is left.
+    /// A name Windows keeps for a device (CON, NUL, COM1, LPT1...) gets a trailing _, so it saves like any other.
+    /// </summary>
     public static string Clean(string? name)
     {
         var kept = new string((name ?? "").Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
-        return kept.Length > MaxNameLength ? kept[..MaxNameLength].TrimEnd() : kept;
+        if (kept.Length > MaxNameLength) kept = kept[..MaxNameLength].TrimEnd();
+        return IsDeviceName(kept) ? kept + "_" : kept;
     }
+
+    // Windows also refuses "con " (trailing spaces are trimmed above) and "con.json" (the extension is ours).
+    private static bool IsDeviceName(string name) => name.ToUpperInvariant() switch
+    {
+        "CON" or "PRN" or "AUX" or "NUL" => true,
+        ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'] => true,
+        _ => false,
+    };
 
     public bool Exists(string name) => File.Exists(PathOf(Clean(name)));
 
@@ -70,16 +82,8 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         try
         {
             Directory.CreateDirectory(Folder);
-            var temporary = PathOf(name) + $".{Guid.NewGuid():N}.tmp"; // unique: two saves never share a temp file
-            File.WriteAllText(temporary, Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            try
-            {
-                File.Move(temporary, PathOf(name), overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
+            // A unique temp file, flushed to disk, then renamed: atomic and durable, like the settings file.
+            Persistence.BackgroundWriter.WriteFile(PathOf(name), Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             Refresh();
             return null;
         }

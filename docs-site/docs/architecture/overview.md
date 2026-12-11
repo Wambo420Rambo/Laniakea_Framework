@@ -59,7 +59,7 @@ The public surface is frozen in `tests/Laniakea.Tests/PublicApi.txt`.
 | Package | Version | Used for | Licence |
 |---|---|---|---|
 | ImGui.NET | 1.91.6.1 | Immediate-mode UI and draw lists | MIT |
-| Vortice.Direct3D11, Vortice.D3DCompiler | 3.5.0 | The DX11 overlay window and shaders | MIT |
+| Vortice.Direct3D11 | 3.5.0 | The DX11 overlay window (its two shaders ship precompiled, so no d3dcompiler_47.dll is needed) | MIT |
 | StbImageSharp | 2.30.16 | Decoding pictures and GIFs | public domain / MIT |
 | NVorbis | 0.10.5 | Decoding OGG sounds (WAV needs nothing) | MIT |
 | Inter font | bundled | All text; copied next to your exe | SIL OFL |

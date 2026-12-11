@@ -34,11 +34,18 @@ internal sealed partial class BridgeServer : IDisposable
     private volatile BlockingCollection<string>? _outgoing;
     private volatile NamedPipeServerStream? _current;
 
+    /// <summary>How long <see cref="Dispose"/> waits for the bridge's threads to end.</summary>
+    internal static readonly TimeSpan DisposeWait = TimeSpan.FromSeconds(2);
+
+    private readonly Thread _thread;
+    private int _disposed;
+
     public BridgeServer(string name, LaniakeaBridge bridge, string? pipePrefix = null)
     {
         _pipe = Wire.PipeName(name, pipePrefix);
         _bridge = bridge;
-        new Thread(Run) { IsBackground = true, Name = "bridge server" }.Start();
+        _thread = new Thread(Run) { IsBackground = true, Name = "bridge server" };
+        _thread.Start();
     }
 
     /// <summary>
@@ -56,17 +63,24 @@ internal sealed partial class BridgeServer : IDisposable
         {
             return _outgoing?.TryAdd(line) ?? true;
         }
-        catch (InvalidOperationException)
+        catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException)
         {
             return true; // The game left this instant.
         }
     }
 
-    /// <summary>Closes the pipe: the game sees the menu go (and turns its features off).</summary>
+    /// <summary>
+    /// Closes the pipe: the game sees the menu go (and turns its features off).
+    /// Waits up to <see cref="DisposeWait"/> for the bridge's threads to end, so
+    /// nothing is left running after the menu closes (F6). Safe to call twice.
+    /// </summary>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
         _current?.Dispose(); // ends a blocked read
+        if (Thread.CurrentThread != _thread) _thread.Join(DisposeWait);
+        if (!_thread.IsAlive) _stop.Dispose(); // its wait handle, if a wait made one
     }
 
     // One game's connection: true if it said a matching hello.
@@ -144,7 +158,7 @@ internal sealed partial class BridgeServer : IDisposable
             _outgoing = null;
             outgoing.CompleteAdding();
             talking.Cancel();
-            sender.Join(1000);
+            if (sender.Join(1000)) outgoing.Dispose(); // a Send racing with this sees ObjectDisposed: the game left
             _bridge.OnDisconnected();
         }
 

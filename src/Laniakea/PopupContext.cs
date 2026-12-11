@@ -59,11 +59,11 @@ public readonly ref struct PopupContext
 
     /// <summary>Like <see cref="ControlContext.Clicked"/>, for areas inside the popup.</summary>
     public bool Clicked(Rect area, out bool hovered, string part = "")
-        => Interact.Clicked(Host.LaniakeaContext.Current.Id(_id, part), area, Bounds, out hovered);
+        => Interact.Clicked(_interaction.Context.Id(_id, part), area, Bounds, out hovered);
 
     /// <summary>Like <see cref="ControlContext.Held"/>, for areas inside the popup (dragging).</summary>
     public bool Held(Rect area, out bool hovered, string part = "")
-        => Interact.Held(Host.LaniakeaContext.Current.Id(_id, part), area, Bounds, out hovered);
+        => Interact.Held(_interaction.Context.Id(_id, part), area, Bounds, out hovered);
 
     /// <summary>Closes the popup (after the user picked something).</summary>
     public void Close() => _interaction.ClosePopup();

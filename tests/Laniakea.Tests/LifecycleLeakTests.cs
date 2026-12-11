@@ -139,6 +139,44 @@ public sealed class LifecycleLeakTests : IDisposable
             $"{aliveAt.Count} of {Cycles - 1} older closed apps are still reachable (lives {string.Join(", ", aliveAt)}): something static holds on to them.");
     }
 
+    // F6: a plugin that hot-reloads connects and disposes its link again and again
+    // against one running menu. Dispose waits for the link's threads, so none pile up.
+    [Fact]
+    public void A_hundred_link_reconnects_leave_no_threads_or_handles_behind()
+    {
+        var pipe = "relink-" + Guid.NewGuid().ToString("N")[..12];
+        var settings = new Sample();
+        using var app = LaniakeaMenu.Create(settings, new LaniakeaOptions
+        {
+            Title = "relink-" + Guid.NewGuid().ToString("N"),
+            ConfigsFolder = _folder,
+            ErrorDialog = ErrorDialog.Never,
+        });
+        var bridge = app.OpenBridge(pipe);
+        bridge.CloseWhenGameExits = false;
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+
+        void OneLink()
+        {
+            var link = LaniakeaLink.Connect(pipe);
+            Until(() => bridge.Connected && link.Connected, frame, link);
+            link.Dispose();
+            link.Dispose(); // twice is fine
+            Until(() => !bridge.Connected, frame);
+        }
+
+        for (var i = 0; i < 5; i++) OneLink(); // warm-up
+        var (threadsBefore, handlesBefore) = Count();
+        for (var i = 0; i < 100; i++) OneLink();
+        var (threadsAfter, handlesAfter) = Count();
+
+        Assert.True(threadsAfter - threadsBefore < 5,
+            $"100 link reconnects left {threadsAfter - threadsBefore} threads behind ({threadsBefore} → {threadsAfter}).");
+        Assert.True(handlesAfter - handlesBefore < 30,
+            $"100 link reconnects left {handlesAfter - handlesBefore} handles behind ({handlesBefore} → {handlesAfter}).");
+    }
+
     [Fact]
     public void A_closed_app_can_be_started_again_after_its_game_quit_mid_session()
     {

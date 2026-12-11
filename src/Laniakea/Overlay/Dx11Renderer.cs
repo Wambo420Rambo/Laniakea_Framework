@@ -68,11 +68,7 @@ internal sealed unsafe class Dx11Renderer : IDisposable
         EnsureBuffers(data.TotalVtxCount, data.TotalIdxCount);
         Upload(data);
         WriteProjection(data);
-
-        _context.RSSetViewport(new Viewport(0f, 0f, data.DisplaySize.X, data.DisplaySize.Y, 0f, 1f));
-        _context.IASetVertexBuffer(0, _vertices!, sizeof(ImDrawVert));
-        _context.IASetIndexBuffer(_indices, Format.R16_UInt, 0);
-        _pipeline.Apply(_context);
+        SetupRenderState(data);
 
         var clip = data.DisplayPos;
         var indexOffset = 0;
@@ -84,7 +80,18 @@ internal sealed unsafe class Dx11Renderer : IDisposable
             for (var i = 0; i < commands.CmdBuffer.Size; i++)
             {
                 var command = commands.CmdBuffer[i];
-                if (command.UserCallback != IntPtr.Zero || command.ElemCount == 0) continue;
+                if (command.UserCallback != IntPtr.Zero)
+                {
+                    // ImGui's own "reset the render state" marker, or a callback a developer added with
+                    // ImDrawList.AddCallback: it runs here, in order, and may change any state (F10).
+                    if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data);
+                    else ((delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)command.UserCallback)(
+                        commands.NativePtr, (ImDrawCmd*)commands.CmdBuffer.Data + i);
+                    bound = IntPtr.Zero; // the callback may have bound another texture
+                    continue;
+                }
+
+                if (command.ElemCount == 0) continue;
                 var rect = command.ClipRect;
                 if (rect.Z <= rect.X || rect.W <= rect.Y) continue;
                 _context.RSSetScissorRect((int)(rect.X - clip.X), (int)(rect.Y - clip.Y), (int)(rect.Z - rect.X), (int)(rect.W - rect.Y));
@@ -102,6 +109,18 @@ internal sealed unsafe class Dx11Renderer : IDisposable
             indexOffset += commands.IdxBuffer.Size;
             vertexOffset += commands.VtxBuffer.Size;
         }
+    }
+
+    /// <summary>ImGui's <c>ImDrawCallback_ResetRenderState</c>: not a function, a marker that asks for the state below again.</summary>
+    internal static readonly IntPtr ResetRenderStateCallback = -8;
+
+    // Viewport, buffers, shaders, blend, rasterizer and sampler: what every ImGui draw expects.
+    private void SetupRenderState(ImDrawDataPtr data)
+    {
+        _context.RSSetViewport(new Viewport(0f, 0f, data.DisplaySize.X, data.DisplaySize.Y, 0f, 1f));
+        _context.IASetVertexBuffer(0, _vertices!, sizeof(ImDrawVert));
+        _context.IASetIndexBuffer(_indices, Format.R16_UInt, 0);
+        _pipeline.Apply(_context);
     }
 
     private void EnsureBuffers(int vertices, int indices)

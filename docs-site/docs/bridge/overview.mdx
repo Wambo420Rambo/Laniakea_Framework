@@ -197,6 +197,15 @@ Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
 - **Only developer settings cross.** Theme and Configs rows and members marked
   `[NotShared]` or `[NotSaved]` are never sent, and the game can't change
   them.
+- **Pausing `Poll` is safe.** During a loading screen the callbacks wait;
+  each setting is reported once with its newest value, and connecting or
+  losing the menu is never dropped.
+- **Check a Unity build by hand.** CI runs the link on .NET Framework 4.8,
+  the runtime nearest Unity's Mono. Before a release that changes
+  `Laniakea.Bridge`, load the BepInEx sample in one Mono and one IL2CPP game:
+  it connects, a menu change reaches `Changed`, a button runs, closing the
+  menu fires `MenuLost`, and a script-engine reload leaves no `bridge` thread
+  behind.
 - **Only your own programs connect.** The pipe is user-only and the menu
   refuses a spoofed process id. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).

@@ -33,6 +33,10 @@ jobs:
       - name: Test
         run: dotnet test --project tests/Laniakea.Tests -c Release --no-build
 
+      # The game side on .NET Framework 4.8, the runtime nearest Unity's Mono.
+      - name: Test the game side on .NET Framework
+        run: dotnet test --project tests/Laniakea.Bridge.FrameworkTests -c Release --no-build
+
   template:
     name: dotnet new laniakea builds
     runs-on: ubuntu-latest

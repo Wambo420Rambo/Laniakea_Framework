@@ -16,8 +16,12 @@ internal sealed partial class ChangeTracker
     /// <summary>
     /// <see cref="Check"/> once, then full passes with the same reason (G7)
     /// until the changes an OnChange handler made have been reported too. A row
-    /// reports at most once per call, and an A↔B cycle stops at
+    /// calls its OnChange at most once per call, and an A↔B cycle stops at
     /// <see cref="MaxSideEffectPasses"/> extra passes.
+    /// A row a later pass changed again after it was reported (A → B → A) gets
+    /// one more change at the end, from the value last reported to the value it
+    /// ends on, through <see cref="Changed"/> only (no OnChange, so no new cycle):
+    /// the bridge, <c>Watch</c> and every listener end on the live value (F1).
     /// With <paramref name="valuesOnly"/>, the first pass looks at the plain
     /// value slots (plus the <paramref name="only"/> rows), skipping the object
     /// slots that would have to be JSON-serialised: a <c>Ui</c> value widget
@@ -27,24 +31,39 @@ internal sealed partial class ChangeTracker
     /// </summary>
     public IReadOnlyList<SettingChange> CheckAndSettle(ChangeReason reason, IReadOnlyCollection<Row>? only = null, bool valuesOnly = false)
     {
-        HashSet<(Row Row, bool Hotkey)> reported = [];
-        var first = CheckPass(reason, only, reported, valuesOnly, out var hadOnChange);
+        var settle = new Settle();
+        var first = CheckPass(reason, only, settle, valuesOnly, out var hadOnChange);
         if (first.Count == 0 || !hadOnChange) return first;
 
         var all = new List<SettingChange>(first);
+        var exhausted = true;
         for (var pass = 0; pass < MaxSideEffectPasses; pass++)
         {
-            var next = CheckPass(reason, null, reported, false, out hadOnChange);
-            if (next.Count == 0) break;
+            var next = CheckPass(reason, null, settle, false, out hadOnChange);
             all.AddRange(next);
-            if (!hadOnChange) break; // nothing left that could change another setting
+            if (next.Count == 0 || !hadOnChange) // nothing left that could change another setting
+            {
+                exhausted = false;
+                break;
+            }
         }
 
+        // A cycle that ran out of passes may have changed a reported row once more: look at those rows only.
+        // (They are all reported already, so this only marks them late; nothing is added.)
+        if (exhausted)
+        {
+            List<(Row Row, SettingChange Change, bool Hotkey)>? none = null;
+            foreach (var key in settle.Reported.Keys.ToList())
+                if (key.Hotkey) CollectHotkey(key.Row, reason, settle, ref none);
+                else CollectValue(key.Row, reason, settle, ref none);
+        }
+
+        if (settle.Late is { Count: > 0 } late) all.AddRange(ReportFinal(reason, settle, late));
         return all;
     }
 
     private List<SettingChange> CheckPass(ChangeReason reason, IReadOnlyCollection<Row>? only,
-        HashSet<(Row Row, bool Hotkey)>? reported, bool valuesOnly, out bool hadOnChange)
+        Settle? reported, bool valuesOnly, out bool hadOnChange)
     {
         hadOnChange = false;
         List<(Row Row, SettingChange Change, bool Hotkey)>? changes = null;
@@ -115,18 +134,18 @@ internal sealed partial class ChangeTracker
         return result;
     }
 
-    private void CollectValue(Row row, ChangeReason reason, HashSet<(Row Row, bool Hotkey)>? reported,
+    private void CollectValue(Row row, ChangeReason reason, Settle? reported,
         ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
     {
         if (!_slots[row].Refresh(out var before, out var now)) return;
-        if (reported is not null && !reported.Add((row, false))) return;
+        if (reported is not null && !Report(reported, (row, false), now)) return;
         (changes ??= []).Add((row, new SettingChange(row.Member!.Name, before, now, reason) { Row = row }, false));
     }
 
     // A rebind is a synthetic "<member>.hotkey" change: it raises Changed and
     // counts in Version, but calls no OnChange (whose parameter is the setting,
     // not a Key). The key itself is saved beside the value by SettingsJson.
-    private void CollectHotkey(Row row, ChangeReason reason, HashSet<(Row Row, bool Hotkey)>? reported,
+    private void CollectHotkey(Row row, ChangeReason reason, Settle? reported,
         ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
     {
         var hotkey = row.Hotkey!;
@@ -134,7 +153,7 @@ internal sealed partial class ChangeTracker
         var before = _hotkeys[row];
         if (now == before) return;
         _hotkeys[row] = now;
-        if (reported is not null && !reported.Add((row, true))) return;
+        if (reported is not null && !Report(reported, (row, true), now)) return;
         (changes ??= []).Add((row, new SettingChange(row.Member!.Name + ".hotkey", before, now, reason), true));
     }
 }

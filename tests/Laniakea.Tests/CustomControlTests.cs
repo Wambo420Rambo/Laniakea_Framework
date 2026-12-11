@@ -112,6 +112,24 @@ public sealed class CustomControlTests : IDisposable
         ImGui.Render();
     }
 
+    // F11: a control works on its own app's state even when another context is current.
+    [Fact]
+    public void A_control_uses_its_own_apps_context_not_the_current_one()
+    {
+        var mine = new Laniakea.Host.LaniakeaContext();
+        var other = Laniakea.Host.LaniakeaContext.Current;
+        var interaction = new Interaction(Key.Insert, Key.Delete, mine);
+        other.MakeCurrent();
+        string? pressed = null;
+        mine.ButtonPressed = press => pressed = press.Name;
+
+        var context = new ControlContext(default, new Theme(), new Rect(0f, 0f, 10f, 10f), "##own", interaction, new Rect(0f, 0f, 10f, 10f));
+        Assert.Same(mine, context.App);
+        Assert.NotSame(other, context.App);
+        ButtonControl.Run("Go", null, context.App);
+        Assert.Equal("Go", pressed);
+    }
+
     [Fact]
     public void A_composite_control_gets_child_contexts_and_only_the_clicked_child_changes()
     {

@@ -3,6 +3,60 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## Unreleased
+
+Fixes from the technical audit (phase 1: event delivery between menu and game).
+
+- Fixed: when an `OnChange` handler changed a setting back after it was
+  reported (A → B → A), `Changed`, `Watch` and the game kept the earlier value.
+  The value a setting ends on is now reported once more at the end (no extra
+  `OnChange` call, so a cycle still stops).
+- Fixed: a game that wasn't reading yet when it connected, or a menu with more
+  shared settings than the bridge's queue holds, could lose the connect
+  handshake's `ready` line, and the game never turned connected. `ready` now
+  follows the full resync.
+- The menu shows a notification when the game stops reading the bridge (button
+  presses are lost then), and the resync log line counts the lost presses.
+- A game that calls `link.Set` in a tight loop no longer queues one piece of
+  menu work per call: the newest value per setting is applied. Game notes are
+  shown as at most 5 notifications a second (the rest are logged). Queued work
+  runs within a time budget per frame, so a flood can't freeze a frame.
+- `LaniakeaLink`: `Poll` reports each setting that changed since the last call
+  once, with its newest value. Past 10,000 waiting callbacks, log lines are
+  dropped first, then presses, then changes; `MenuConnected`, `MenuLost` and
+  `MenuToggled` are never dropped.
+- `LaniakeaLink.Heartbeat`: a heartbeat per link. The static
+  `HeartbeatInterval` is now only the default for new links, and both are kept
+  between 50 ms and 5 s, inside the menu's 15-second timeout.
+- Settings and config files are flushed to disk before they replace the old
+  file, so a power loss can't leave an empty file. Configs use the same write.
+- A config named after a Windows device (`con`, `nul`, `com1`...) gets a
+  trailing `_` instead of failing to save.
+
+Phases 2 and 3: robustness, the generator, sound and rendering.
+
+- `LaniakeaLink.Dispose` and the menu's bridge wait up to 2 s for their
+  threads to end and free their wait handles, so a hot-reloaded plugin leaves
+  nothing behind. Calling `Dispose` twice is fine.
+- CI also runs the game side on .NET Framework 4.8, the runtime nearest
+  Unity's Mono (`tests/Laniakea.Bridge.FrameworkTests`).
+- Source generator: the work per compilation is done once instead of once per
+  class, base-class answers are reused, and classes whose base list holds only
+  interfaces are skipped. Less IDE latency in big solutions.
+- Sound: the sound thread sleeps while nothing plays instead of waking every
+  15 ms, and a quieter sound is scaled while mixing instead of copying the clip.
+- Overlay renderer: ImGui draw callbacks (`ImDrawList.AddCallback`) and its
+  reset-render-state marker now run. The two shaders ship precompiled, so
+  `Laniakea` no longer depends on `Vortice.D3DCompiler` or `d3dcompiler_47.dll`
+  and doesn't compile shaders at startup.
+- New, experimental: `LaniakeaOptions.FlipModelSwapChain` draws Laniakea UI's own
+  overlay through a flip-model swap chain (two buffers, FlipDiscard). Off by
+  default; the sample turns it on with `--flip`.
+- Controls, popups, animations and buttons reach their own app's state through
+  the menu they belong to instead of the process-wide current context. No
+  public API changed; the static helpers (`Sound`, `Pictures`, `Mouse`...)
+  still work as before.
+
 ## 1.1.1 - 2026-12-11
 
 - Redo: Ctrl+Y (or Ctrl+Shift+Z) brings back what Ctrl+Z took back, reported

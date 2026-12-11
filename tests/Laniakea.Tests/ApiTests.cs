@@ -231,9 +231,65 @@ public sealed class ApiTests : IDisposable
 
         app.Set(s => s.A, true); // A -> B -> A; the settle passes must not run forever
 
-        Assert.True(app.Version <= ChangeTracker.MaxSideEffectPasses + 1);
-        Assert.Equal(["A", "B"], changes.Select(change => change.Name));
+        Assert.True(app.Version <= ChangeTracker.MaxSideEffectPasses + 2);
+        // A and B once each, then A's end value: B's handler flipped it back after it was reported.
+        Assert.Equal(["A", "B", "A"], changes.Select(change => change.Name));
         Assert.True(settings.Calls <= ChangeTracker.MaxSideEffectPasses + 1);
+        AssertListenersEndOnLiveValues(changes, settings.A, settings.B);
+    }
+
+    // The last change reported for each setting must be its live value: the bridge and Watch replicate from Changed.
+    private static void AssertListenersEndOnLiveValues(List<SettingChange> changes, bool a, bool b)
+    {
+        Assert.Equal(a, changes.Last(change => change.Name == "A").NewValue);
+        Assert.Equal(b, changes.Last(change => change.Name == "B").NewValue);
+    }
+
+    [Fact]
+    public void After_an_OnChange_cycle_Watch_ends_on_the_live_value()
+    {
+        var settings = new Cycle();
+        var app = LaniakeaMenu.Create(settings, Options);
+        var changes = new List<SettingChange>();
+        app.Changed += changes.Add;
+        bool? watched = null;
+        using var watch = app.Watch(s => s.A, value => watched = value);
+
+        app.Set(s => s.A, true);
+
+        Assert.False(settings.A); // B's handler flipped it back
+        Assert.Equal(settings.A, watched);
+        AssertListenersEndOnLiveValues(changes, settings.A, settings.B);
+    }
+
+    private sealed class Ring
+    {
+        // A three-way ring that never settles: it runs out of passes with values still moving.
+        [Slider(0, 1000, OnChange = nameof(Next))] public int A;
+        [Slider(0, 1000, OnChange = nameof(Next))] public int B;
+        [Slider(0, 1000, OnChange = nameof(Next))] public int C;
+
+        private void Next(int value)
+        {
+            A = (A + 1) % 1000;
+            B = (B + 1) % 1000;
+            C = (C + 1) % 1000;
+        }
+    }
+
+    [Fact]
+    public void A_cycle_that_runs_out_of_passes_still_reports_the_values_it_ended_on()
+    {
+        var settings = new Ring();
+        var app = LaniakeaMenu.Create(settings, Options);
+        var changes = new List<SettingChange>();
+        app.Changed += changes.Add;
+
+        app.Set(s => s.A, 5);
+
+        Assert.Equal(settings.A, changes.Last(change => change.Name == "A").NewValue);
+        Assert.Equal(settings.B, changes.Last(change => change.Name == "B").NewValue);
+        Assert.Equal(settings.C, changes.Last(change => change.Name == "C").NewValue);
     }
 
     [Fact]

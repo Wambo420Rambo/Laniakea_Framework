@@ -28,9 +28,11 @@ internal sealed partial class WaveOutput : ISoundOutput, IDisposable
     private IntPtr _device;
     private long _quietSince;
 
-    public void Start(short[] samples, int channels, int rate)
+    public bool Busy => _device != IntPtr.Zero;
+
+    public void Start(short[] samples, int channels, int rate, float gain)
     {
-        _mixer.Add(samples, channels, rate);
+        _mixer.Add(samples, channels, rate, gain);
         if (_device == IntPtr.Zero && !Open()) _mixer.Clear(); // no audio device
         Fill();
     }

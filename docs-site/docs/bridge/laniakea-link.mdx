@@ -44,7 +44,7 @@ a setting.
 |---|---|---|
 | `Connect(string name)` | `LaniakeaLink` | *static.* Starts connecting to the menu's bridge `name`. Returns at once. |
 | `Connect(string name, string? pipePrefix)` | `LaniakeaLink` | *static.* The same on a pipe with `pipePrefix`; pass the menu's `OpenBridge` prefix. `null` keeps the compatible default. |
-| `Poll()` | `void` | Runs the callbacks that arrived since the last call, on this thread. At most 10,000 wait; past that the oldest are dropped, and the next `Poll` says how many to `Log`. |
+| `Poll()` | `void` | Runs the callbacks that arrived since the last call, on this thread. A setting that changed several times since the last call is reported once, with its newest value. At most 10,000 wait; past that log lines go first, then the oldest presses, then the oldest changes, and the next `Poll` says how many to `Log`. `MenuConnected`, `MenuLost` and `MenuToggled` are never dropped. |
 | `Get<T>(string name, T fallback = default)` | `T` | A setting converted to `T` (bool, numbers, enums, strings, vectors, lists, arrays and other `IConvertible` types such as `DateTime`), or `fallback`. |
 | `Get(string name)` | `string` | A setting as text (`"true"`, `"42.5"`, `"Red"`), or `null`. |
 | `GetBind(string name, LinkBind fallback = default)` | `LinkBind` | A `[Keybind]` as key name and mode, or `fallback`. |
@@ -52,7 +52,7 @@ a setting.
 | `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected. |
 | `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected. A value over 1 MB as text is not sent; `Log` says so once per name. |
 | `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
-| `Dispose()` | `void` | Disconnects and stops reconnecting. |
+| `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end, so a hot-reloaded plugin leaves none behind. Safe to call twice. |
 
 ## Properties
 
@@ -62,7 +62,8 @@ a setting.
 | `MenuOpen` | `bool` | True while the menu is showing. |
 | `Problem` | `string` | Why the connection was refused, or `null`: the menu refused it, or this link refused a menu whose bridge protocol it can't speak. |
 | `LogTraffic` | `bool` | When true, `Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default. |
-| `HeartbeatInterval` | `TimeSpan` | *static.* How often the game says it is alive. One second by default. Sent from the bridge's own thread, so a paused update loop stays connected. |
+| `Heartbeat` | `TimeSpan` | How often this link says it is alive. Starts as `HeartbeatInterval`; kept between 50 ms and 5 s, inside the menu's 15 s timeout. Sent from the bridge's own thread, so a paused update loop stays connected. |
+| `HeartbeatInterval` | `TimeSpan` | *static.* The `Heartbeat` a new link starts with. One second by default; changing it doesn't touch existing links. |
 
 ## Events
 

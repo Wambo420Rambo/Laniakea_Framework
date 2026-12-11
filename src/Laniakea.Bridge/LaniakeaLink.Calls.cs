@@ -121,15 +121,20 @@ public sealed partial class LaniakeaLink
     /// Runs the callbacks that arrived since the last call, on this thread. Call
     /// it every frame from the game's update loop. A callback that throws is
     /// reported to <see cref="CallbackFailed"/> and never breaks the poll loop.
-    /// At most 10,000 callbacks wait between calls; past that the oldest are
-    /// dropped, and the next call says how many to <see cref="Log"/>.
+    /// A setting that changed several times since the last call is reported once,
+    /// with its newest value. At most 10,000 callbacks wait between calls; past that
+    /// log lines are dropped first, then the oldest button presses, then the oldest
+    /// changes, and the next call says how many to <see cref="Log"/>.
+    /// <see cref="MenuConnected"/>, <see cref="MenuLost"/> and <see cref="MenuToggled"/>
+    /// are never dropped, so a game that pauses Poll (a loading screen) still ends on
+    /// the menu's real state.
     /// </summary>
     public void Poll()
     {
         var dropped = Interlocked.Exchange(ref _droppedCallbacks, 0);
         if (dropped > 0)
-            RunCallback(() => Log?.Invoke($"Poll wasn't called for a while: the {dropped} oldest callbacks (changes, presses, log lines) were dropped."));
-        while (_callbacks.TryDequeue(out var callback)) RunCallback(callback);
+            RunCallback(() => Log?.Invoke($"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses and changes) were dropped."));
+        while (NextCallback() is { } callback) RunCallback(callback);
     }
 
     // One callback; one that throws goes to CallbackFailed and never breaks the poll loop.
@@ -152,10 +157,20 @@ public sealed partial class LaniakeaLink
         }
     }
 
-    /// <summary>Disconnects and stops reconnecting.</summary>
+    /// <summary>
+    /// Disconnects and stops reconnecting. Waits up to two seconds for the link's
+    /// threads to end, so a plugin that is reloaded (hot reload) leaves none behind.
+    /// Safe to call twice, and from a callback in <see cref="Poll"/>.
+    /// </summary>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
         _current?.Dispose(); // ends a blocked read: the menu sees the game go
+        if (Thread.CurrentThread != _thread) _thread.Join(DisposeWaitMilliseconds);
+        if (!_thread.IsAlive) _stop.Dispose(); // its wait handle (the reconnect wait made one)
     }
+
+    private const int DisposeWaitMilliseconds = 2000;
+    private int _disposed;
 }

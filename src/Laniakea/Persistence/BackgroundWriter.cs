@@ -8,7 +8,7 @@ namespace Laniakea.Persistence;
 /// temporary file first and is then moved over the real one, so a crash
 /// mid-write never leaves half a file.
 /// </summary>
-internal sealed class BackgroundWriter(Action<string, string>? write = null)
+internal sealed partial class BackgroundWriter(Action<string, string>? write = null)
 {
     private sealed record Job(string Path, string Text, TaskCompletionSource<bool>? Done);
 
@@ -159,31 +159,4 @@ internal sealed class BackgroundWriter(Action<string, string>? write = null)
         foreach (var waiter in _flushes) waiter.TrySetResult(true);
         _flushes.Clear();
     }
-
-    /// <summary>Writes a unique temporary file, then moves it over <paramref name="path"/>.</summary>
-    public static void WriteFile(string path, string text)
-    {
-        var temporary = TemporaryPath(path);
-        try
-        {
-            var folder = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder); // a SettingsFile in a sub-folder would otherwise fail the write
-            File.WriteAllText(temporary, text);
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            try
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // A leftover temp file is harmless; never hide the real write error.
-            }
-        }
-    }
-
-    /// <summary>A temp path no other write is using, even for the same target file.</summary>
-    internal static string TemporaryPath(string path) => path + "." + Guid.NewGuid().ToString("N") + ".tmp";
 }

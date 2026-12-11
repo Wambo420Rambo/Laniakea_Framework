@@ -78,7 +78,7 @@ internal sealed partial class MenuRuntime
 
             if (row.Control is ButtonControl)
             {
-                ButtonControl.Run(row.Label, row.Member);
+                ButtonControl.Run(row.Label, row.Member, Context);
             }
             else if (row.Member!.Get() is bool on)
             {

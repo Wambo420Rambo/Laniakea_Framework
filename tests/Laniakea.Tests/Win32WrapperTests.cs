@@ -143,7 +143,7 @@ public sealed class Win32WrapperTests
     {
         TestCategories.RequireWindows();
         using var output = new Laniakea.Audio.WaveOutput();
-        output.Start(new short[4800], channels: 1, rate: 48000);
+        output.Start(new short[4800], channels: 1, rate: 48000, gain: 1f);
         Thread.Sleep(50);
         output.Collect();
         output.StopAll();

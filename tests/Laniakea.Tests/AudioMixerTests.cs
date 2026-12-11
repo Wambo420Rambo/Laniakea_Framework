@@ -26,6 +26,20 @@ public sealed class AudioMixerTests : IDisposable
         Assert.False(mixer.Active); // both ended inside this buffer
     }
 
+    // A quieter play shares the decoded clip and scales while mixing, instead of copying the whole clip.
+    [Fact]
+    public void A_voices_gain_is_applied_while_mixing_and_the_clip_is_not_changed()
+    {
+        short[] clip = [1000, -2000];
+        var mixer = new Mixer();
+        mixer.Add(clip, 1, Mixer.Rate, 0.25f);
+        mixer.Add(clip, 1, Mixer.Rate, 0f); // silent: not even added
+        var output = new short[4];
+        mixer.Render(output);
+        Assert.Equal(new short[] { 250, 250, -500, -500 }, output);
+        Assert.Equal(new short[] { 1000, -2000 }, clip);
+    }
+
     [Fact]
     public void A_sound_at_half_the_rate_takes_twice_as_long_and_is_interpolated()
     {
@@ -74,7 +88,7 @@ public sealed class AudioMixerTests : IDisposable
     {
         public int Started, Disposed;
 
-        public void Start(short[] samples, int channels, int rate) => Started++;
+        public void Start(short[] samples, int channels, int rate, float gain) => Started++;
 
         public void Collect() { }
 

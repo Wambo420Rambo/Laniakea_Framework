@@ -6,6 +6,7 @@ namespace Laniakea;
 public sealed partial class LaniakeaApp<TSettings>
 {
     private LaniakeaBridge? _bridge;
+    private readonly object _bridgeGate = new(); // two threads calling OpenBridge at once must not both open one
 
     /// <summary>The bridge from <see cref="OpenBridge"/>, or null.</summary>
     public LaniakeaBridge? Bridge => _bridge;
@@ -32,6 +33,11 @@ public sealed partial class LaniakeaApp<TSettings>
     public LaniakeaBridge OpenBridge(string name, string? pipePrefix)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        lock (_bridgeGate) return OpenBridgeOnce(name, pipePrefix);
+    }
+
+    private LaniakeaBridge OpenBridgeOnce(string name, string? pipePrefix)
+    {
         if (_bridge is not null) throw new InvalidOperationException($"This menu already has a bridge (\"{_bridge.Name}\").");
         var game = new GameSettings(Setup, () => _file.MarkChanged(Environment.TickCount64));
         var bridge = new LaniakeaBridge(name, new BridgeHooks(

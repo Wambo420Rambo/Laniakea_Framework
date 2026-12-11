@@ -159,4 +159,50 @@ public sealed class WarpDeviceTests
             }
         }
     }
+
+    // F10: the experimental flip-model swap chain is made, presents, and survives a resize.
+    [Fact]
+    public void A_flip_model_swap_chain_presents_and_resizes()
+    {
+        TestCategories.RequireDx11();
+        OverlayWindow window;
+        try
+        {
+            window = new OverlayWindow("laniakea-flip-test");
+        }
+        catch (InvalidOperationException error)
+        {
+            Assert.Skip($"No usable desktop window: {error.Message}");
+            return;
+        }
+
+        using (window)
+        {
+            Dx11Device device;
+            try
+            {
+                device = new Dx11Device(window.Handle, 64, 64, DriverType.Warp, flip: true);
+            }
+            catch (SharpGenException error)
+            {
+                Assert.Skip($"WARP/DX11 is unavailable: {error.Message}");
+                return;
+            }
+
+            using (device)
+            {
+                Assert.True(device.Flip);
+                for (var frame = 0; frame < 3; frame++)
+                {
+                    device.Begin();
+                    device.Present(vsync: false);
+                }
+
+                device.Resize(96, 48);
+                device.Begin();
+                device.Present(vsync: false);
+                Assert.False(device.Lost);
+            }
+        }
+    }
 }

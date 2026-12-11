@@ -101,12 +101,14 @@ sequenceDiagram
 
 | What | Value |
 |---|---|
-| Heartbeat from the game | every 1 s (`LaniakeaLink.HeartbeatInterval`) |
+| Heartbeat from the game | every 1 s (`link.Heartbeat`, 50 ms to 5 s) |
 | Handshake must finish within | 10 s |
 | Menu drops a game it hasn't heard from for | 15 s |
 | Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |
-| Callbacks waiting for `Poll` | at most 10,000; the oldest are dropped and the next `Poll` logs how many |
-| Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once, then every setting is sent again, in parts of 2,048 as the game reads |
+| Callbacks waiting for `Poll` | one `Changed` per setting (newest value); at most 10,000 in all, past that log lines, then presses, then changes are dropped (never connect, lose or toggle) and the next `Poll` logs how many |
+| `put` from the game | one piece of menu work per setting at a time; the newest value wins |
+| `note` from the game | at most 5 notifications a second; the rest are only logged |
+| Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
 | Longest line | 1 MB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
 

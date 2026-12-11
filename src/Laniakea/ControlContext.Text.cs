@@ -20,7 +20,7 @@ public readonly partial struct ControlContext
         text ??= "";
         var theme = Theme;
         var painter = Painter;
-        var id = Host.LaniakeaContext.Current.Id(Join(part), ".text");
+        var id = App.Id(Join(part), ".text");
         var active = _interaction.ActiveText == id;
         var hovered = !_interaction.PopupOpen && VisibleArea.Contains(Mouse) && area.Contains(Mouse);
 
@@ -42,7 +42,7 @@ public readonly partial struct ControlContext
         }
 
         var before = text;
-        TextInput.Draw(Host.LaniakeaContext.Current.Id("##", id), inner, ref text, (uint)Math.Max(1, maxLength) + 1, TextStyle.Body, theme.Ink, theme.AccentTint,
+        TextInput.Draw(App.Id("##", id), inner, ref text, (uint)Math.Max(1, maxLength) + 1, TextStyle.Body, theme.Ink, theme.AccentTint,
             out var nowActive);
         if (nowActive)
         {
@@ -58,7 +58,7 @@ public readonly partial struct ControlContext
     }
 
     /// <summary>True while the <see cref="TextField"/> <paramref name="part"/> has the keyboard.</summary>
-    internal bool TextFieldActive(string part = "") => _interaction.ActiveText is { } active && active == Host.LaniakeaContext.Current.Id(Join(part), ".text");
+    internal bool TextFieldActive(string part = "") => _interaction.ActiveText is { } active && active == App.Id(Join(part), ".text");
 
     // ── Click to type ───────────────────────────────────────────────────
 

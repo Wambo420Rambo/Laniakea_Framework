@@ -37,14 +37,41 @@ public sealed partial class LaniakeaLink : IDisposable
     // How many callbacks may wait for Poll before the oldest are dropped.
     internal const int MaxQueuedCallbacks = 10_000;
 
+    // The menu drops a client that says nothing for 15 seconds: a beat at most every 5 keeps a slow
+    // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop (F8).
+    internal static readonly TimeSpan MinHeartbeat = TimeSpan.FromMilliseconds(50);
+    internal static readonly TimeSpan MaxHeartbeat = TimeSpan.FromSeconds(5);
+
+    private static TimeSpan _defaultHeartbeat = TimeSpan.FromMilliseconds(1000);
+    private TimeSpan _heartbeat = _defaultHeartbeat;
+
     /// <summary>
-    /// How often a connected game says it is still alive (the menu drops a
+    /// The <see cref="Heartbeat"/> a new link starts with: a second by default.
+    /// Changing it doesn't change links that already exist (each plugin's link keeps its own),
+    /// and it is kept between 50 ms and 5 s, inside the menu's 15-second timeout.
+    /// </summary>
+    public static TimeSpan HeartbeatInterval
+    {
+        get => _defaultHeartbeat;
+        set => _defaultHeartbeat = ClampHeartbeat(value);
+    }
+
+    /// <summary>
+    /// How often this connected link says it is still alive (the menu drops a
     /// silent client). Sent from the bridge's own send thread, so a game whose
     /// update loop pauses (loading screen, minimized) stays connected; only a
     /// game process that exits (or a broken pipe) ends the connection; a hung main
-    /// thread alone does not. A second by default; set it from a test if needed.
+    /// thread alone does not. Starts as <see cref="HeartbeatInterval"/>; kept between
+    /// 50 ms and 5 s, so it can never outlast the menu's 15-second timeout.
     /// </summary>
-    public static TimeSpan HeartbeatInterval { get; set; } = TimeSpan.FromMilliseconds(1000);
+    public TimeSpan Heartbeat
+    {
+        get => _heartbeat;
+        set => _heartbeat = ClampHeartbeat(value);
+    }
+
+    private static TimeSpan ClampHeartbeat(TimeSpan value) =>
+        value < MinHeartbeat ? MinHeartbeat : value > MaxHeartbeat ? MaxHeartbeat : value;
 
     private readonly string _pipe;
     private readonly string _name;
@@ -52,7 +79,6 @@ public sealed partial class LaniakeaLink : IDisposable
     private readonly object _gate = new object();
     private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
     private readonly Dictionary<string, List<Action>> _buttons = new Dictionary<string, List<Action>>(StringComparer.Ordinal);
-    private readonly ConcurrentQueue<Action> _callbacks = new ConcurrentQueue<Action>();
     private const int OutgoingLimit = 1024;
     private readonly BlockingCollection<string> _outgoing = new BlockingCollection<string>(OutgoingLimit);
     private int _droppedCallbacks;

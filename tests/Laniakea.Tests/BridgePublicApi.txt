@@ -3,6 +3,7 @@ Laniakea.Bridge.LaniakeaLink.Dispose() -> System.Void
 Laniakea.Bridge.LaniakeaLink.Get(System.String name) -> System.String
 Laniakea.Bridge.LaniakeaLink.Get<T>(System.String name, T fallback = null) -> T
 Laniakea.Bridge.LaniakeaLink.GetBind(System.String name, Laniakea.Bridge.LinkBind fallback = null) -> Laniakea.Bridge.LinkBind
+Laniakea.Bridge.LaniakeaLink.Heartbeat : System.TimeSpan { get; set; }
 Laniakea.Bridge.LaniakeaLink.HeartbeatInterval : System.TimeSpan { get; set; }
 Laniakea.Bridge.LaniakeaLink.LogTraffic : System.Boolean { get; set; }
 Laniakea.Bridge.LaniakeaLink.MenuOpen : System.Boolean { get; }

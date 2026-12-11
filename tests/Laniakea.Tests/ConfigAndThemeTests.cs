@@ -107,6 +107,12 @@ public sealed class ConfigAndThemeTests : IDisposable
     [InlineData("  My config!  ", "My config")]
     [InlineData("../../evil", "evil")]
     [InlineData("???", "")]
+    [InlineData("con", "con_")]
+    [InlineData("NUL", "NUL_")]
+    [InlineData("Com1", "Com1_")]
+    [InlineData("lpt9!", "lpt9_")]
+    [InlineData("COM10", "COM10")]
+    [InlineData("console", "console")]
     public void Config_names_are_made_safe(string name, string clean) => Assert.Equal(clean, ConfigStore.Clean(name));
 
     [Fact]

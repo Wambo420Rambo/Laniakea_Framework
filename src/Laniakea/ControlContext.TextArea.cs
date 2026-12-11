@@ -16,7 +16,7 @@ public readonly partial struct ControlContext
         text ??= "";
         var theme = Theme;
         var painter = Painter;
-        var id = Host.LaniakeaContext.Current.Id(Join(part), ".area");
+        var id = App.Id(Join(part), ".area");
         var active = _interaction.ActiveText == id;
         painter.Fill(area, active ? Painter.WithAlpha(theme.Accent, 0.06f) : theme.Hover, theme.FrameRadius);
         painter.Border(area, active ? theme.AccentLine : theme.Line, theme.FrameRadius);
@@ -32,7 +32,7 @@ public readonly partial struct ControlContext
         }
 
         var before = text;
-        TextInput.DrawMultiline(Host.LaniakeaContext.Current.Id("##", id), area, ref text, (uint)Math.Max(1, maxLength) + 1, theme.Ink, theme.AccentTint, out var nowActive);
+        TextInput.DrawMultiline(App.Id("##", id), area, ref text, (uint)Math.Max(1, maxLength) + 1, theme.Ink, theme.AccentTint, out var nowActive);
         if (nowActive)
         {
             _interaction.ActiveText = id;

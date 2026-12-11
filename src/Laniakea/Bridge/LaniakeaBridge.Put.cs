@@ -18,8 +18,43 @@ public sealed partial class LaniakeaBridge
     /// </summary>
     public bool AllowGameChanges { get; set; } = true;
 
+    // Names with a "put" waiting for the menu thread, and the newest value asked for each (F3).
+    private readonly Dictionary<string, string> _puts = new(StringComparer.Ordinal);
+
     // Pipe thread: the game asked for a change. Applied (or refused) between frames.
-    private void Put(string name, string text) => _hooks.Post(() =>
+    // A game that sets a value every frame faster than the menu draws queues one
+    // piece of work per name, not per line: the newest value wins, as with Publish.
+    private void Put(string name, string text)
+    {
+        lock (_puts)
+        {
+            if (_puts.ContainsKey(name))
+            {
+                _puts[name] = text; // already queued: it will apply this value
+                return;
+            }
+
+            if (_puts.Count >= MaxTracked)
+            {
+                if (WarnOnce("cap:puts"))
+                    _hooks.Log.Warn($"Bridge \"{Name}\": over {MaxTracked} different settings asked for at once; the others are ignored.");
+                return;
+            }
+
+            _puts[name] = text;
+        }
+
+        _hooks.Post(() =>
+        {
+            string latest;
+            lock (_puts)
+                if (!_puts.Remove(name, out latest!)) return;
+            Apply(name, latest);
+        });
+    }
+
+    // Menu thread.
+    private void Apply(string name, string text)
     {
         var problem = AllowGameChanges
             ? _hooks.Put(name, text)
@@ -28,7 +63,7 @@ public sealed partial class LaniakeaBridge
         if (WarnOnce("put:" + name + ":" + problem)) // once per name and reason, so a new reason still shows
             _hooks.Log.Warn($"Bridge \"{Name}\": the game asked to set \"{name}\" to \"{Short(text)}\", but {problem}.");
         Send(Wire.Line(Wire.Refused, name, problem));
-    });
+    }
 
     private static string Short(string text) => text.Length <= 60 ? text : text[..57] + "...";
 }
