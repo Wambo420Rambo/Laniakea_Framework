@@ -83,6 +83,7 @@ internal sealed partial class MenuRuntime
         _fullscreen?.Update(Environment.TickCount64, Target is null || Target.InFront);
         if (Target is not { } target) return;
         target.Update(Environment.TickCount64);
+        if (target.KeysAllowed && !_keysLive) Input.Keyboard.ForgetTaps(); // presses while the game was in the back don't count
         _keysLive = target.KeysAllowed;
         Context.KeysAllowed = _keysLive; // Hold binds read the key state themselves, from any thread
     }
