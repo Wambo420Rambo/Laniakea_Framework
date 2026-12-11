@@ -49,9 +49,6 @@ Phases 2 and 3: robustness, the generator, sound and rendering.
   reset-render-state marker now run. The two shaders ship precompiled, so
   `Laniakea` no longer depends on `Vortice.D3DCompiler` or `d3dcompiler_47.dll`
   and doesn't compile shaders at startup.
-- New, experimental: `LaniakeaOptions.FlipModelSwapChain` draws Laniakea UI's own
-  overlay through a flip-model swap chain (two buffers, FlipDiscard). Off by
-  default; the sample turns it on with `--flip`.
 - Controls, popups, animations and buttons reach their own app's state through
   the menu they belong to instead of the process-wide current context. No
   public API changed; the static helpers (`Sound`, `Pictures`, `Mouse`...)

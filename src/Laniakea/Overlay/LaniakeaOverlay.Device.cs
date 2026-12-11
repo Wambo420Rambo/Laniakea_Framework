@@ -45,11 +45,6 @@ internal sealed partial class LaniakeaOverlay
         }
     }
 
-    // The factory (tests swap it), unless the app asked for a flip-model swap chain.
-    private Dx11Device MakeDevice() => _options.FlipModelSwapChain
-        ? Dx11Device.Create(_window!.Handle, _window.Width, _window.Height, flip: true)
-        : Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
-
     // A new device and renderer for the same window. Pictures load again on their next use; the fonts are rebuilt.
     private void Recover()
     {
@@ -60,7 +55,7 @@ internal sealed partial class LaniakeaOverlay
         _renderer?.Dispose();
         _device?.Dispose();
 
-        _device = MakeDevice();
+        _device = Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
         Textures.Attach(this);
         Runtime.ReloadFonts();
