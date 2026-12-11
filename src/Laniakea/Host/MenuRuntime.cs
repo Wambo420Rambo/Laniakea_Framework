@@ -56,7 +56,7 @@ internal sealed partial class MenuRuntime
         _file = file;
         _pages = setup.Pages;
         _skin = setup.Skin;
-        _interaction = new Interaction(options.MenuKey, options.PanicKey);
+        _interaction = new Interaction(options.MenuKey, options.PanicKey, setup.Context);
         _interaction.SettingsChanged += row =>
         {
             MarkEdited(row);

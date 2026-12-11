@@ -44,7 +44,7 @@ internal sealed class SoundPlayer
         {
             var clip = Load(path);
             if (clip is null || gain <= 0f) return;
-            Output.Start(Scaled(clip.Samples, gain), clip.Channels, clip.Rate);
+            Output.Start(clip.Samples, clip.Channels, clip.Rate, Math.Min(gain, 1f)); // the mixer applies the gain: no copy of the clip
         });
     }
 
@@ -137,14 +137,6 @@ internal sealed class SoundPlayer
         }
     }
 
-    private static short[] Scaled(short[] samples, float gain)
-    {
-        if (gain >= 0.999f) return samples;
-        var scaled = new short[samples.Length];
-        for (var i = 0; i < samples.Length; i++) scaled[i] = (short)(samples[i] * gain);
-        return scaled;
-    }
-
     private void Post(Action action)
     {
         lock (_gate)
@@ -173,7 +165,9 @@ internal sealed class SoundPlayer
                 }
             }
 
-            if (_work.TryTake(out var action, 15))
+            // While a device is open the buffers need filling every few ms; otherwise the
+            // thread sleeps until a sound is asked for (no wake-ups while silent).
+            if (_work.TryTake(out var action, Output.Busy ? 15 : Timeout.Infinite))
             {
                 try
                 {

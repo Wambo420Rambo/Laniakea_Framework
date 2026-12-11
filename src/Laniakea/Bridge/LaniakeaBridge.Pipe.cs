@@ -6,11 +6,10 @@ namespace Laniakea;
 // What the pipe thread reports: a game connecting, leaving and talking, failures and a full queue.
 public sealed partial class LaniakeaBridge
 {
-    private int _resync; // 1 after a line for the game was lost: every setting goes out again once its queue drains
-    private int _resyncSent; // settings of the current resync already sent (it goes out in parts, N4)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _failures = new();
 
     // Pipe thread → menu thread. Hello, then every setting, then ready (and whether the menu is open), so the game never sees a half-filled set.
+    // A ready that didn't fit in the queue goes out after the resync's last part, so the game still turns on, with the full set (F2).
     internal void OnConnected(int processId, int protocol = Wire.Protocol) => _hooks.Post(() =>
     {
         _connected = true;
@@ -18,6 +17,8 @@ public sealed partial class LaniakeaBridge
         _warned.Clear();
         Interlocked.Exchange(ref _resync, 0);
         _resyncSent = 0;
+        _readyPending = true;
+        Interlocked.Exchange(ref _lostPresses, 0);
         _failures.Clear();
         Interlocked.Exchange(ref _connectedAt, Environment.TickCount64);
         // Hello, then every setting, then ready: the game's features turn on with a complete set.
@@ -29,8 +30,7 @@ public sealed partial class LaniakeaBridge
             count++;
         }
 
-        Send(Wire.Line(Wire.Ready));
-        Send(Wire.Line(Wire.Menu, _hooks.Visible() ? Wire.Open : Wire.Closed));
+        SendReady();
         _hooks.Log.Info($"Bridge \"{Name}\": game connected{(processId > 0 ? $" (process {processId})" : "")}, {count} settings sent.");
         if (processId > 0) _hooks.Follow(processId);
         GameConnected?.Invoke();
@@ -90,7 +90,7 @@ public sealed partial class LaniakeaBridge
                 var kind = Enum.TryParse<NoticeKind>(fields.At(1), true, out var parsed) ? parsed : NoticeKind.Info;
                 var text = fields.At(2);
                 _hooks.Log.Write(kind == NoticeKind.Error ? LogLevel.Error : LogLevel.Info, $"Bridge \"{Name}\": game note: {text}");
-                _hooks.Post(() => Notifications.Show(text, kind));
+                if (NoteShown()) _hooks.Post(() => Notifications.Show(text, kind));
                 break;
             case Wire.Put:
                 Put(fields.At(1), fields.At(2));
@@ -102,70 +102,6 @@ public sealed partial class LaniakeaBridge
                     _hooks.Log.Warn($"Bridge \"{Name}\": the game sent \"{fields.At(0)}\", which this menu doesn't know. Is one side's bridge older?");
                 break;
         }
-    }
-
-    // A line for the game didn't fit in its queue (it stopped reading). Said once; the settings go out again once it reads.
-    private void Overflowed()
-    {
-        if (Interlocked.Exchange(ref _resync, 1) == 0)
-            _hooks.Log.Warn($"Bridge \"{Name}\": the game stopped reading, so lines for it are being dropped (settings, button presses). " +
-                "Every setting is sent again once it reads.");
-        ResyncIfIdle();
-    }
-
-    // The send thread may have emptied the queue (and called Drained) before the
-    // resync flag was set: then nothing would ever call Drained again, so look now.
-    private void ResyncIfIdle()
-    {
-        if (_server.Idle) _hooks.Post(Resync);
-    }
-
-    // Pipe send thread: the game's queue is empty again.
-    internal void Drained()
-    {
-        if (Volatile.Read(ref _resync) != 0) _hooks.Post(Resync);
-    }
-
-    // Menu thread: after an overflow, every setting (and whether the menu is open) again, so the game's view is complete.
-    // At most half a queue at a time, the rest after the game has read it: a resync
-    // can never overflow the queue itself and start over forever.
-    private void Resync()
-    {
-        if (!_connected || Interlocked.Exchange(ref _resync, 0) == 0) return;
-        var batch = Math.Max(1, _server.QueueSize / 2);
-        var skip = _resyncSent;
-        var sent = 0;
-        var more = false;
-        foreach (var (name, value) in _hooks.Settings().Skip(skip))
-        {
-            if (sent == batch)
-            {
-                more = true;
-                break;
-            }
-
-            SendSetting(name, value);
-            sent++;
-        }
-
-        if (Volatile.Read(ref _resync) != 0)
-        {
-            _resyncSent = 0; // a line of this part was lost too: start over once the game has read
-            ResyncIfIdle();
-            return;
-        }
-
-        if (more)
-        {
-            _resyncSent = skip + sent;
-            Interlocked.Exchange(ref _resync, 1); // the next part once the game has read this one
-            ResyncIfIdle();
-            return;
-        }
-
-        _resyncSent = 0;
-        Send(Wire.Line(Wire.Menu, _hooks.Visible() ? Wire.Open : Wire.Closed));
-        _hooks.Log.Info($"Bridge \"{Name}\": the game reads again; {skip + sent} settings sent again.");
     }
 
     // One "set" line. A value longer than the game accepts (LineFramer.MaxLineBytes)

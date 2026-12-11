@@ -54,11 +54,11 @@ the game connecting and leaving, each value name the game publishes for the
 first time, game notes, bridge failures, and a `bridge.Value` for a name the
 game hasn't published 3 s after connecting. The same failure is reported once
 until a game connects again. If the game stops reading and the menu's queue
-fills up, the menu logs it once, drops lines meanwhile, and sends every
-setting again as soon as the game reads; button presses from that time are
-lost. On the game side, `link.Log` says when the menu isn't reading (its
-`Publish` and `Note` lines are dropped) and how many `Poll` callbacks were
-dropped.
+fills up, the menu logs it once and shows a notification, drops lines
+meanwhile, and sends every setting again as soon as the game reads; button
+presses from that time are lost. On the game side, `link.Log` says when the
+menu isn't reading (its `Publish` and `Note` lines are dropped) and how many
+`Poll` callbacks were dropped.
 :::
 
 
@@ -172,7 +172,7 @@ public sealed class Plugin : BaseUnityPlugin
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Laniakea.Bridge" Version="1.1.1" />
+    <PackageReference Include="Laniakea.Bridge" Version="1.2.0" />
   </ItemGroup>
 </Project>
 ```
@@ -197,6 +197,15 @@ Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
 - **Only developer settings cross.** Theme and Configs rows and members marked
   `[NotShared]` or `[NotSaved]` are never sent, and the game can't change
   them.
+- **Pausing `Poll` is safe.** During a loading screen the callbacks wait;
+  each setting is reported once with its newest value, and connecting or
+  losing the menu is never dropped.
+- **Check a Unity build by hand.** CI runs the link on .NET Framework 4.8,
+  the runtime nearest Unity's Mono. Before a release that changes
+  `Laniakea.Bridge`, load the BepInEx sample in one Mono and one IL2CPP game:
+  it connects, a menu change reaches `Changed`, a button runs, closing the
+  menu fires `MenuLost`, and a script-engine reload leaves no `bridge` thread
+  behind.
 - **Only your own programs connect.** The pipe is user-only and the menu
   refuses a spoofed process id. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).

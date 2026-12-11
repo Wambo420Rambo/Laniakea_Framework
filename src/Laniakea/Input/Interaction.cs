@@ -6,8 +6,14 @@ namespace Laniakea.Input;
 /// Menu-wide input state that controls share: the one open popup, the one
 /// control capturing keys, the reserved keys, and change notifications.
 /// </summary>
-internal sealed class Interaction(Key menuKey, Key panicKey)
+internal sealed class Interaction(Key menuKey, Key panicKey, Host.LaniakeaContext? context = null)
 {
+    /// <summary>
+    /// The app this menu belongs to, fixed when the menu is made. Controls and popups
+    /// reach their app's state through it instead of the ambient current context (F11).
+    /// </summary>
+    public Host.LaniakeaContext Context { get; } = context ?? Host.LaniakeaContext.Current;
+
     private bool _popupDrawn;
 
     /// <summary>Id of the control whose popup is open, or null.</summary>

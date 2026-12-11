@@ -85,4 +85,25 @@ public sealed class BackgroundWriterTests : IDisposable
         Assert.Equal("final", File.ReadAllText(path));
         Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
     }
+
+    // F7: a crash after the new file was written but before the rename leaves the old file whole.
+    [Fact]
+    public void A_crash_before_the_rename_keeps_the_old_file_and_no_temp_file()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        BackgroundWriter.WriteFile(path, "{\"old\":1}");
+
+        Assert.Throws<IOException>(() => BackgroundWriter.WriteFile(path, "{\"new\":2}", () => throw new IOException("power cut")));
+
+        Assert.Equal("{\"old\":1}", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
+    }
+
+    [Fact]
+    public void The_written_file_has_no_byte_order_mark()
+    {
+        var path = Path.Combine(_folder, "plain.json");
+        BackgroundWriter.WriteFile(path, "{}");
+        Assert.Equal("{}"u8.ToArray(), File.ReadAllBytes(path));
+    }
 }

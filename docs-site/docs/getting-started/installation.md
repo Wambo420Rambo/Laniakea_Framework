@@ -29,7 +29,7 @@ All three always have the same version.
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The current version is **1.0.0**; use the same version on the menu and game side.
+The current version is **1.2.0**; use the same version on the menu and game side.
 :::
 
 ## 1. Install the template
@@ -122,7 +122,7 @@ release has a zip, `Laniakea-<version>.zip`, with a `packages` folder holding
 | Message | Cause |
 |---|---|
 | `NU1101: Unable to find package Laniakea` | nuget.org isn't a package source. Check with `dotnet nuget list source`; on a locked-down machine use the release zip. |
-| `NU1103: Unable to find a stable package Laniakea` | The feed has only an older preview. Pin the version you use, or add the feed that has 1.0.0. |
+| `NU1103: Unable to find a stable package Laniakea` | The feed has only an older preview. Pin the version you use, or add a feed that has it. |
 | `dotnet new install` finds no package | Same cause as `NU1101`. To pin a version: `dotnet new install Laniakea.Templates@<version>`. |
 
 ## Next

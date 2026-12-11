@@ -82,8 +82,11 @@ internal sealed partial class PanelHost
             {
                 p.Text(TextStyle.Caption, new Rect(rect.X + padding, rect.Y, rect.W - padding * 2f - titleHeight, titleHeight), panel.Name, t.Ink2);
                 p.Line(new Vector2(rect.X + 1f, rect.Y + titleHeight), new Vector2(rect.Right - 1f, rect.Y + titleHeight), t.Line);
-                top = rect.Y + titleHeight + 6f; // the title band only exists while the panel is framed
             }
+
+            // The content keeps its place whether the title band is drawn or not: closing the
+            // menu hides the band but must not shift a HUD (a radar) up by its height.
+            top = rect.Y + titleHeight + 6f;
         }
 
         if (menuOpen && panel.Closable && panel.ShowTitle && CloseButton(panel.CloseId, new Rect(rect.Right - titleHeight, rect.Y, titleHeight, titleHeight), p, t))

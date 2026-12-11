@@ -1,6 +1,5 @@
 // Adapted from ClickableTransparentOverlay (https://github.com/zaafar/ClickableTransparentOverlay),
 // Copyright (c) zaafar, Apache License 2.0. See THIRD-PARTY-NOTICES.md.
-using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -12,42 +11,19 @@ internal sealed class Dx11Pipeline : IDisposable
 {
     public const int ConstantBufferSize = 16 * 4;
 
-    private const string VertexShaderCode = """
-        cbuffer vertexBuffer : register(b0) { float4x4 ProjectionMatrix; };
-        struct VS_INPUT { float2 pos : POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
-        struct PS_INPUT { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
-        PS_INPUT main(VS_INPUT input)
-        {
-            PS_INPUT output;
-            output.pos = mul(ProjectionMatrix, float4(input.pos.xy, 0.f, 1.f));
-            output.col = input.col;
-            output.uv = input.uv;
-            return output;
-        }
-        """;
-
-    private const string PixelShaderCode = """
-        struct PS_INPUT { float4 pos : SV_POSITION; float4 col : COLOR0; float2 uv : TEXCOORD0; };
-        sampler sampler0;
-        Texture2D texture0;
-        float4 main(PS_INPUT input) : SV_Target { return input.col * texture0.Sample(sampler0, input.uv); }
-        """;
-
     public Dx11Pipeline(ID3D11Device device)
     {
-        using (var vertexBlob = Compile(VertexShaderCode, "vs_4_0"))
-        {
-            VertexShader = device.CreateVertexShader(vertexBlob);
-            InputLayout = device.CreateInputLayout(
-            [
-                new InputElementDescription("POSITION", 0, Format.R32G32_Float, 0, 0, InputClassification.PerVertexData, 0),
-                new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, 8, 0, InputClassification.PerVertexData, 0),
-                new InputElementDescription("COLOR", 0, Format.R8G8B8A8_UNorm, 16, 0, InputClassification.PerVertexData, 0),
-            ], vertexBlob);
-        }
+        // Bytecode compiled ahead of time (Dx11Shaders): no d3dcompiler_47.dll at run time, no compile at startup.
+        var vertexCode = Dx11Shaders.VertexBytecode;
+        VertexShader = device.CreateVertexShader(vertexCode);
+        InputLayout = device.CreateInputLayout(
+        [
+            new InputElementDescription("POSITION", 0, Format.R32G32_Float, 0, 0, InputClassification.PerVertexData, 0),
+            new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, 8, 0, InputClassification.PerVertexData, 0),
+            new InputElementDescription("COLOR", 0, Format.R8G8B8A8_UNorm, 16, 0, InputClassification.PerVertexData, 0),
+        ], vertexCode);
 
-        using (var pixelBlob = Compile(PixelShaderCode, "ps_4_0"))
-            PixelShader = device.CreatePixelShader(pixelBlob);
+        PixelShader = device.CreatePixelShader(Dx11Shaders.PixelBytecode);
 
         ConstantBuffer = device.CreateBuffer(new BufferDescription(ConstantBufferSize, BindFlags.ConstantBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write));
         Blend = device.CreateBlendState(new BlendDescription(Vortice.Direct3D11.Blend.SourceAlpha, Vortice.Direct3D11.Blend.InverseSourceAlpha,
@@ -83,18 +59,6 @@ internal sealed class Dx11Pipeline : IDisposable
         context.OMSetBlendState(Blend, new Vortice.Mathematics.Color4(0f, 0f, 0f, 0f));
         context.OMSetDepthStencilState(Depth);
         context.RSSetState(Rasterizer);
-    }
-
-    private static Blob Compile(string code, string profile)
-    {
-        var result = Compiler.Compile(code, "main", "overlay", profile, out var blob, out var errors);
-        using (errors)
-        {
-            if (result.Failure || blob is null)
-                throw new InvalidOperationException($"Couldn't compile the overlay's {profile} shader: {errors?.AsString()}");
-        }
-
-        return blob;
     }
 
     public void Dispose()

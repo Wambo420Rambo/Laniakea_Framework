@@ -2,7 +2,7 @@
 const laniakeaCode = require('./src/prism/laniakeaThemes');
 
 /** The Laniakea UI version these docs describe. Keep in step with Directory.Build.props. */
-const laniakeaVersion = '1.1.1';
+const laniakeaVersion = '1.2.0';
 
 /** The official repository. Keep in step with RepositoryUrl in Directory.Build.props. */
 const repositoryUrl = 'https://github.com/Wambo420Rambo/Laniakea_Framework';

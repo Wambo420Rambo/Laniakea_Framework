@@ -182,7 +182,7 @@ public sealed class OverlayToolsTests : IDisposable
         public readonly List<(short First, int Count, int Channels, int Rate)> Started = [];
         public int Stops;
 
-        public void Start(short[] samples, int channels, int rate) => Started.Add((samples[0], samples.Length, channels, rate));
+        public void Start(short[] samples, int channels, int rate, float gain) => Started.Add(((short)(samples[0] * gain), samples.Length, channels, rate));
 
         public void Collect() { }
 

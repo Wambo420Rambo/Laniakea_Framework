@@ -54,13 +54,22 @@ public sealed partial class LaniakeaLink
         }
     }
 
+    // This process's id, read once (a Process object holds a handle until it is disposed).
+    private static readonly int CurrentProcessId = ReadProcessId();
+
+    private static int ReadProcessId()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.Id;
+    }
+
     private void Talk(NamedPipeClientStream pipe)
     {
         var lines = new LineFramer();
         var buffer = new byte[4096];
         var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         var hello = Wire.Line(Wire.Hello, Wire.Protocol.ToString(CultureInfo.InvariantCulture),
-            Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture));
+            CurrentProcessId.ToString(CultureInfo.InvariantCulture));
         writer.WriteLine(hello);
         Traffic("→", hello);
 
@@ -99,7 +108,7 @@ public sealed partial class LaniakeaLink
             _lastBeat = Environment.TickCount;
             while (!token.IsCancellationRequested)
             {
-                var interval = (int)Math.Max(1, Math.Min(int.MaxValue, HeartbeatInterval.TotalMilliseconds));
+                var interval = (int)Heartbeat.TotalMilliseconds; // clamped to 50 ms..5 s
                 if (_outgoing.TryTake(out var line, interval, token))
                 {
                     writer.WriteLine(line);
@@ -149,25 +158,25 @@ public sealed partial class LaniakeaLink
                 _saidWaiting = false;
                 Say($"Connected to the menu's bridge \"{_name}\" ({count} settings).");
                 _lastBeat = Environment.TickCount;
-                Queue(() => MenuConnected?.Invoke());
-                if (_menuOpen) Queue(() => MenuToggled?.Invoke(true));
+                Queue(CallbackKind.Lifecycle, () => MenuConnected?.Invoke());
+                if (_menuOpen) Queue(CallbackKind.Lifecycle, () => MenuToggled?.Invoke(true));
                 break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
                 lock (_gate) _values[name] = value;
-                if (_connected) Queue(() => Changed?.Invoke(name, value));
+                if (_connected) QueueChanged(name, value);
                 break;
             case Wire.Press:
                 Action[] actions;
                 lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<Action>();
                 if (actions.Length == 0) Unhandled(fields.At(1));
-                foreach (var action in actions) Queue(action);
+                foreach (var action in actions) QueuePress(action);
                 break;
             case Wire.Menu:
                 var open = fields.At(1) == Wire.Open;
                 var changed = open != _menuOpen;
                 _menuOpen = open;
-                if (_connected && changed) Queue(() => MenuToggled?.Invoke(open));
+                if (_connected && changed) Queue(CallbackKind.Lifecycle, () => MenuToggled?.Invoke(open));
                 break;
             case Wire.Refused:
                 var (refused, reason) = (fields.At(1), fields.At(2));

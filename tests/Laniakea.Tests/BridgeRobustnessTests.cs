@@ -348,6 +348,226 @@ public sealed class BridgeRobustnessTests : IDisposable
         Assert.False(link.Connected);
     }
 
+    // F2: the connect burst (hello, every setting, ready) doesn't fit in the queue of
+    // a game that isn't reading yet. Ready must still come, after the full set.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    public async Task Ready_still_arrives_after_every_setting_when_the_connect_burst_overflows(int queueSize)
+    {
+        var (_, frame, bridge) = Menu(queueSize: queueSize);
+        using var pipe = RawGame();
+        Until(() => bridge.Connected, frame); // the burst was queued while the game read nothing
+
+        var reader = new StreamReader(pipe, new UTF8Encoding(false));
+        var seen = new HashSet<string>();
+        var readyAfter = -1;
+        var deadline = Environment.TickCount64 + 10_000;
+        while (readyAfter < 0 && Environment.TickCount64 < deadline)
+        {
+            var reading = reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask();
+            while (!reading.IsCompleted && Environment.TickCount64 < deadline)
+            {
+                Frame(frame);
+                Thread.Sleep(1);
+            }
+
+            if (!reading.IsCompleted) break;
+            var fields = Wire.Split(await reading ?? "");
+            if (fields.At(0) == Wire.Set) seen.Add(fields.At(1));
+            if (fields.At(0) == Wire.Ready) readyAfter = seen.Count;
+        }
+
+        Assert.True(readyAfter >= 0, "the game never got ready");
+        Assert.Equal(3, readyAfter); // Fov, Immortal and Notes all came before it
+    }
+
+    [Fact]
+    public void A_real_link_connects_when_there_are_more_settings_than_the_queue_holds()
+    {
+        var (app, frame, bridge) = Menu(queueSize: 2);
+        app.Set(s => s.Fov, 321f);
+        using var link = LaniakeaLink.Connect(_name);
+        UntilLink(() => link.Connected && bridge.Connected, frame, link);
+        UntilLink(() => Math.Abs(link.Get("Fov", -1f) - 321f) < 0.001f, frame, link);
+        Assert.True(link.Get("Immortal", false));
+    }
+
+    public sealed class CycleSettings
+    {
+        [Toggle(OnChange = nameof(AChanged))] public bool A;
+        [Toggle(OnChange = nameof(BChanged))] public bool B;
+
+        private void AChanged(bool value) => B = !B;
+        private void BChanged(bool value) => A = !A;
+    }
+
+    // F1: an OnChange cascade (A → B → A) must leave the game with the menu's end values.
+    [Fact]
+    public void After_an_OnChange_cycle_the_game_has_the_menus_end_values()
+    {
+        var settings = new CycleSettings();
+        var app = LaniakeaMenu.Create(settings, new LaniakeaOptions
+        {
+            Title = "bridge-cycle-" + Guid.NewGuid().ToString("N"),
+            ConfigsFolder = _folder,
+        });
+        _cleanup.Add(app);
+        var bridge = app.OpenBridge(_name);
+        bridge.CloseWhenGameExits = false;
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+
+        using var link = LaniakeaLink.Connect(_name);
+        UntilLink(() => link.Connected, frame, link);
+        app.Set(s => s.A, true);
+        Frame(frame);
+
+        Assert.False(settings.A); // B's handler flipped it back
+        UntilLink(() => link.Get("B", false), frame, link);
+        // Give a wrong A=true time to arrive, then check the game ends on the menu's value.
+        for (var i = 0; i < 20; i++)
+        {
+            Frame(frame);
+            link.Poll();
+            Thread.Sleep(5);
+        }
+
+        Assert.False(link.Get("A", true));
+    }
+
+    // F3: a game that sends "put" in a tight loop queues one piece of menu work per
+    // setting, not per line, so the newest value lands in the next frame.
+    [Fact]
+    public void A_flood_of_puts_applies_the_newest_value_in_one_frame()
+    {
+        var (app, frame, bridge) = Menu();
+        using var pipe = RawGame(protocol: "3");
+        Until(() => bridge.Connected, frame);
+        _ = DrainInBackground(pipe);
+
+        var flood = new StringBuilder();
+        for (var i = 0; i <= 20_000; i++) flood.Append(Wire.Line(Wire.Put, "Fov", (i % 1000).ToString(System.Globalization.CultureInfo.InvariantCulture))).Append('\n');
+        flood.Append(Wire.Line(Wire.Put, "Fov", "777")).Append('\n');
+        var bytes = Encoding.UTF8.GetBytes(flood.ToString());
+        // Synchronous on purpose: the test must stay on the thread that attached the menu (Attach mode).
+        pipe.Write(bytes, 0, bytes.Length);
+
+        // The pipe has no buffer: the menu's reader has taken every line once the write is done.
+        // With one queued piece of work per name the newest value lands in the next frame or two.
+        for (var i = 0; i < 3 && app.Settings.Fov != 777f; i++)
+        {
+            Frame(frame);
+            Thread.Sleep(20);
+        }
+
+        Assert.Equal(777f, app.Settings.Fov);
+    }
+
+    // F3: work that keeps queueing more work (or a flood from another thread) gets a time
+    // budget per frame instead of holding the frame until the queue is empty, which never happens.
+    [Fact]
+    public void Work_that_keeps_queueing_work_does_not_freeze_the_frame()
+    {
+        var (app, frame, _) = Menu();
+        var runs = 0;
+        var stop = false;
+        void Again(Settings settings)
+        {
+            runs++;
+            if (!Volatile.Read(ref stop)) app.Set(Again);
+        }
+
+        app.Set(Again);
+        var started = Environment.TickCount64;
+        Frame(frame); // returns: the old drain looped here forever
+        Frame(frame);
+        Assert.True(Environment.TickCount64 - started < 2000, "a frame took too long");
+        Assert.True(runs > 1);
+
+        Volatile.Write(ref stop, true);
+        Frame(frame); // the last queued run ends the chain before the menu closes
+    }
+
+    // F3: a game calling Note every frame shows a few toasts a second, the rest go to the log only.
+    [Fact]
+    public void A_flood_of_notes_is_limited_to_a_few_toasts()
+    {
+        var (app, frame, bridge) = Menu();
+        using var pipe = RawGame(protocol: "3");
+        Until(() => bridge.Connected, frame);
+        _ = DrainInBackground(pipe);
+        Laniakea.Host.Notifications.Clear();
+
+        var flood = new StringBuilder();
+        for (var i = 0; i < 200; i++) flood.Append(Wire.Line(Wire.Note, "Info", "note " + i)).Append('\n');
+        var bytes = Encoding.UTF8.GetBytes(flood.ToString());
+        pipe.Write(bytes, 0, bytes.Length); // synchronous: stay on the menu's thread
+        Until(() => app.Log.Entries.Count(line => line.Text.Contains("game note: note")) >= 200, frame);
+        for (var i = 0; i < 5; i++) Frame(frame);
+
+        Assert.InRange(Laniakea.Host.Notifications.Current.Count(text => text.StartsWith("note ", StringComparison.Ordinal)), 1, LaniakeaBridge.MaxNotesPerSecond * 2);
+    }
+
+    // F4: a game that doesn't Poll (a loading screen) while the menu connects, floods
+    // changes and goes away must still get MenuConnected and MenuLost, and each
+    // setting's newest value, even past the 10,000-callback limit.
+    [Fact]
+    public void A_game_that_pauses_Poll_still_gets_the_lifecycle_and_the_newest_values()
+    {
+        var (app, frame, _) = Menu();
+        using var link = LaniakeaLink.Connect(_name);
+        link.LogTraffic = true; // one Log callback per line: well past the limit
+        var events = new List<string>();
+        var lines = 0;
+        link.MenuConnected += () => events.Add("connected");
+        link.MenuLost += () => events.Add("lost");
+        link.Changed += (name, value) => events.Add(name + "=" + value);
+        link.Log += _ => lines++;
+
+        Until(() => link.Connected, frame); // no Poll: the callbacks wait
+        for (var i = 1; i <= 12_000; i++)
+        {
+            app.Set(s => s.Fov, i % 1000);
+            if (i % 200 == 0) Frame(frame);
+        }
+
+        app.Set(s => s.Fov, 555f);
+        var deadline = Environment.TickCount64 + 10_000;
+        while (Math.Abs(link.Get("Fov", -1f) - 555f) > 0.001f && Environment.TickCount64 < deadline)
+        {
+            Frame(frame);
+            Thread.Sleep(5);
+        }
+
+        app.Dispose(); // the menu goes: MenuLost
+        deadline = Environment.TickCount64 + 10_000;
+        while (link.Connected && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        Assert.False(link.Connected);
+
+        link.Poll();
+
+        Assert.Equal("connected", events.First(e => e is "connected" or "lost"));
+        Assert.Equal("lost", events.Last(e => e is "connected" or "lost"));
+        Assert.Equal("Fov=555", events.Last(e => e.StartsWith("Fov=", StringComparison.Ordinal)));
+        Assert.True(events.Count(e => e.StartsWith("Fov=", StringComparison.Ordinal)) < 100, "changes to one setting weren't coalesced");
+        Assert.True(lines > 0);
+    }
+
+    // Reads (and forgets) what the menu sends, so its queue never fills during a test about the other direction.
+    private static Task DrainInBackground(NamedPipeClientStream pipe) => Task.Run(async () =>
+    {
+        var buffer = new byte[4096];
+        try
+        {
+            while (await pipe.ReadAsync(buffer) > 0) { }
+        }
+        catch (Exception error) when (error is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            // The test ended.
+        }
+    });
+
     // ---- Helpers ----------------------------------------------------------
 
     private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(int queueSize = 4096)
@@ -368,11 +588,11 @@ public sealed class BridgeRobustnessTests : IDisposable
     }
 
     // A game that speaks the protocol by hand: says hello, then leaves the pipe to the test.
-    private NamedPipeClientStream RawGame()
+    private NamedPipeClientStream RawGame(string protocol = "2")
     {
         var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
         pipe.Connect(5000);
-        var hello = Encoding.UTF8.GetBytes(Wire.Line(Wire.Hello, "2", "0") + "\n");
+        var hello = Encoding.UTF8.GetBytes(Wire.Line(Wire.Hello, protocol, "0") + "\n");
         pipe.Write(hello, 0, hello.Length);
         pipe.Flush();
         return pipe;

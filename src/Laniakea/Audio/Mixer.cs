@@ -16,9 +16,10 @@ internal sealed class Mixer
     private readonly List<Voice> _voices = [];
     private int[] _sum = [];
 
-    private sealed class Voice(short[] samples, int channels, int rate)
+    private sealed class Voice(short[] samples, int channels, int rate, float gain)
     {
         public readonly short[] Samples = samples;
+        public readonly float Gain = gain;
         public readonly int Channels = Math.Max(1, channels);
         public readonly double Step = rate / (double)Rate;
         public double Position;
@@ -31,11 +32,12 @@ internal sealed class Mixer
 
     public int Voices => _voices.Count;
 
-    public void Add(short[] samples, int channels, int rate)
+    /// <param name="gain">The voice's volume, 0 to 1, applied as it is mixed (the clip itself is shared and never copied).</param>
+    public void Add(short[] samples, int channels, int rate, float gain = 1f)
     {
-        if (samples.Length == 0 || rate <= 0) return;
+        if (samples.Length == 0 || rate <= 0 || !(gain > 0f)) return;
         if (_voices.Count == MaxVoices) _voices.RemoveAt(0);
-        _voices.Add(new Voice(samples, channels, rate));
+        _voices.Add(new Voice(samples, channels, rate, Math.Min(gain, 1f)));
     }
 
     public void Clear() => _voices.Clear();
@@ -75,6 +77,6 @@ internal sealed class Mixer
     {
         var a = voice.Samples[at * voice.Channels + channel];
         var b = voice.Samples[next * voice.Channels + channel];
-        return (int)(a + (b - a) * t);
+        return (int)((a + (b - a) * t) * voice.Gain);
     }
 }

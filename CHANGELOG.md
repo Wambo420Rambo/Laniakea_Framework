@@ -3,6 +3,30 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.2.0 - 2026-12-11
+
+Reliability release for the bridge, saving and rendering.
+
+- Bridge: a setting changed again by its `OnChange` handler now reports the
+  value it ends on, the connect handshake's `ready` line survives a full queue,
+  and the menu warns when the game stops reading, with the number of dropped
+  presses. `Poll` coalesces changes per setting, each link has its own clamped
+  heartbeat, `link.Set` floods are coalesced, notes are capped at 5 per second,
+  and queued work runs on a frame budget. Past 10,000 pending callbacks, log
+  lines and presses are dropped before changes; lifecycle callbacks are never
+  dropped.
+- Robustness: `Dispose` joins its threads and is safe to call twice, settings
+  and configs are flushed before replacing the old file, configs named after a
+  Windows device save with a trailing `_`, and CI covers .NET Framework 4.8.
+- Performance: the source generator works once per compilation, sound sleeps
+  while silent and applies volume while mixing, and the overlay shaders ship
+  precompiled (no `Vortice.D3DCompiler` or `d3dcompiler_47.dll` needed).
+- Overlay: ImGui draw callbacks and the reset-render-state marker now run, and
+  a HUD panel with `FrameWhenClosed = false` no longer jumps when the menu
+  closes.
+- Compatibility: controls, popups, animations and buttons use their own menu's
+  context. No public API changed.
+
 ## 1.1.1 - 2026-12-11
 
 - Redo: Ctrl+Y (or Ctrl+Shift+Z) brings back what Ctrl+Z took back, reported

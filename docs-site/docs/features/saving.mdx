@@ -239,6 +239,10 @@ rename. Saved configs are files and keep working either way.
 
 - A failed write retries every 2 s; the JSON is built on the render thread
   and written on a background thread.
+- A save is flushed to disk before the old file is replaced, so a power loss
+  can't leave an empty file.
+- A config named after a Windows device (`con`, `nul`, `com1`, ...) gets a
+  trailing `_`, so it can be saved.
 - Values from a file, config or code go through each control's `Sanitize`,
   so a slider value is put back in range.
 - `AutoSave` is off by default: every start uses the class defaults. `AutoSave = true` turns the file on.

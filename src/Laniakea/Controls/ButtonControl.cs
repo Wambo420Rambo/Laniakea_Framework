@@ -31,16 +31,17 @@ internal sealed class ButtonControl(string text, bool besideLabel, bool confirm,
         }
 
         _armedUntil = 0;
-        Run(caption, member);
+        Run(caption, member, context.App);
         context.Changed(); // an action may change settings; save them
     }
 
     // ButtonPressed first: a handler can mark the press handled and skip the method.
-    internal static void Run(string caption, MemberBinding? member)
+    internal static void Run(string caption, MemberBinding? member, LaniakeaContext? app = null)
     {
+        app ??= LaniakeaContext.Current;
         try
         {
-            if (LaniakeaContext.Current.ButtonPressed is { } pressed)
+            if (app.ButtonPressed is { } pressed)
             {
                 var press = new ButtonPress(member?.Name ?? caption, caption);
                 pressed(press);
@@ -51,7 +52,7 @@ internal sealed class ButtonControl(string text, bool besideLabel, bool confirm,
         }
         catch (Exception error)
         {
-            Faults.Report(caption, error); // logged with its stack trace, shown, and the menu carries on
+            Faults.Report(app.Faults, caption, error); // logged with its stack trace, shown, and the menu carries on
         }
     }
 }

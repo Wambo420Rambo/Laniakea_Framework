@@ -31,6 +31,9 @@ public readonly partial struct ControlContext
 
     internal const float DisabledOpacity = 0.38f;
 
+    /// <summary>The app this control is drawn for, passed down explicitly (F11).</summary>
+    internal Host.LaniakeaContext App => _interaction?.Context ?? Host.LaniakeaContext.Current;
+
     /// <summary>The row's label (a wide control draws its own), or "" outside a row.</summary>
     public string Label => _row?.Label ?? "";
 
@@ -59,7 +62,7 @@ public readonly partial struct ControlContext
     public Vector2 Mouse => ImGui.GetIO().MousePos;
 
     // This row's id + a part's name, made once per app.
-    private string Join(string part) => Host.LaniakeaContext.Current.Id(Id, part);
+    private string Join(string part) => App.Id(Id, part);
 
     // ── Clicks ──────────────────────────────────────────────────────────
 
@@ -157,7 +160,7 @@ public readonly partial struct ControlContext
     internal void KeepKeyCapture() => _interaction.MarkCaptureDrawn();
 
     /// <summary>True while <paramref name="key"/> is held, anywhere in Windows.</summary>
-    public bool IsKeyDown(Key key) => Host.LaniakeaContext.Current.IsKeyDown(key);
+    public bool IsKeyDown(Key key) => App.IsKeyDown(key);
 
     /// <summary>The menu and panic keys. They can't be bound to settings.</summary>
     public bool IsReserved(Key key) => _interaction.IsReserved(key);

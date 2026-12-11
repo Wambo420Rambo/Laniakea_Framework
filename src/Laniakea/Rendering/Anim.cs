@@ -23,10 +23,14 @@ public static class Anim
     /// animates in on the first frame). A higher <paramref name="speed"/> is
     /// snappier; 0 uses the theme's <see cref="Theme.AnimationSpeed"/>.
     /// </summary>
-    public static float Toward(string id, float target, float speed = 0f)
+    public static float Toward(string id, float target, float speed = 0f) =>
+        Toward(Host.LaniakeaContext.Current, id, target, speed);
+
+    // The same, on an app given explicitly (a control's own app, F11).
+    internal static float Toward(Host.LaniakeaContext app, string id, float target, float speed = 0f)
     {
-        if (speed <= 0f) speed = Host.LaniakeaContext.Current.AnimationSpeed;
-        var values = Host.LaniakeaContext.Current.Animations;
+        if (speed <= 0f) speed = app.AnimationSpeed;
+        var values = app.Animations;
         if (!values.TryGetValue(id, out var value))
         {
             if (values.Count >= MaxAnimations) values.Clear();
@@ -43,9 +47,9 @@ public static class Anim
 
     /// <summary>0 to 1: how far the hover fade for <paramref name="context"/>'s control (or its <paramref name="part"/>) has come.</summary>
     public static float Hover(ControlContext context, bool hovered, string part = "") =>
-        Toward(Host.LaniakeaContext.Current.Id(context.Id, part.Length == 0 ? ".hover" : part + ".hover"), hovered ? 1f : 0f);
+        Toward(context.App, context.App.Id(context.Id, part.Length == 0 ? ".hover" : part + ".hover"), hovered ? 1f : 0f);
 
     /// <summary>0 to 1: the fade for a control that is pressed (or on): eases toward 1 while <paramref name="on"/>.</summary>
     public static float On(ControlContext context, bool on, string part = "") =>
-        Toward(Host.LaniakeaContext.Current.Id(context.Id, part.Length == 0 ? ".on" : part + ".on"), on ? 1f : 0f);
+        Toward(context.App, context.App.Id(context.Id, part.Length == 0 ? ".on" : part + ".on"), on ? 1f : 0f);
 }

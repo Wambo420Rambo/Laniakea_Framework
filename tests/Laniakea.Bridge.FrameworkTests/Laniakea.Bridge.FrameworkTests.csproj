@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The game side of the bridge on .NET Framework 4.8: the runtime closest to the
+    Mono that Unity mod loaders run, and one that ships with every Windows. The
+    menu here is a small fake that speaks the wire protocol, so this project needs
+    no .NET 10 menu. Unity's own Mono and IL2CPP still need the manual check in
+    docs-site (Bridge, "Checking a Unity build").
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Laniakea.Bridge.FrameworkTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Laniakea.Bridge\Laniakea.Bridge.csproj" />
+    <!-- The fake menu speaks the same wire format, from the same source. -->
+    <Compile Include="..\..\src\Laniakea.Bridge\Wire.cs" Link="Wire\Wire.cs" />
+    <Compile Include="..\..\src\Laniakea.Bridge\LineFramer.cs" Link="Wire\LineFramer.cs" />
+  </ItemGroup>
+
+</Project>
