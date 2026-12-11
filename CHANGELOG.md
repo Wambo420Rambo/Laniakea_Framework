@@ -3,6 +3,18 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.2.1 - 2026-12-11
+
+Patch release: 1.2.0 never reached nuget.org (a timing-sensitive test failed on
+the release runner), so 1.2.1 is the first published release with the 1.2 changes.
+
+- Tests: the open-menu allocation test takes the best of three measurements,
+  so a second ticking over in the sample's Uptime label can't fail it.
+- MockMemory sample: the hook loop runs at its real tick rate (1 ms timer
+  resolution and a steady clock instead of `Sleep(16)`), so the aimbot and the
+  ESP reach circle move smoothly instead of in ~32 jumps a second; no recoil
+  writes the stock recoil back when it is turned off.
+
 ## 1.2.0 - 2026-12-11
 
 Reliability release for the bridge, saving and rendering.

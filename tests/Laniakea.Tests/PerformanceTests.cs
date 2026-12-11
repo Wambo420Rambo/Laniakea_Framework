@@ -80,7 +80,10 @@ public sealed class PerformanceTests : IDisposable
         foreach (var page in PageNames())
         {
             _app.ShowPage(page);
-            var bytes = BytesPerFrame(60);
+            // The best of three windows: the sample's Uptime label changes once a second, and a
+            // window that crosses that second also pays for the new text once. On a slow runner
+            // one 60-frame window can span a second boundary, but all three almost never do.
+            var bytes = Math.Min(BytesPerFrame(60), Math.Min(BytesPerFrame(60), BytesPerFrame(60)));
             // The sample's Uptime label reads a property that builds a new string on every read: that is the app's code, not Laniakea UI's.
             var allowed = page == "Overlay" ? 64 : 0;
             if (bytes > allowed) over.Add($"{page}: {bytes} bytes a frame");

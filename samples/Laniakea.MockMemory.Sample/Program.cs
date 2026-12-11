@@ -40,10 +40,18 @@ if (settings.AttachOnStart) hook.Attach(settings.ProcessName);
 var running = true;
 var thread = new Thread(() =>
 {
+    // 1 ms timer resolution: otherwise Sleep(16) waits ~31 ms and a "60 /s" hook ticks ~32 times
+    // a second, so the aimbot moves the crosshair (and the reach circle) in visible jumps.
+    using var timer = TimerResolution.Fine();
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var next = 0.0;
     while (Volatile.Read(ref running))
     {
         hook.Tick();
-        Thread.Sleep(1000 / Math.Max(1, settings.TickRate));
+        next += 1000.0 / Math.Max(1, settings.TickRate);
+        var now = clock.Elapsed.TotalMilliseconds;
+        if (next < now) next = now; // fell behind (a slow tick): don't rush to catch up
+        else Thread.Sleep(Math.Max(1, (int)Math.Round(next - now)));
     }
 }) { IsBackground = true, Name = "Hook" };
 thread.Start();
