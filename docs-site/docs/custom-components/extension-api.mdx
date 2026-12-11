@@ -161,7 +161,7 @@ if (Keys.IsDown(Key.LeftShift)) step *= 10;
 
 | Member | Meaning |
 |---|---|
-| `Keys.IsDown(key)` | True while the key or mouse button is held, anywhere in Windows. Safe from any thread. |
+| `Keys.IsDown(key)` | True while the key or mouse button is held, anywhere in Windows; a tap that went down and up since the last look is reported as down once. Safe from any thread. |
 | `Keys.Name(key)` | The key's name as the menu shows it: "Mouse 4", "Left Shift", "None". Cached, no allocation. |
 | `new KeyWatcher(key)` | Watches one key. A key already held when it is created does not count. |
 | `watcher.Pressed()` | Call once per tick of your loop: true only on the tick the key goes down. |

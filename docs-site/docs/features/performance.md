@@ -88,6 +88,8 @@ latest one is, so stale data can be hidden. See
 | Sounds | Decoded on first play (or `Sound.Preload`), kept up to about 64 MB. |
 | Fonts | When the scale or theme sizes change, after a short pause. |
 | Saving | 500 ms after the last change, written on a background thread. |
+| Shaders | Never: the overlay's two shaders ship precompiled. |
+| Sound thread | Wakes only while a sound plays; silent, it sleeps until the next `Play`. |
 
 ## Trimming and Native AOT
 

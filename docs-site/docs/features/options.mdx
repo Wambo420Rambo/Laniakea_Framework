@@ -40,6 +40,7 @@ var options = new LaniakeaOptions
 | `Theme` | `Theme` | `Themes.Dark` | Colours and sizes. See [Themes](./themes.mdx). |
 | `LiveScale` | `bool` | `false` | `true`: the menu resizes while the UI-scale slider is dragged. |
 | `ShowInTaskbar` | `bool` | `false` | `true`: the overlay gets a taskbar button and an Alt+Tab entry, so users can find the app. `false`: neither (a tool window). |
+| `FlipModelSwapChain` | `bool` | `false` | Experimental. `true`: the overlay draws through a flip-model swap chain that DirectComposition puts on the window, so the compositor copies less each frame. Check that the overlay stays see-through and click-through on your machines before you ship with it. Ignored with `Attach`. |
 | `SingleInstance` | `bool` | `true` | A second copy of the app from the same folder doesn't start. `false`: every copy starts; they then share the settings and config files, so give each its own `SettingsFile` or `DataDirectory`. |
 
 ## Menu frame
