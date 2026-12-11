@@ -89,7 +89,7 @@ public sealed class PanelTests : IDisposable
     [Theory]
     [InlineData(1920, 1080)]
     [InlineData(2560, 1440)]
-    public void FrameWhenClosed_false_has_no_title_band_at_1080p_or_1440p(int width, int height)
+    public void FrameWhenClosed_false_hides_the_title_band_without_moving_the_content_at_1080p_or_1440p(int width, int height)
     {
         ImGui.GetIO().DisplaySize = new Vector2(width, height);
         var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
@@ -112,12 +112,13 @@ public sealed class PanelTests : IDisposable
         Fonts.UseBuiltIn(); // the app has its own font state
         Frame(frame);
         Frame(frame);
-        Assert.Equal(40f + new Theme().PanelPadding, cursor, 2); // no title band while closed
+        var closed = cursor;
+        Assert.Equal(40f + new Theme().PanelTitleHeight + 6f, closed, 2); // the band isn't drawn, but its space stays
 
         app.Visible = true;
         Frame(frame);
         Frame(frame);
-        Assert.Equal(40f + new Theme().PanelTitleHeight + 6f, cursor, 2); // the band returns with the menu
+        Assert.Equal(closed, cursor, 2); // opening the menu brings the band back; the HUD doesn't jump
         app.Dispose();
     }
 
