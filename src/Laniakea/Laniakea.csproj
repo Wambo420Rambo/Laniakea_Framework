@@ -73,6 +73,8 @@
     <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
     <!-- The overlay (Overlay/) draws with DX11 through Vortice. -->
     <PackageReference Include="Vortice.Direct3D11" Version="3.5.0" />
+    <!-- The opt-in flip-model swap chain (LaniakeaOptions.FlipModelSwapChain) is put on the window by DirectComposition. -->
+    <PackageReference Include="Vortice.DirectComposition" Version="3.5.0" />
     <!--
       Pictures (profile, [Picture], Theme background, GIFs) are read by
       StbImageSharp (Rendering/PictureDecoder.cs): pure C#, Unlicense or MIT.

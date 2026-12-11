@@ -36,10 +36,10 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
     public void Run()
     {
         Native.MakeDpiAware();
-        _window = new OverlayWindow(_options.Title, _options.EffectiveIdentity.WindowClassPrefix, _options.ShowInTaskbar);
+        _window = new OverlayWindow(_options.Title, _options.EffectiveIdentity.WindowClassPrefix, _options.ShowInTaskbar, _options.FlipModelSwapChain);
         _window.Destroyed += () => _closing = true;
         _window.Faulted = error => Faults.Report(Runtime.Context.Faults, "Overlay window", error);
-        _device = Dx11Device.Factory(_window.Handle, _window.Width, _window.Height);
+        _device = MakeDevice();
         _window.Resized += ResizeDevice; // the device can be remade (Recover), so not _device.Resize itself
         _window.Resized += (width, height) => ImGui.GetIO().DisplaySize = new(width, height);
 

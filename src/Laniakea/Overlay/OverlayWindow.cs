@@ -21,7 +21,8 @@ internal sealed partial class OverlayWindow : IDisposable
     private Rect _placed;
 
     /// <param name="taskbar">True: a taskbar button and an Alt+Tab entry (<see cref="LaniakeaOptions.ShowInTaskbar"/>); false: a tool window with neither.</param>
-    public OverlayWindow(string title, string? classPrefix = null, bool taskbar = false)
+    /// <param name="composition">True for a flip-model composition swap chain: the window gets no redirection bitmap (DirectComposition draws it).</param>
+    public OverlayWindow(string title, string? classPrefix = null, bool taskbar = false, bool composition = false)
     {
         _proc = Proc;
         _instance = GetModuleHandle(null);
@@ -51,7 +52,7 @@ internal sealed partial class OverlayWindow : IDisposable
         Height = GetSystemMetrics(SM_CYSCREEN);
         Screen = new Rect(0, 0, Width, Height);
         _placed = Screen;
-        Handle = CreateWindowExW(WS_EX_TOPMOST | (taskbar ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW), ClassName, title, WS_POPUP, 0, 0, Width, Height,
+        Handle = CreateWindowExW(WS_EX_TOPMOST | (taskbar ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW) | (composition ? WS_EX_NOREDIRECTIONBITMAP : 0), ClassName, title, WS_POPUP, 0, 0, Width, Height,
             IntPtr.Zero, IntPtr.Zero, _instance, IntPtr.Zero);
         if (Handle == IntPtr.Zero)
         {

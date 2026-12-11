@@ -440,6 +440,7 @@ Laniakea.LaniakeaOptions.DrawSidebar : System.Action<Laniakea.MenuShell> { get; 
 Laniakea.LaniakeaOptions.ErrorDialog : Laniakea.ErrorDialog { get; init; }
 Laniakea.LaniakeaOptions.ExcludeFromCapture : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.ExtraThemes : System.Collections.Generic.IReadOnlyDictionary<System.String, Laniakea.Theme> { get; init; }
+Laniakea.LaniakeaOptions.FlipModelSwapChain : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.Fonts : Laniakea.FontFiles { get; init; }
 Laniakea.LaniakeaOptions.Glyphs : Laniakea.Glyphs { get; init; }
 Laniakea.LaniakeaOptions.Identity : Laniakea.RuntimeIdentity { get; init; }

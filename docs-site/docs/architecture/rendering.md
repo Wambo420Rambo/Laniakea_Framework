@@ -41,6 +41,12 @@ After step 7 (or the idle wait) the loop starts again at step 1.
   posted work keep working) but nothing is presented.
 - An empty frame is presented once, not again and again.
 - A lost DX11 device is recreated; without a GPU, WARP is used.
+- The frame goes to the window through a classic one-buffer swap chain, or,
+  with `FlipModelSwapChain`, through a flip-model swap chain that
+  DirectComposition shows on the window (premultiplied alpha).
+- The two shaders ship precompiled: nothing is compiled when the overlay starts.
+- ImGui draw callbacks (`ImDrawList.AddCallback`) and ImGui's reset-render-state
+  marker run in order, between the draws around them.
 
 ## Inside one Laniakea UI frame
 
@@ -50,7 +56,7 @@ After step 7 (or the idle wait) the loop starts again at step 1.
 |---|---|---|
 | 1 | Panic key | Closes at once; works even while hidden or capturing. |
 | 2 | Target and menu key | Shows or hides the menu unless a key capture or text box is active. |
-| 3 | Mouse, posted work, `Frame` event | `menu.Set` calls from other threads are applied here. |
+| 3 | Mouse, posted work, `Frame` event | `menu.Set` calls from other threads are applied here, up to about 4 ms a frame; the rest waits for the next frame. |
 | 4 | Save tick, list rows, binds, hotkeys, config keys | |
 | 5 | Theme, fonts, tooltips, textures | Applied before any drawing. |
 | 6 | `OnDraw` | Into the **background** draw list, in screen pixels. |
@@ -217,7 +223,7 @@ rebuild the atlas before the next `ImGui.NewFrame()`, as the sample does. To
 close from that thread, call `menu.Dispose()`: it closes at once. `menu.Stop()`
 only asks, and the close happens in the next `frame.Draw()`.
 
-`ExcludeFromCapture` and `ShowInTaskbar` belong to Laniakea UI's own overlay window
+`ExcludeFromCapture`, `ShowInTaskbar` and `FlipModelSwapChain` belong to Laniakea UI's own overlay window
 and do nothing with `Attach`: the window is yours.
 
 ## See also

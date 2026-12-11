@@ -19,6 +19,7 @@ internal sealed partial class MenuRuntime
     public void Start()
     {
         Context.MakeCurrent();
+        Input.Keyboard.ForgetTaps(); // a key pressed before the menu started is no tap for it
         _pages?.Apply(_skin);
         _wantedScale = _skin.Scale;
         _wantedSizes = (_skin.Theme.TitleFontSize, _skin.Theme.BodyFontSize, _skin.Theme.CaptionFontSize);

@@ -29,7 +29,7 @@ All three always have the same version.
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The current version is **1.2.1**; use the same version on the menu and game side.
+The current version is **1.3.0**; use the same version on the menu and game side.
 :::
 
 ## 1. Install the template

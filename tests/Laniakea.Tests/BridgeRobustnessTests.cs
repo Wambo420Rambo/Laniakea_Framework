@@ -533,12 +533,18 @@ public sealed class BridgeRobustnessTests : IDisposable
         }
 
         app.Set(s => s.Fov, 555f);
+        // Wait until the game has 555 and keeps it: a resync after the flood can deliver 555
+        // before the older changes still on their way, so seeing it once isn't "caught up".
         var deadline = Environment.TickCount64 + 10_000;
-        while (Math.Abs(link.Get("Fov", -1f) - 555f) > 0.001f && Environment.TickCount64 < deadline)
+        var steady = 0;
+        while (steady < 40 && Environment.TickCount64 < deadline)
         {
             Frame(frame);
             Thread.Sleep(5);
+            steady = Math.Abs(link.Get("Fov", -1f) - 555f) < 0.001f ? steady + 1 : 0;
         }
+
+        Assert.True(steady >= 40, "the game never settled on the menu's last value");
 
         app.Dispose(); // the menu goes: MenuLost
         deadline = Environment.TickCount64 + 10_000;
@@ -549,7 +555,9 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.Equal("connected", events.First(e => e is "connected" or "lost"));
         Assert.Equal("lost", events.Last(e => e is "connected" or "lost"));
-        Assert.Equal("Fov=555", events.Last(e => e.StartsWith("Fov=", StringComparison.Ordinal)));
+        var fov = events.Where(e => e.StartsWith("Fov=", StringComparison.Ordinal)).ToList();
+        Assert.True(fov[^1] == "Fov=555",
+            $"the last Fov change was {fov[^1]}; the last events: {string.Join(" ", events.TakeLast(12))}");
         Assert.True(events.Count(e => e.StartsWith("Fov=", StringComparison.Ordinal)) < 100, "changes to one setting weren't coalesced");
         Assert.True(lines > 0);
     }

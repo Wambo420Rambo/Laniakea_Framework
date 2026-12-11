@@ -10,10 +10,11 @@ using Vortice.Mathematics;
 namespace Laniakea.Overlay;
 
 /// <summary>The DX11 device and the overlay window's swap chain.</summary>
-internal sealed class Dx11Device : IDisposable
+internal sealed partial class Dx11Device : IDisposable
 {
     private const Format BufferFormat = Format.R8G8B8A8_UNorm;
     private readonly IDXGISwapChain _swapChain;
+    private readonly Composition? _composition; // set with a flip-model composition swap chain
     private ID3D11RenderTargetView? _target;
 
     /// <summary>How Laniakea UI makes a device. Tests point it at WARP (or a failing factory); production uses <see cref="Create"/>.</summary>
@@ -26,6 +27,10 @@ internal sealed class Dx11Device : IDisposable
     /// </summary>
     internal static Dx11Device Create(IntPtr window, int width, int height) =>
         Create(window, width, height, static (handle, w, h, driver) => new Dx11Device(handle, w, h, driver));
+
+    /// <summary>Like <see cref="Create(IntPtr, int, int)"/>; <paramref name="flip"/> asks for a flip-model composition swap chain.</summary>
+    internal static Dx11Device Create(IntPtr window, int width, int height, bool flip) =>
+        Create(window, width, height, (handle, w, h, driver) => new Dx11Device(handle, w, h, driver, flip));
 
     /// <summary>The fallback, with a replaceable maker so a test can fail hardware without a broken GPU.</summary>
     internal static Dx11Device Create(IntPtr window, int width, int height,
@@ -46,7 +51,12 @@ internal sealed class Dx11Device : IDisposable
     }
 
     /// <param name="driverType">The D3D11 driver to use: hardware in production, WARP for headless/GPU-less tests.</param>
-    public Dx11Device(IntPtr window, int width, int height, DriverType driverType)
+    /// <param name="flip">
+    /// True: a flip-model swap chain shown through DirectComposition (premultiplied alpha,
+    /// see <see cref="LaniakeaOptions.FlipModelSwapChain"/>). The window must have been made
+    /// with WS_EX_NOREDIRECTIONBITMAP. False: the classic one-buffer Discard swap chain.
+    /// </param>
+    public Dx11Device(IntPtr window, int width, int height, DriverType driverType, bool flip = false)
     {
         Driver = driverType;
         D3D11.D3D11CreateDevice(null, driverType, DeviceCreationFlags.None,
@@ -58,6 +68,13 @@ internal sealed class Dx11Device : IDisposable
         using var dxgiDevice = Device.QueryInterface<IDXGIDevice>();
         using var adapter = dxgiDevice.GetParent<IDXGIAdapter>();
         using var factory = adapter.GetParent<IDXGIFactory>();
+        if (flip)
+        {
+            (_swapChain, _composition) = CreateComposition(dxgiDevice, factory, window, width, height);
+            CreateTarget();
+            return;
+        }
+
         _swapChain = factory.CreateSwapChain(Device, new SwapChainDescription
         {
             BufferCount = 1,
@@ -74,6 +91,9 @@ internal sealed class Dx11Device : IDisposable
 
     public ID3D11Device Device { get; }
 
+    /// <summary>True with a flip-model composition swap chain.</summary>
+    public bool Flip => _composition is not null;
+
     /// <summary>The driver this device was made with (hardware, or WARP after the fallback).</summary>
     public DriverType Driver { get; }
 
@@ -88,7 +108,7 @@ internal sealed class Dx11Device : IDisposable
         Context.UnsetRenderTargets();
         _target?.Dispose();
         _target = null;
-        _swapChain.ResizeBuffers(1, width, height, BufferFormat, SwapChainFlags.None).CheckError();
+        _swapChain.ResizeBuffers(0, width, height, BufferFormat, SwapChainFlags.None).CheckError(); // 0: keep the buffer count
         CreateTarget();
     }
 
@@ -111,6 +131,7 @@ internal sealed class Dx11Device : IDisposable
     public void Dispose()
     {
         _target?.Dispose();
+        _composition?.Dispose();
         _swapChain.Dispose();
         Context.ClearState();
         Context.Flush();

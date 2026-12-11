@@ -18,6 +18,7 @@ using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
     ConfigsPage  = true,     // Settings > Configs: named configs and share codes
     ThemePage    = true,     // Settings > Theme: presets, accent, background, scale
     ThemesFolder = "themes", // theme files (ember.json, frost.json) and the theme editor
+    FlipModelSwapChain = args.Contains("--flip"), // experimental: the flip-model swap chain
     // Glyphs = Glyphs.LatinExtended | Glyphs.Cyrillic, // more scripts for Translate or your labels
 
     Theme    = SampleTheme.Value, // bigger than the default, see SampleTheme.cs

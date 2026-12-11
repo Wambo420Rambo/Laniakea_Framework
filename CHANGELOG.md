@@ -3,6 +3,22 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.3.0 - 2026-12-11
+
+The first release on nuget.org since 1.0.1: it carries everything from 1.1.x,
+1.2.0 and 1.2.1 below (none of those reached nuget.org), plus:
+
+- New, experimental: `LaniakeaOptions.FlipModelSwapChain`. Laniakea UI's own
+  overlay draws through a flip-model swap chain that DirectComposition puts on
+  the window (premultiplied alpha), so the compositor copies less each frame.
+  Off by default; the sample turns it on with `--flip`. New dependency:
+  Vortice.DirectComposition 3.5.0 (MIT).
+- Hotkeys, binds and config keys: a key tapped between two frames (down and up
+  before the next frame) now counts instead of being missed. `Keys.IsDown`
+  reports such a tap as down once.
+- Tests: the bridge's pause-Poll test waits until the game has settled on the
+  menu's last value, so a slow runner can't fail it.
+
 ## 1.2.1 - 2026-12-11
 
 Patch release: 1.2.0 never reached nuget.org (a timing-sensitive test failed on
