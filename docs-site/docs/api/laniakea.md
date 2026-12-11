@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 979 | 922 | 57 | 0 |
+| 106 | 106 | 980 | 923 | 57 | 0 |
 
 ## Types
 
@@ -2754,6 +2754,14 @@ your program owns its window.
 More themes for the Theme page's list, by name, next to Laniakea UI's presets.
 Build them in code (`Themes.Dark with { ... }`) or ship JSON files in
 `ThemesFolder` instead.
+
+#### `public bool FlipModelSwapChain { get; init; }`
+
+Experimental, false by default. True: Laniakea UI's own overlay draws through a
+flip-model swap chain that DirectComposition puts on the window, instead of the
+classic one: the compositor copies less each frame. Check on your machines that
+the overlay stays see-through and click-through before you ship with it.
+Ignored with `Attach`.
 
 #### `public Laniakea.FontFiles Fonts { get; init; }`
 

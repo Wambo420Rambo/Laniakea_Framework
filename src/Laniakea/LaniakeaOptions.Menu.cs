@@ -81,6 +81,15 @@ public sealed partial class LaniakeaOptions
     /// </summary>
     public bool ShowInTaskbar { get; init; }
 
+    /// <summary>
+    /// Experimental, false by default. True: Laniakea UI's own overlay draws through a
+    /// flip-model swap chain that DirectComposition puts on the window, instead of the
+    /// classic one: the compositor copies less each frame. Check on your machines that
+    /// the overlay stays see-through and click-through before you ship with it.
+    /// Ignored with <see cref="LaniakeaApp{TSettings}.Attach"/>.
+    /// </summary>
+    public bool FlipModelSwapChain { get; init; }
+
     private void ValidateMenu()
     {
         if (DrawSidebar is not null && DrawLayout is not null)

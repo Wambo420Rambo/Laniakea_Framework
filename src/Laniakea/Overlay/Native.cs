@@ -13,6 +13,7 @@ internal static partial class Native
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_APPWINDOW = 0x00040000;
     public const int WS_EX_LAYERED = 0x00080000;
+    public const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
     public const int GWL_EXSTYLE = -20;
     public const int SM_CXSCREEN = 0;
     public const int SM_CYSCREEN = 1;

@@ -63,6 +63,6 @@ inside the ImGui.NET package. Full text: `LICENSES/DearImGui-MIT.txt`.
 | Package | License | Text |
 |---|---|---|
 | ImGui.NET 1.91.6.1 (Eric Mellino and contributors) | MIT | `LICENSES/ImGui.NET-MIT.txt` |
-| Vortice.Direct3D11 3.5.0 (Amer Koleci and contributors) | MIT | `LICENSES/Vortice.Windows-MIT.txt` |
+| Vortice.Direct3D11 / Vortice.DirectComposition 3.5.0 (Amer Koleci and contributors) | MIT | `LICENSES/Vortice.Windows-MIT.txt` |
 | StbImageSharp 2.30.16 | Unlicense OR MIT (used under the Unlicense) | none required |
 | NVorbis 0.10.5 (Andrew Ward) | MIT | `LICENSES/NVorbis-MIT.txt` |
