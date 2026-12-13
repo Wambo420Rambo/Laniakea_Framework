@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 980 | 923 | 57 | 0 |
+| 106 | 106 | 982 | 925 | 57 | 0 |
 
 ## Types
 
@@ -2213,6 +2213,12 @@ Raised once in `Start`, after the settings file was read (or there was none).
 
 The app's log: Info, Warn and Error lines, kept in memory, on the Log page and in a file if asked (see `LogPage`).
 
+#### `public Laniakea.ScreenCorner NotificationCorner { get; set; }`
+
+Where notifications show: `NotificationCorner` until you set another
+corner, which shows from the next frame, without a restart. From any thread. With the Theme page it
+sets the page's own "Corner" choice, as if the user had picked it.
+
 #### `public Laniakea.LaniakeaBridge OpenBridge(string name)`
 
 Opens a link a mod inside the game connects to with
@@ -2384,6 +2390,16 @@ the Theme page then saves the accent that is showing.
 
 ```csharp
 menu.Watch(s => s.Accent, colour => menu.Theme = MyTheme.WithAccent(colour));
+```
+
+#### `public Func<string, string> Translate { get; set; }`
+
+The translation of the text the menu draws: `Translate` until you set
+another one (or `null` for none). The menu draws the new language from the next frame, without
+a restart; earlier translations are forgotten. From any thread.
+
+```csharp
+menu.Watch(s => s.Language, lang => menu.Translate = Lang.For(lang));
 ```
 
 #### `public long Version { get; }`
@@ -2833,7 +2849,8 @@ MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices)
 
 #### `public Laniakea.ScreenCorner NotificationCorner { get; init; }`
 
-Where notifications show. Bottom right by default. A start value, like `Notifications`.
+Where notifications show. Bottom right by default. A start value, like `Notifications`;
+`menu.NotificationCorner` changes it while the menu runs.
 
 #### `public float NotificationSeconds { get; init; }`
 
@@ -2994,6 +3011,7 @@ Translates the text the menu draws: the built-in Configs and Theme pages,
 buttons, notices, and your own labels too. Called with the English (or
 your) text; return the translation, or `null` to keep it. Each text
 is asked for once and remembered, so a lookup in a dictionary is enough.
+`menu.Translate` switches the language while the menu runs, without a restart.
 Text you draw on the game (`Painter.TextAt`), text being typed and
 Windows message boxes are not translated. An exception counts as `null`.
 

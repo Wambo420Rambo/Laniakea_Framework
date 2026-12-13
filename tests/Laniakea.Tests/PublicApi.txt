@@ -367,6 +367,7 @@ Laniakea.LaniakeaApp<TSettings>.EnableIf<TValue>(System.Linq.Expressions.Express
 Laniakea.LaniakeaApp<TSettings>.Error : System.Exception { get; }
 Laniakea.LaniakeaApp<TSettings>.IsRunning : System.Boolean { get; }
 Laniakea.LaniakeaApp<TSettings>.Log : Laniakea.LaniakeaLog { get; }
+Laniakea.LaniakeaApp<TSettings>.NotificationCorner : Laniakea.ScreenCorner { get; set; }
 Laniakea.LaniakeaApp<TSettings>.OpenBridge(System.String name) -> Laniakea.LaniakeaBridge
 Laniakea.LaniakeaApp<TSettings>.OpenBridge(System.String name, System.String pipePrefix) -> Laniakea.LaniakeaBridge
 Laniakea.LaniakeaApp<TSettings>.Pages : Laniakea.PageList { get; }
@@ -385,6 +386,7 @@ Laniakea.LaniakeaApp<TSettings>.Snapshot() -> TSettings
 Laniakea.LaniakeaApp<TSettings>.Start() -> System.Void
 Laniakea.LaniakeaApp<TSettings>.Stop() -> System.Void
 Laniakea.LaniakeaApp<TSettings>.Theme : Laniakea.Theme { get; set; }
+Laniakea.LaniakeaApp<TSettings>.Translate : System.Func<System.String, System.String> { get; set; }
 Laniakea.LaniakeaApp<TSettings>.Version : System.Int64 { get; }
 Laniakea.LaniakeaApp<TSettings>.Visible : System.Boolean { get; set; }
 Laniakea.LaniakeaApp<TSettings>.Watch(System.String member, System.Action<System.Object> handler) -> System.IDisposable

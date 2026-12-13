@@ -77,6 +77,8 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         setup.Context.FallbackFolder = options.StorageFallbackFolder;
         // On both paths: an app without the Configs and Theme pages translates too.
         setup.Context.Translate = options.Translate;
+        // The start corner; LaniakeaApp.NotificationCorner changes it later (without the Theme page).
+        setup.Context.Notices.Corner = options.NotificationCorner;
     }
 
     /// <summary>Why a saved row's value can't be written (no generated JSON metadata for its type), or null.</summary>
