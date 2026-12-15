@@ -1,0 +1,43 @@
+---
+title: Made with Laniakea UI
+description: See how CloverMod and Bloodshed Mod Menu use custom layouts and Laniakea.Bridge with BepInEx.
+---
+
+# Made with Laniakea UI
+
+[CloverMod](#clovermod-for-cloverpit) looks like a terminal. [Bloodshed Mod Menu](#bloodshed-mod-menu) opens like a book. Both use `LaniakeaOptions.DrawLayout` to decide where the pages and controls go. A BepInEx plugin sends live values from each game to a separate .NET 10 overlay through [Laniakea.Bridge](../bridge/overview.mdx).
+
+The previews below show the menus with sample run data.
+
+## CloverMod for CloverPit
+
+[Source on GitHub](https://github.com/Wambo420Rambo/Clover_Mod) · [Latest release](https://github.com/Wambo420Rambo/Clover_Mod/releases/latest)
+
+![CloverMod’s Charms tab shows the equipped charm, a filter and the current coins, tickets and spins.](/img/made-with/clovermod.png)
+
+Select a charm to see whether it is equipped or in a drawer. Switch to **Symbols** to adjust the odds on the reels. The status bar stays in place so you can still see the current run.
+
+- [PitLayout.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Layout/PitLayout.cs) draws the header, navigation and status bar around the active page.
+- [GameArt.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Art/GameArt.cs) loads the sprites and PerfectDOSVGA437 font that the BepInEx 5 Mono plugin exports from the player’s CloverPit installation.
+- [Program.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Program.cs) connects the overlay to the plugin. If the overlay is unavailable, **M** opens the built-in Unity IMGUI menu.
+
+## Bloodshed Mod Menu
+
+[Source on GitHub](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) · [Latest release](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/releases/latest)
+
+![The Codex of the Cult dashboard shows a chapter wheel, the hunter’s card, health and XP bars, and a graph of kills per minute.](/img/made-with/bloodshed.png)
+
+Press **M** to open the *Codex of the Cult*. Select one of seven chapters on the ritual circle. The book turns to the selected chapter while the hunter’s card stays visible.
+
+- [CodexLayout.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Codex/CodexLayout.cs) draws the circle, the two facing pages and the page turn.
+- [Settings.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Settings.cs) assigns each section to the left or right page. The dashboard uses [custom controls](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/tree/master/Menu/Controls) for meters and the graph.
+- [Program.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Program.cs) opens the bridge named `Bloodshed`. The BepInEx 6 IL2CPP plugin runs inside the game and sends the overlay values such as health and XP.
+
+## Add your menu
+
+Open an issue or pull request on [GitHub](https://github.com/Wambo420Rambo/Laniakea_Framework) with a screenshot and a link to your project.
+
+## See also
+
+- [Samples](./samples.mdx) lists the programs you can run from this repository.
+- [Build a Unity mod with BepInEx](./bepinex.mdx) walks through the bridge setup.
