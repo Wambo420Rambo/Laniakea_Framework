@@ -7,7 +7,8 @@
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
 [Samples](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/samples) ·
-[Custom](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) ·
+[Custom layouts](https://wambo420rambo.github.io/Laniakea_Framework/features/custom-layouts) ·
+[Made with Laniakea UI](#made-with-laniakea-ui) ·
 [API reference](https://wambo420rambo.github.io/Laniakea_Framework/api/laniakea)
 
 > [!WARNING]
@@ -33,14 +34,16 @@ Two complete menus with their source, and a live copy of each in the browser.
 
 ## Made with Laniakea UI
 
-Both mods use `Laniakea.Bridge` to send live values from a BepInEx plugin to a separate overlay. Each draws its own layout. The previews use sample data.
+In CloverPit you pick a tab on a terminal. In Bloodshed you turn the pages of a book.
+Both mods use `DrawLayout` for navigation and `Laniakea.Bridge` for live game data.
+The previews show sample runs.
 
 | [CloverMod for CloverPit](https://github.com/Wambo420Rambo/Clover_Mod) | [Bloodshed Mod Menu · Codex of the Cult](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) |
 |:---:|:---:|
 | [![CloverMod charm browser with the equipped charm selected](docs-site/static/img/made-with/clovermod.png)](https://github.com/Wambo420Rambo/Clover_Mod) | [![The Codex dashboard with a chapter wheel and a graph of kills per minute](docs-site/static/img/made-with/bloodshed.png)](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) |
-| BepInEx 5 · Mono<br>Browse charms in a terminal drawn with CloverPit’s sprites and font. | BepInEx 6 · IL2CPP<br>Turn the pages of a book with a custom chapter wheel and live stats. |
+| BepInEx 5 · Mono<br>[Terminal layout](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Layout/PitLayout.cs) · [Tab preview](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/docs/images/clovermod.gif) | BepInEx 6 · IL2CPP<br>[Book layout](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Codex/CodexLayout.cs) · [Page turn preview](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/docs/images/codex.gif) |
 
-[Explore both layouts and their source code](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/made-with).
+[How both mods draw their menus](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/made-with)
 
 ## Install
 

@@ -5,32 +5,34 @@ description: See how CloverMod and Bloodshed Mod Menu use custom layouts and Lan
 
 # Made with Laniakea UI
 
-[CloverMod](#clovermod-for-cloverpit) looks like a terminal. [Bloodshed Mod Menu](#bloodshed-mod-menu) opens like a book. Both use `LaniakeaOptions.DrawLayout` to decide where the pages and controls go. A BepInEx plugin sends live values from each game to a separate .NET 10 overlay through [Laniakea.Bridge](../bridge/overview.mdx).
+Click a tab in [CloverMod](#clovermod-for-cloverpit) or a numeral on the chapter wheel in [Bloodshed](#bloodshed-mod-menu). Both menus call `shell.Open(page)` to change the active page. Each uses [`DrawLayout`](../features/custom-layouts.mdx) to draw its own navigation and choose where `shell.DrawPage` places the controls.
 
-The previews below show the menus with sample run data.
+In both mods, a BepInEx plugin sends game data to a separate .NET 10 overlay through [Laniakea.Bridge](../bridge/overview.mdx). The previews use sample values.
 
 ## CloverMod for CloverPit
 
-[Source on GitHub](https://github.com/Wambo420Rambo/Clover_Mod) · [Latest release](https://github.com/Wambo420Rambo/Clover_Mod/releases/latest)
+[Source on GitHub](https://github.com/Wambo420Rambo/Clover_Mod) · [Watch the tabs change](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/docs/images/clovermod.gif) · [Latest release](https://github.com/Wambo420Rambo/Clover_Mod/releases/latest)
 
 ![CloverMod’s Charms tab shows the equipped charm, a filter and the current coins, tickets and spins.](/img/made-with/clovermod.png)
 
-Select a charm to see whether it is equipped or in a drawer. Switch to **Symbols** to adjust the odds on the reels. The status bar stays in place so you can still see the current run.
+Switch from **Charms** to **Symbols** and the charm list gives way to two columns of symbol settings. Your coins, tickets and spins stay in place because the status bar sits outside the page.
 
-- [PitLayout.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Layout/PitLayout.cs) draws the header, navigation and status bar around the active page.
+- [PitLayout.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Layout/PitLayout.cs) draws the header and status bar, then passes the space below them to `shell.DrawPage(page)`.
+- [Lists.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Controls/Lists.cs) implements the charm browser. Scroll over the list to move through the charms while the rest of the page stays put.
 - [GameArt.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Art/GameArt.cs) loads the sprites and PerfectDOSVGA437 font that the BepInEx 5 Mono plugin exports from the player’s CloverPit installation.
 - [Program.cs](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Program.cs) connects the overlay to the plugin. If the overlay is unavailable, **M** opens the built-in Unity IMGUI menu.
 
 ## Bloodshed Mod Menu
 
-[Source on GitHub](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) · [Latest release](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/releases/latest)
+[Source on GitHub](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) · [Watch the page turn](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/docs/images/codex.gif) · [Latest release](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/releases/latest)
 
 ![The Codex of the Cult dashboard shows a chapter wheel, the hunter’s card, health and XP bars, and a graph of kills per minute.](/img/made-with/bloodshed.png)
 
-Press **M** to open the *Codex of the Cult*. Select one of seven chapters on the ritual circle. The book turns to the selected chapter while the hunter’s card stays visible.
+The *Codex of the Cult* has seven chapters. Each pair of facing pages is one Laniakea page with two columns. The hunter’s card stays next to the book as you turn the pages.
 
 - [CodexLayout.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Codex/CodexLayout.cs) draws the circle, the two facing pages and the page turn.
-- [Settings.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Settings.cs) assigns each section to the left or right page. The dashboard uses [custom controls](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/tree/master/Menu/Controls) for meters and the graph.
+- [Settings.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Settings.cs) puts the run stats on the left and uses `Column = 1` for the active rites on the right.
+- [BloodMeter.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Controls/BloodMeter.cs) draws the health and XP bars. [BloodGraph.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Controls/BloodGraph.cs) plots kills per minute.
 - [Program.cs](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Program.cs) opens the bridge named `Bloodshed`. The BepInEx 6 IL2CPP plugin runs inside the game and sends the overlay values such as health and XP.
 
 ## Add your menu
