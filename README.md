@@ -7,7 +7,8 @@
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
 [Samples](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/samples) ·
-[Custom](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) ·
+[Custom layouts](https://wambo420rambo.github.io/Laniakea_Framework/features/custom-layouts) ·
+[Made with Laniakea UI](#made-with-laniakea-ui) ·
 [API reference](https://wambo420rambo.github.io/Laniakea_Framework/api/laniakea)
 
 > [!WARNING]
@@ -30,6 +31,19 @@ Two complete menus with their source, and a live copy of each in the browser.
 | [Custom menu: Astra](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) | [Complex menu: Wayfinder](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder) |
 |:---:|:---:|
 | [![Astra: the Overview page, with the character between navigation and cards](docs-site/static/img/samples/customization-astra.png)](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra) | [![Wayfinder: the World and HUD page with its live preview](docs-site/static/img/samples/customization-wayfinder.png)](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder) |
+
+## Made with Laniakea UI
+
+In CloverPit you pick a tab on a terminal. In Bloodshed you turn the pages of a book.
+Both mods use `DrawLayout` for navigation and `Laniakea.Bridge` for live game data.
+The previews show sample runs.
+
+| [CloverMod for CloverPit](https://github.com/Wambo420Rambo/Clover_Mod) | [Bloodshed Mod Menu · Codex of the Cult](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) |
+|:---:|:---:|
+| [![CloverMod charm browser with the equipped charm selected](docs-site/static/img/made-with/clovermod.png)](https://github.com/Wambo420Rambo/Clover_Mod) | [![The Codex dashboard with a chapter wheel and a graph of kills per minute](docs-site/static/img/made-with/bloodshed.png)](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu) |
+| BepInEx 5 · Mono<br>[Terminal layout](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/Menu/Layout/PitLayout.cs) · [Tab preview](https://github.com/Wambo420Rambo/Clover_Mod/blob/main/docs/images/clovermod.gif) | BepInEx 6 · IL2CPP<br>[Book layout](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/Menu/Codex/CodexLayout.cs) · [Page turn preview](https://github.com/Wambo420Rambo/Bloodshed_Mod_Menu/blob/master/docs/images/codex.gif) |
+
+[How both mods draw their menus](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/made-with)
 
 ## Install
 

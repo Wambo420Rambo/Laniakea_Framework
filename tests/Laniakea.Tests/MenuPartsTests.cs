@@ -130,6 +130,57 @@ public sealed class MenuPartsTests : IDisposable
     }
 
     [Fact]
+    public void The_notification_corner_changes_while_the_menu_runs()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = NewTitle(), ErrorDialog = ErrorDialog.Never, NotificationCorner = ScreenCorner.TopLeft,
+        });
+        app.NotificationCorner = ScreenCorner.BottomLeft; // before Run: kept when the menu starts
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        var notices = app.Runtime!.Context.Notices;
+        Assert.Equal(ScreenCorner.BottomLeft, notices.Corner);
+
+        app.NotificationCorner = ScreenCorner.TopRight; // while running: from the next frame
+        Frame(frame);
+        Assert.Equal(ScreenCorner.TopRight, notices.Corner);
+        Assert.Equal(ScreenCorner.TopRight, app.NotificationCorner);
+        Assert.Throws<ArgumentOutOfRangeException>(() => app.NotificationCorner = (ScreenCorner)9);
+    }
+
+    [Fact]
+    public void With_the_Theme_page_the_notification_corner_from_code_is_the_pages_choice()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = NewTitle(), ErrorDialog = ErrorDialog.Never, ThemePage = true,
+        });
+        app.NotificationCorner = ScreenCorner.TopLeft;
+        Assert.Equal(ScreenCorner.TopLeft, app.Setup.Pages!.NotificationCorner);
+        app.Setup.Pages.Apply(app.Setup.Skin); // the page applies its choice to the current context's notices
+        Assert.Equal(ScreenCorner.TopLeft, Notifications.Corner);
+    }
+
+    [Fact]
+    public void The_translation_changes_while_the_menu_runs_and_forgets_the_old_one()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = NewTitle(), ErrorDialog = ErrorDialog.Never, Translate = text => text == "Save" ? "Speichern" : null,
+        });
+        var context = app.Setup.Context;
+        Assert.Equal("Speichern", context.Tr("Save"));
+
+        app.Translate = text => text == "Save" ? "Guardar" : null;
+        Assert.Equal("Guardar", context.Tr("Save"));
+        app.Translate = null;
+        Assert.Equal("Save", context.Tr("Save"));
+        Assert.Null(app.Translate);
+    }
+
+    [Fact]
     public void The_options_are_the_Theme_pages_start_values_and_its_reset_goes_back_to_them()
     {
         using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions

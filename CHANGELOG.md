@@ -3,6 +3,12 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## 1.3.1 - 2026-12-13
+
+- New: `menu.Translate` and `menu.NotificationCorner` change the translation
+  and the notification corner while the menu runs, from any thread, without a
+  restart. Until now both were `LaniakeaOptions` start values only.
+
 ## 1.3.0 - 2026-12-11
 
 The first release on nuget.org since 1.0.1: it carries everything from 1.1.x,

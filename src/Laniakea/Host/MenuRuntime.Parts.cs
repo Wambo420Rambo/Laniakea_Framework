@@ -6,11 +6,11 @@ namespace Laniakea.Host;
 internal sealed partial class MenuRuntime
 {
     // Without Laniakea UI's pages the developer's start values are the values (the Theme page would apply its own every frame).
+    // The corner is set once in MenuSetup instead, so LaniakeaApp.NotificationCorner set before Run is kept.
     private void ApplyStartValues()
     {
         var notices = Context.Notices;
         notices.Enabled = _options.Notifications;
-        notices.Corner = _options.NotificationCorner;
         notices.Seconds = _options.NotificationSeconds;
         _skin.Scale = _options.UiScale / 100f;
     }

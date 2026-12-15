@@ -16,9 +16,11 @@ export default function ShowcasePage() {
           Below the menu is the C# that builds the page you have open.
         </p>
         <p>
-          To learn from complete samples with their whole source, see{' '}
+          Try the sample menus in{' '}
           <Link to="/getting-started/sample-astra">Astra</Link> and{' '}
-          <Link to="/getting-started/sample-wayfinder">Wayfinder</Link>.
+          <Link to="/getting-started/sample-wayfinder">Wayfinder</Link>, or
+          see how <Link to="/getting-started/made-with">CloverMod and Bloodshed Mod Menu</Link>{' '}
+          draw their own layouts.
         </p>
         <Showcase />
       </main>

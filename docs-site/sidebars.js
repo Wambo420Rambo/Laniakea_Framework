@@ -8,7 +8,7 @@ const sidebars = {
       type: 'category',
       label: 'Getting started',
       collapsed: false,
-      items: ['getting-started/installation', 'getting-started/first-menu', 'getting-started/faq', 'getting-started/bepinex', 'getting-started/samples', 'getting-started/sample-astra', 'getting-started/sample-wayfinder'],
+      items: ['getting-started/installation', 'getting-started/first-menu', 'getting-started/faq', 'getting-started/bepinex', 'getting-started/samples', 'getting-started/made-with', 'getting-started/sample-astra', 'getting-started/sample-wayfinder'],
     },
     {
       type: 'category',

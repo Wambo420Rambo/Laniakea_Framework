@@ -47,7 +47,10 @@ public sealed partial class LaniakeaOptions
     /// </summary>
     public bool Notifications { get; init; } = true;
 
-    /// <summary>Where notifications show. Bottom right by default. A start value, like <see cref="Notifications"/>.</summary>
+    /// <summary>
+    /// Where notifications show. Bottom right by default. A start value, like <see cref="Notifications"/>;
+    /// <c>menu.NotificationCorner</c> changes it while the menu runs.
+    /// </summary>
     public ScreenCorner NotificationCorner { get; init; } = ScreenCorner.BottomRight;
 
     /// <summary>How long each notification stays, in seconds (0.5 to 60). 3.5 by default. A start value, like <see cref="Notifications"/>.</summary>

@@ -80,7 +80,7 @@ is saved and wins, and "Reset theme" goes back to them.
 |---|---|---|---|
 | `UiScale` | `int` | `100` | The menu's size in percent, 50–200. The menu already grows with the screen's resolution and Windows' scaling. The Theme page's slider offers 80–150 %. |
 | `Notifications` | `bool` | `true` | `false`: only errors show. |
-| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). |
+| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). `menu.NotificationCorner` changes it while the menu runs. |
 | `NotificationSeconds` | `float` | `3.5` | How long each notification stays, 0.5–60. |
 | `Watermark` | `bool` | `false` | A small bar with the title, FPS and time. |
 
@@ -182,6 +182,19 @@ var options = new LaniakeaOptions
 - A translation in another script needs that script in `Glyphs`, or its
   letters show as boxes. German, French, Spanish and the other Western
   European languages need nothing.
+
+### Switching the language while the menu runs
+
+Set `menu.Translate`, from any thread. The menu draws the new language from the
+next frame, without a restart, and forgets the old translations:
+
+```csharp
+menu.Watch(s => s.Language, lang => menu.Translate = text => Lang.Translate(lang, text));
+```
+
+- `null` turns translating off.
+- The new language's script must already be in `Glyphs`: the fonts are baked
+  at start-up.
 
 ## Scripts and fonts
 
