@@ -17,6 +17,7 @@ internal static partial class Native
     public const int GWL_EXSTYLE = -20;
     public const int SM_CXSCREEN = 0;
     public const int SM_CYSCREEN = 1;
+    public const int SM_SWAPBUTTON = 23;
     public const int SW_SHOW = 5;
     public const uint PM_REMOVE = 1;
     public const uint CS_HREDRAW = 2, CS_VREDRAW = 1;
@@ -111,6 +112,9 @@ internal static partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int virtualKey);
 
     [LibraryImport("user32.dll")]
     public static partial IntPtr SetCapture(IntPtr window);

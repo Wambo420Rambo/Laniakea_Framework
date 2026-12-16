@@ -39,6 +39,7 @@ internal sealed class InputHandler(IntPtr window, bool keyboardNavigation = fals
             ApplyCursor(io, cursor);
         }
 
+        _mouse.Reconcile(IsMouseButtonDown, io.AddMouseButtonEvent, GetForegroundWindow() == window);
         return _mouse.Active || io.WantCaptureMouse;
     }
 
@@ -103,6 +104,22 @@ internal sealed class InputHandler(IntPtr window, bool keyboardNavigation = fals
         }
 
         return false;
+    }
+
+    private static bool IsMouseButtonDown(int button)
+    {
+        // GetAsyncKeyState reports physical left/right; window messages use the
+        // logical buttons. Respect the user's swapped-primary-button setting.
+        var swapped = button <= 1 && GetSystemMetrics(SM_SWAPBUTTON) != 0;
+        var key = button switch
+        {
+            0 => swapped ? 0x02 : 0x01,
+            1 => swapped ? 0x01 : 0x02,
+            2 => 0x04,
+            3 => 0x05,
+            _ => 0x06,
+        };
+        return (GetAsyncKeyState(key) & 0x8000) != 0;
     }
 
     private static bool ApplyCursor(ImGuiIOPtr io, ImGuiMouseCursor cursor)
