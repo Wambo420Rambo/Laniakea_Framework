@@ -9,10 +9,12 @@ namespace Laniakea.Tests;
 [Collection(TestCategories.WindowsDesktopCollection)]
 public sealed class OverlayWidgetsTests : IDisposable
 {
+    private readonly LaniakeaContext _fontsContext = new();
     private readonly IntPtr _context;
 
     public OverlayWidgetsTests()
     {
+        _fontsContext.MakeCurrent();
         _context = ImGui.CreateContext();
         ImGui.SetCurrentContext(_context);
         var io = ImGui.GetIO();
@@ -29,6 +31,7 @@ public sealed class OverlayWidgetsTests : IDisposable
         Notifications.Scale = 1f;
         Notifications.Seconds = 3.5f;
         Notifications.Clear();
+        _fontsContext.ReleaseCurrent();
         ImGui.DestroyContext(_context);
     }
 

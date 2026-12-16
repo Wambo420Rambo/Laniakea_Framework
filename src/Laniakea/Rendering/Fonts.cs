@@ -99,6 +99,8 @@ internal static partial class Fonts
         s.Body = io.Fonts.AddFontDefault();
         s.Title = s.Body;
         s.Caption = s.Body;
+        s.BodyLarge = default;
+        s.CaptionLarge = default;
         io.Fonts.GetTexDataAsRGBA32(out IntPtr _, out int _, out int _);
         io.Fonts.SetTexID(new IntPtr(1));
         s.Scale = 1f;
