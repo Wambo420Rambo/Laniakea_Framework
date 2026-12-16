@@ -31,15 +31,17 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
 {
     private readonly LaniakeaOptions _options;
     private readonly SettingsFile _file;
+    private readonly Func<string?> _settleFiles;
     private readonly AppLifecycle _life;
     private readonly ErrorSink _errors;
     private volatile MenuRuntime? _runtime;
     private volatile ILaniakeaBackend? _backend;
 
-    internal LaniakeaApp(TSettings settings, LaniakeaOptions options, MenuSetup setup)
+    internal LaniakeaApp(TSettings settings, LaniakeaOptions options, MenuSetup setup, Func<string?>? settleFiles = null)
     {
         Settings = settings;
         _options = options;
+        _settleFiles = settleFiles ?? options.SettleFiles;
         _life = new AppLifecycle(this, options.Title, options.EffectiveIdentity, options.SingleInstance);
         _errors = new ErrorSink(options.Title, options.ErrorLogPath, options.ErrorDialog,
             options.StorageFallbackFolder, options.DialogsVariable);

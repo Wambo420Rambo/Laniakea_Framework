@@ -16,6 +16,11 @@ every start uses the class defaults. With `ConfigsPage = true` the user also
 gets named configs and short share codes. A few attributes decide what goes
 where.
 
+The settings path is finalized at the first successful startup load. If a
+backend fails after that load and you retry the same app, it keeps that path and
+the accepted edits rather than reading a different location. An explicit
+absolute `SettingsFile` path is always used as given.
+
 ## Live demo
 
 Change all three rows, then press *Restart the app*. *Field of view* and

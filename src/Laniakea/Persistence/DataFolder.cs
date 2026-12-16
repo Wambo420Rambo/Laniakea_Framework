@@ -29,9 +29,9 @@ internal static partial class DataFolder
         Resolve(path, title, RuntimeIdentity.Default, shipped);
 
     /// <inheritdoc cref="Resolve(string, string, bool)"/>
-    public static string Resolve(string path, string title, RuntimeIdentity identity, bool shipped = false, string? root = null, bool requireComplete = false) =>
+    public static string Resolve(string path, string title, RuntimeIdentity identity, bool shipped = false, string? root = null, bool requireComplete = false, Action<bool>? onSelected = null) =>
         Resolve(path, AppContext.BaseDirectory, PerUser(title, identity), folder => IsWritable(folder, identity.WriteProbePrefix),
-            shipped, identity.DataMarkerName, identity.ShippedManifestName, root, requireComplete);
+            shipped, identity.DataMarkerName, identity.ShippedManifestName, root, requireComplete, onSelected);
 
     /// <summary>
     /// The same path as <see cref="Resolve(string, string, bool)"/>, but nothing is written
@@ -68,13 +68,21 @@ internal static partial class DataFolder
         Resolve(path, exeFolder, perUserFolder, writable, shipped, MarkerName, ShippedFiles.ManifestName);
 
     internal static string Resolve(string path, string exeFolder, string perUserFolder, Func<string, bool> writable,
-        bool shipped, string markerName, string shippedManifestName, string? root = null, bool requireComplete = false)
+        bool shipped, string markerName, string shippedManifestName, string? root = null, bool requireComplete = false,
+        Action<bool>? onSelected = null)
     {
-        if (Path.IsPathRooted(path)) return path;
-        if (root is not null) return ResolveRoot(path, exeFolder, root, shipped, shippedManifestName, requireComplete);
+        // Tell startup which storage is actually selected, before copying.
+        // Old per-user settings can then migrate first without a second probe.
+        if (Path.IsPathRooted(path) || root is not null)
+        {
+            onSelected?.Invoke(false);
+            return Path.IsPathRooted(path) ? path : ResolveRoot(path, exeFolder, root!, shipped, shippedManifestName, requireComplete);
+        }
         var beside = Path.Combine(exeFolder, path);
         var marker = Path.Combine(perUserFolder, markerName);
-        if (!Marked(markerName, perUserFolder, exeFolder) && writable(exeFolder)) return beside;
+        var usePerUser = Marked(markerName, perUserFolder, exeFolder) || !writable(exeFolder);
+        onSelected?.Invoke(usePerUser);
+        if (!usePerUser) return beside;
         var moved = Path.Combine(perUserFolder, path);
         Remember(marker, exeFolder);
         if (shipped) ShippedFiles.Sync(beside, moved, shippedManifestName);

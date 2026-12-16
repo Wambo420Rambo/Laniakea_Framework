@@ -110,10 +110,9 @@ public sealed partial class LaniakeaApp<TSettings>
         try
         {
             Setup.Context.MakeCurrent(); // loading may already use it (a [Volume] row sets the master volume)
-            _options.SettleFiles(); // the first write to disk: Create wrote nothing (D8)
             if (!_startupBaselineLoaded)
             {
-                _file.Load();
+                _file.LoadStartup(_settleFiles()); // choose once at startup, then keep the loaded path on retry
                 if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
                     && configs.Store.Load(configs.Autoload) is null)
                 {

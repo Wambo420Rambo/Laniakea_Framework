@@ -42,7 +42,15 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     private long? _changedAt;
 
     /// <summary>Where the file lives, or null when auto-save is off.</summary>
-    public string? Path { get; } = path;
+    public string? Path { get; private set; } = path;
+
+    // Bind this existing store (including any Saved<T> already handed out)
+    // to the path startup actually settled, before applying the disk baseline.
+    internal void LoadStartup(string? settledPath)
+    {
+        Path = settledPath;
+        Load();
+    }
 
     /// <summary>The <c>values</c> section: every <see cref="Saved{T}"/>.</summary>
     public SavedValues Values { get; } = new();
