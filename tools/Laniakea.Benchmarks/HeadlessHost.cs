@@ -61,6 +61,9 @@ internal sealed class HeadlessHost<TSettings> : IDisposable where TSettings : cl
         var io = ImGui.GetIO();
         io.DisplaySize = displaySize ?? new Vector2(1920, 1080);
         io.DeltaTime = 1f / 60f;
+        // Match DX11: accept draw commands with base-vertex offsets when ImGui
+        // splits 16-bit index ranges. The null backend does not replay the data.
+        io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
         unsafe { io.NativePtr->IniFilename = null; }
         return context;
     }
