@@ -358,6 +358,8 @@ public sealed class BridgeRobustnessTests : IDisposable
     public async Task Ready_still_arrives_after_every_setting_when_the_connect_burst_overflows(int queueSize)
     {
         var (_, frame, bridge) = Menu(queueSize: queueSize);
+        var connections = 0;
+        bridge.GameConnected += () => connections++;
         using var pipe = RawGame();
         Until(() => bridge.Connected, frame); // the burst was queued while the game read nothing
 
@@ -382,6 +384,33 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.True(readyAfter >= 0, "the game never got ready");
         Assert.Equal(3, readyAfter); // Fov, Immortal and Notes all came before it
+        Assert.Equal(1, connections);
+    }
+
+    [Fact]
+    public void GameConnected_waits_until_ready_has_been_queued()
+    {
+        var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        var longText = new string('x', 64 * 1024);
+        var settings = Enumerable.Range(0, 8).Select(i => ($"Setting{i}", (object?)longText));
+        using var bridge = new LaniakeaBridge(_name, new BridgeHooks(
+            posted.Enqueue, () => settings, () => true, _ => { }, () => false,
+            new LaniakeaLog(10, null), (_, _) => null))
+        {
+            QueueSize = 1,
+            CloseWhenGameExits = false,
+        };
+        var connections = 0;
+        bridge.GameConnected += () => connections++;
+        using var game = RawGame();
+        Assert.True(SpinWait.SpinUntil(() => !posted.IsEmpty, TimeSpan.FromSeconds(5)));
+        Assert.True(posted.TryDequeue(out var accept));
+        accept();
+
+        // With the game not reading, the first large write blocks and the remaining
+        // settings cannot all fit. In particular Ready has not yet been queued.
+        Assert.True(bridge.IsSyncing);
+        Assert.Equal(0, connections);
     }
 
     [Fact]

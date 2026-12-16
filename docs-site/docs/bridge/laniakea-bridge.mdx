@@ -23,7 +23,7 @@ bool applied = bridge.Value("LogTestApplied", false);
 | `GracePeriod` | `TimeSpan` | How long a game that left may take to reconnect before the menu closes. Default 3 s. |
 | `AllowGameChanges` | `bool` | Whether the game may change settings with `link.Set`. Default `true`. A setting locked by `EnableIf` is always refused; `false` refuses every request. A refusal is a WARN line in `menu.Log` and in the game's log, with the reason. |
 | `LogTraffic` | `bool` | When true, `menu.Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default; meant for debugging. |
-| `GameConnected`, `GameDisconnected` | `event Action` | Raised on the menu thread. |
+| `GameConnected`, `GameDisconnected` | `event Action` | Raised on the menu thread. The connect event follows queueing the startup settings and ready marker, not confirmation of receipt by the game. |
 | `Value(string name)` | `string?` | The last value the game published, as text. |
 | `Value<T>(string name, T fallback)` | `T` | The same, converted. Works from any thread. |
 | `Dispose()` | `void` | Closes the pipe; the game's `MenuLost` fires. Done for you when the menu closes. |

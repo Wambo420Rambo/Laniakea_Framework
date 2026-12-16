@@ -7,6 +7,7 @@ namespace Laniakea;
 public sealed partial class LaniakeaBridge
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _failures = new();
+    private bool _connectionAnnounced; // menu thread: matches the up and down events
     private int _lastRejectedProtocol = -1;
     internal int? LastRejectedProtocol => Volatile.Read(ref _lastRejectedProtocol) is var value && value >= 0 ? value : null;
     internal bool VersionMismatch => LastRejectedProtocol.HasValue;
@@ -28,6 +29,7 @@ public sealed partial class LaniakeaBridge
         Interlocked.Exchange(ref _resync, 0);
         _resyncSent = 0;
         _readyPending = true;
+        _connectionAnnounced = false;
         Interlocked.Exchange(ref _lostPresses, 0);
         _failures.Clear();
         Interlocked.Exchange(ref _connectedAt, Environment.TickCount64);
@@ -40,11 +42,10 @@ public sealed partial class LaniakeaBridge
             count++;
         }
 
-        SendReady();
         if (!_server.IsCurrent(session)) return;
-        _hooks.Log.Info($"Bridge \"{Name}\": game connected{(processId > 0 ? $" (process {processId})" : "")}, {count} settings sent.");
+        _hooks.Log.Info($"Bridge \"{Name}\": game connected{(processId > 0 ? $" (process {processId})" : "")}, {count} settings to synchronize.");
         if (processId > 0) _hooks.Follow(processId);
-        NotifyConnection(GameConnected);
+        SendReady(session);
     });
 
     internal void OnDisconnected(BridgeServer.Session session)
@@ -55,7 +56,7 @@ public sealed partial class LaniakeaBridge
             if (!ReferenceEquals(_session, session)) return;
             _session = null;
             _hooks.Log.Info($"Bridge \"{Name}\": the game left.");
-            NotifyConnection(GameDisconnected);
+            if (_connectionAnnounced) NotifyConnection(GameDisconnected);
         });
     }
 

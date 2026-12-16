@@ -150,7 +150,8 @@ internal sealed partial class BridgeServer : IDisposable
         var session = new Session(QueueSize);
         var outgoing = session.Outgoing;
         using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        var sender = new Thread(() => Pump(outgoing, writer, () => _bridge.Drained(session), talking.Token)) { IsBackground = true, Name = "bridge server send" };
+        var token = talking.Token;
+        var sender = new Thread(() => Pump(outgoing, writer, () => _bridge.Drained(session), token)) { IsBackground = true, Name = "bridge server send" };
         sender.Start();
         _session = session;
         _bridge.OnConnected(session, processId);

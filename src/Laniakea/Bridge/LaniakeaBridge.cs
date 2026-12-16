@@ -72,10 +72,13 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// </summary>
     public bool LogTraffic { get; set; }
 
-    /// <summary>Raised on the menu thread when a game connects (it has every setting by then).</summary>
+    /// <summary>
+    /// Raised on the menu thread once the initial settings and the ready marker
+    /// are queued in order. This does not acknowledge receipt by the game.
+    /// </summary>
     public event Action? GameConnected;
 
-    /// <summary>Raised on the menu thread when the game leaves.</summary>
+    /// <summary>Raised on the menu thread when a game that completed menu-side startup leaves.</summary>
     public event Action? GameDisconnected;
 
     /// <summary>How long the game has to say its hello when it connects (the test seam).</summary>
@@ -170,6 +173,15 @@ public sealed partial class LaniakeaBridge : IDisposable
     internal bool Pressed(string name)
     {
         if (_session is not { } session || !_server.IsCurrent(session)) return false;
+        if (_readyPending)
+        {
+            Interlocked.Increment(ref _lostPresses);
+            Interlocked.Increment(ref _totalLost);
+            if (WarnOnce("startup:press"))
+                _hooks.Log.Warn($"Bridge \"{Name}\": an action was dropped while the game was still synchronizing settings.");
+            return true; // Remote action: do not fall back to running the local button method.
+        }
+
         switch (Send(session, Wire.Line(Wire.Press, name)))
         {
             case BridgeServer.SendResult.Full:

@@ -143,7 +143,8 @@ Raised in `Poll` when the menu connects (all settings have arrived by then).
 #### `public event Action MenuLost`
 
 Raised in `Poll` when the menu goes away (closed, panic key, crashed).
-Turn every feature off and restore the game here. `Get<T>` already returns fallbacks.
+Restore the game here. The callback reports the loss in order, even if a new menu
+connects before you poll; Get returns fallbacks only while currently disconnected.
 
 #### `public bool MenuOpen { get; }`
 

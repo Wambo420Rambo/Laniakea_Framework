@@ -2504,11 +2504,12 @@ Closes the pipe; the game's `MenuLost` fires. Done for you when the menu closes.
 
 #### `public event Action GameConnected`
 
-Raised on the menu thread when a game connects (it has every setting by then).
+Raised on the menu thread once the initial settings and the ready marker
+are queued in order. This does not acknowledge receipt by the game.
 
 #### `public event Action GameDisconnected`
 
-Raised on the menu thread when the game leaves.
+Raised on the menu thread when a game that completed menu-side startup leaves.
 
 #### `public TimeSpan GracePeriod { get; set; }`
 

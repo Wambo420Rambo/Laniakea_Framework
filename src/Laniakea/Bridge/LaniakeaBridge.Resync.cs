@@ -46,10 +46,18 @@ public sealed partial class LaniakeaBridge
     }
 
     // Ready (once per connection, and only after every line before it fitted), then whether the menu is open.
-    private void SendReady()
+    private void SendReady(BridgeServer.Session session)
     {
-        if (_readyPending && Volatile.Read(ref _resync) == 0 && Send(Wire.Line(Wire.Ready))) _readyPending = false;
-        Send(Wire.Line(Wire.Menu, _hooks.Visible() ? Wire.Open : Wire.Closed));
+        var becameReady = _readyPending && Volatile.Read(ref _resync) == 0 &&
+            Send(session, Wire.Line(Wire.Ready)) == BridgeServer.SendResult.Queued;
+        if (becameReady) _readyPending = false;
+        Send(session, Wire.Line(Wire.Menu, _hooks.Visible() ? Wire.Open : Wire.Closed));
+
+        if (becameReady && _server.IsCurrent(session))
+        {
+            _connectionAnnounced = true;
+            NotifyConnection(GameConnected);
+        }
     }
 
     /// <summary>Game notes shown as notifications per second; the rest are only logged (F3).</summary>
@@ -147,7 +155,7 @@ public sealed partial class LaniakeaBridge
         }
 
         _resyncSent = 0;
-        SendReady();
+        SendReady(session);
         var lost = Interlocked.Exchange(ref _lostPresses, 0);
         if (lost > 0) Notifications.Show($"Bridge caught up. Dropped button actions: {lost}.", NoticeKind.Error);
         _hooks.Log.Info($"Bridge \"{Name}\": the game reads again; {skip + sent} settings sent again" +
