@@ -16,6 +16,11 @@ internal abstract class SettingsMember
     public abstract Type DeclaringType { get; }
     public abstract MemberKind Kind { get; }
 
+    private HashSet<Type>? _selectorAliases;
+    internal void AddSelectorAlias(Type owner) => (_selectorAliases ??= []).Add(owner);
+    internal virtual bool MatchesSelectorAlias(PropertyInfo selected, Type targetType) =>
+        selected.DeclaringType is { } owner && _selectorAliases?.Contains(owner) == true;
+
     /// <summary>Field or property type; a method's return type.</summary>
     public abstract Type ValueType { get; }
 

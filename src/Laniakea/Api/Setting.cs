@@ -18,10 +18,10 @@ public sealed class Setting<TValue>
     private readonly MemberBinding _member;
     private readonly Action<Action> _onMenuThread;
     private readonly ChangeTracker _changes;
-    private readonly Action<string, Action<object?>, Action<IDisposable>> _watch;
+    private readonly Func<Action<TValue>, IDisposable> _watch;
 
     internal Setting(IReadOnlyList<Row> rows, Action<Action> onMenuThread, ChangeTracker changes,
-        Action<string, Action<object?>, Action<IDisposable>> watch)
+        Func<Action<TValue>, IDisposable> watch)
     {
         _rows = rows;
         _member = rows[0].Member!;
@@ -58,9 +58,7 @@ public sealed class Setting<TValue>
     public IDisposable Watch(Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        IDisposable? subscription = null;
-        _watch(Name, value => handler((TValue)value!), s => subscription = s);
-        return subscription!;
+        return _watch(handler);
     }
 
     /// <inheritdoc/>

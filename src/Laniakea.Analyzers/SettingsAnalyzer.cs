@@ -60,9 +60,12 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
             .FirstOrDefault(argument => argument.Parameter?.Ordinal == 0)?.Value;
         while (settings is IConversionOperation { OperatorMethod: null } conversion)
             settings = conversion.Operand;
-        if (((settings as IObjectCreationOperation)?.Type ?? method.TypeArguments[0]) is not INamedTypeSymbol root
-            || root.TypeKind != TypeKind.Class
-            || root.IsAbstract) // static type only; an abstract class cannot be the runtime settings root
+        // A nonsealed variable or factory can carry a generated subtype. Don't infer
+        // an exact runtime type from those expressions, even for a concrete static base.
+        var root = settings is IObjectCreationOperation { Type: INamedTypeSymbol constructed }
+            ? constructed : settings?.Type as INamedTypeSymbol;
+        if (root is null || root.TypeKind != TypeKind.Class || root.IsAbstract
+            || (settings is not IObjectCreationOperation && !root.IsSealed))
             return;
 
         if (!root.IsGenericType

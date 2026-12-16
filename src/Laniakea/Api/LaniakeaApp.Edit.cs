@@ -19,16 +19,22 @@ public sealed partial class LaniakeaApp<TSettings>
     public IDisposable Watch<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        var (name, members) = SettingWatch.Path(setting);
-        var saved = Setup.Model.RowsOf(name).FirstOrDefault(row =>
-            row.Saved && row.Store == Model.Rows.UserStore && row.Member!.Matches(members));
-        if (saved is null)
-            throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", nameof(setting));
+        var (name, rows) = SelectedRows(setting);
+        var saved = SavedRow(name, rows);
 
         var type = saved.Member!.Type;
         if (!typeof(TValue).IsAssignableFrom(type))
             throw new ArgumentException($"{name} is {TypeNames.WithArticle(TypeNames.Friendly(type))}, not {TypeNames.Friendly(typeof(TValue))}.", nameof(setting));
 
+        return WatchRow(saved, handler);
+    }
+
+    private static Row SavedRow(string name, IReadOnlyList<Row> rows) =>
+        rows.FirstOrDefault(row => row.Saved && row.Store == Model.Rows.UserStore)
+            ?? throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", "setting");
+
+    private IDisposable WatchRow<TValue>(Row saved, Action<TValue> handler)
+    {
         Action<SettingChange> listener = change =>
         {
             if (ReferenceEquals(change.Row, saved)) handler((TValue)change.NewValue!);
@@ -72,10 +78,12 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <exception cref="ArgumentException">Not a member of the settings object, or not a row in the menu.</exception>
     public void Set<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, TValue value)
     {
-        var name = SettingWatch.MemberName(setting);
-        var rows = Setup.Model.RowsOf(name);
+        var (name, rows) = SelectedRows(setting);
         if (rows.Count == 0)
             throw new ArgumentException($"{name} isn't a row in the menu: use Set(s => ...) for other members.", nameof(setting));
+
+        if (rows[0].Member!.Type != typeof(TValue))
+            throw new ArgumentException($"{name} must be selected without a value conversion.", nameof(setting));
 
         OnMenuThread(() =>
         {

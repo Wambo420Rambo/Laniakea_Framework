@@ -20,11 +20,14 @@ internal static class SettingWatch
         throw new ArgumentException($"Needs a setting of the settings object, like s => s.Fov, not {setting}.", nameof(setting));
     }
 
-    // Watch is not a name-only operation: a hidden member may share its path with a base member.
+    // Typed selectors carry identities: a hidden member can share its path with a base member.
     public static (string Name, MemberInfo[] Members) Path<TSettings, TValue>(Expression<Func<TSettings, TValue>> setting)
     {
         Expression? body = setting.Body is UnaryExpression { NodeType: ExpressionType.Convert } convert
             ? convert.Operand : setting.Body;
+        if (body is MemberExpression leaf && ReferenceEquals(leaf.Expression, setting.Parameters[0]))
+            return (leaf.Member.Name, [leaf.Member]);
+
         var members = new List<MemberInfo>();
         while (body is MemberExpression member)
         {

@@ -119,6 +119,30 @@ public class AnalyzerTests
     }
 
     [Fact]
+    public async Task Aot_does_not_infer_an_exact_runtime_type_for_a_nonsealed_alias()
+    {
+        var found = await Ids("""
+            public class GenericBase<T> { [Toggle] public bool On; }
+            public sealed class Supported : GenericBase<int> { }
+            public sealed class Unsupported<T> { [Toggle] public bool On; }
+            public static class Host
+            {
+                public static void Open()
+                {
+                    GenericBase<int> alias = new Supported();
+                    LaniakeaMenu.Create(alias);
+                    Unsupported<int> known = new Unsupported<int>();
+                    LaniakeaMenu.Create(known);
+                    LaniakeaMenu.Create(new GenericBase<int>());
+                }
+            }
+            """, "PublishAot");
+        Assert.Equal(2, found.Length);
+        Assert.Contains(found, d => d.StartsWith("LUI007:") && d.Contains("Unsupported<int>"));
+        Assert.Single(found, d => d.Contains("GenericBase<int>"));
+    }
+
+    [Fact]
     public async Task A_correct_settings_class_has_no_warnings()
     {
         var found = await Ids("""

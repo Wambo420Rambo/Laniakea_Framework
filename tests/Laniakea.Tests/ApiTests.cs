@@ -135,12 +135,44 @@ public sealed class ApiTests : IDisposable
         using var watch = app.Watch(s => s.Enabled, derived.Add);
         using var watchBase = app.Watch(s => ((BaseWatchSettings)s).Enabled, inherited.Add);
 
-        app.Set(s => ((BaseWatchSettings)s).Enabled = true);
+        var handle = app.Setting(s => s.Enabled);
+        var handleSeen = new List<bool>();
+        using var viaHandle = handle.Watch(handleSeen.Add);
+        app.Set(s => ((BaseWatchSettings)s).Enabled, true);
         Assert.Empty(derived);
         Assert.Equal([true], inherited);
-        app.Set(s => s.Enabled = true);
+        Assert.False(handle.Value);
+        Assert.Empty(handleSeen);
+        handle.Set(true);
         Assert.Equal([true], derived);
         Assert.Equal([true], inherited);
+        Assert.Equal([true], handleSeen);
+    }
+
+    public interface IWatchAlias { bool On { get; set; } }
+    public class AliasedBase : IWatchAlias
+    {
+        [Toggle] public virtual bool On { get; set; }
+    }
+
+    public sealed class AliasedDerived : AliasedBase
+    {
+        public override bool On { get; set; }
+    }
+
+    [Fact]
+    public void Watch_accepts_interface_and_virtual_property_aliases()
+    {
+        var settings = new AliasedDerived();
+        using var app = LaniakeaMenu.Create<IWatchAlias>(settings, Options);
+        var byInterface = new List<bool>();
+        var byOverride = new List<bool>();
+        using var viaInterface = app.Watch(s => s.On, byInterface.Add);
+        using var viaOverride = app.Watch(s => ((AliasedDerived)s).On, byOverride.Add);
+        app.Set(s => s.On, true);
+        Assert.True(app.Setting(s => ((AliasedDerived)s).On).Value);
+        Assert.Equal([true], byInterface);
+        Assert.Equal([true], byOverride);
     }
 
     [Fact]
