@@ -42,6 +42,23 @@ public sealed class StartupChangeTests
     }
 
     [Fact]
+    public void An_inline_settings_edit_cannot_reenter_startup_on_its_own_thread()
+    {
+        using var app = LaniakeaMenu.Create(new Settings(), new() { AutoSave = false, SingleInstance = false });
+        var backend = new FakeBackend();
+        app.Set(s =>
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => app.Attach(backend));
+            Assert.Contains("settings operation", error.Message);
+            Assert.False(app.IsRunning);
+            s.On = true;
+        });
+
+        Assert.True(app.Attach(backend).IsRunning);
+        Assert.True(app.Settings.On);
+    }
+
+    [Fact]
     public void Set_rechecks_the_running_state_after_waiting_for_a_prestart_change()
     {
         using var app = LaniakeaMenu.Create(new Settings(), new() { AutoSave = false, SingleInstance = false });

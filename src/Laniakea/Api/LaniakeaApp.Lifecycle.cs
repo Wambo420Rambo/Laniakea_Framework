@@ -100,6 +100,11 @@ public sealed partial class LaniakeaApp<TSettings>
     // Start and Attach: one running menu per process and per title; settings read before the first frame.
     private void Begin(bool attached = false)
     {
+        // A monitor can be acquired twice on this thread. Starting from an
+        // inline settings callback would let loading/rendering interrupt that edit.
+        if (_life.IsCreated && Monitor.IsEntered(_life.LateGate))
+            throw new InvalidOperationException("Finish the current settings operation before starting or attaching this app.");
+
         _life.Begin(attached, trackStartup: true);
         _life.Thread = Thread.CurrentThread; // Loaded can dispose without waiting on its own startup.
         try
