@@ -69,12 +69,15 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         cards.Clear();
         for (var i = 0; i < page.Sections.Count; i++)
             if (page.Sections[i] is var section && page.IsOn(section, tab) && section.Visible) cards.Add(section);
-        var overflow = MathF.Max(ColumnHeight(cards, 0) - left.H, ColumnHeight(cards, 1) - right.H);
+        var (leftHeight, leftReveal) = MeasureColumn(cards, 0, _revealSection);
+        var (rightHeight, rightReveal) = MeasureColumn(cards, 1, _revealSection);
+        var revealTop = leftReveal ?? rightReveal;
+        var overflow = MathF.Max(leftHeight - left.H, rightHeight - right.H);
         var contentHeight = area.H + MathF.Max(0f, overflow);
-        if (_revealSection is { } target && cards.Contains(target))
+        if (_revealSection is { } target && revealTop is { } top)
         {
             var viewport = target.Column == 0 ? left : right;
-            scroll.ScrollTo(CardTop(cards, target) + Math.Max(0, _revealOffset - viewport.H * 0.4f));
+            scroll.ScrollTo(top + Math.Max(0, _revealOffset - viewport.H * 0.4f));
         }
         _revealSection = null;
         scroll.Update(area, contentHeight, enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
@@ -131,25 +134,22 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         return left <= 0 ? 0f : MathF.Min(1f, left / (HighlightMilliseconds * 0.5f));
     }
 
-    private float ColumnHeight(List<Section> cards, int column)
+    private (float Height, float? RevealTop) MeasureColumn(List<Section> cards, int column, Section? target)
     {
         var height = 0f;
         var count = 0;
+        float? revealTop = null;
+        var gap = t.SectionGap;
         foreach (var section in cards)
         {
             if (section.Column != column) continue;
+            if (ReferenceEquals(section, target)) revealTop = height + count * gap;
             height += _card.Height(section);
             count++;
         }
 
-        return height + MathF.Max(0, count - 1) * t.SectionGap;
+        return (height + Math.Max(0, count - 1) * gap, revealTop);
     }
-
-    // Distance from the column top to the card, with nothing scrolled.
-    private float CardTop(List<Section> cards, Section target) => cards
-        .Where(s => s.Column == target.Column)
-        .TakeWhile(s => !ReferenceEquals(s, target))
-        .Sum(s => _card.Height(s) + t.SectionGap);
 
     private void DrawColumn(Painter p, Rect columnArea, Rect visible, List<Section> cards, int column, float highlight)
     {

@@ -1,56 +1,5 @@
 namespace Laniakea.Model;
 
-/// <summary>One thing search can jump to: a page, or a setting on a page.</summary>
-internal sealed class SearchResult(Page page, Section? section, Row? row, Lists.ListEntry? item = null, Row? list = null)
-{
-    public Page Page { get; } = page;
-    public Section? Section { get; } = section;
-    public Row? Row { get; } = row;
-    public Lists.ListEntry? Item { get; } = item;
-    public Row? List { get; } = list;
-    internal string? IndexedItemTitle { get; init; }
-
-    internal bool SameTarget(SearchResult other) =>
-        ReferenceEquals(Page, other.Page) && ReferenceEquals(Row, other.Row) &&
-        ReferenceEquals(Item, other.Item) && ReferenceEquals(List, other.List);
-
-    internal bool Available => (Row?.Searchable ?? true) && (List?.Searchable ?? true)
-        && (Section?.ShowIf?.IsMet() ?? true);
-
-    internal void Expand()
-    {
-        if (Item is not null) Item.Open = true;
-        for (var parent = Row?.Parent; parent is not null; parent = parent.Parent) parent.Expanded = true;
-        for (var parent = List?.Parent; parent is not null; parent = parent.Parent) parent.Expanded = true;
-    }
-
-    private string? _location;
-    private int _language = -1;
-
-    internal string Location(Host.LaniakeaContext context)
-    {
-        if (_language == context.LanguageVersion && _location is not null) return _location;
-        _language = context.LanguageVersion;
-        return _location = BuildLocation(context);
-    }
-
-    private string BuildLocation(Host.LaniakeaContext context)
-    {
-        var page = context.Tr(Page.Name);
-        if (Item is not null) return $"{page} · {IndexedItemTitle ?? Item.Fallback}";
-        if (Row is null) return context.Tr(Page.Group ?? "Page");
-        return Section is { Title.Length: > 0 } section ? $"{page} · {context.Tr(section.Title)}" : page;
-    }
-
-    /// <summary>Main line: the setting's label, or the page name.</summary>
-    public string Title => Row?.Label ?? Page.Name;
-
-    /// <summary>Second line: where it is, e.g. "Aimbot · Targeting", or the page's group.</summary>
-    public string Where => Row is null
-        ? Page.Group ?? "Page"
-        : Section is { Title.Length: > 0 } section ? $"{Page.Name} · {section.Title}" : Page.Name;
-}
-
 /// <summary>
 /// Search over page names, section titles, setting labels and their
 /// descriptions (options under a cog included). Matches are
@@ -62,10 +11,12 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
     private readonly List<SearchResult> _entries = [];
     private readonly List<SearchResult>[] _ranked = Enumerable.Range(0, 8).Select(_ => new List<SearchResult>()).ToArray();
     private readonly List<SearchResult> _visible = [];
+    private readonly List<SearchResult> _candidates = []; // matches before availability and result limits, in model order
     private SearchResult[] _results = [];
     private int _version = -1;
     private int _language = -1;
     private string? _query;
+    internal int LastScoredEntryCount { get; private set; }
     private readonly List<(SearchResult Owner, Lists.IListItemSource Source)> _lists = [];
     private readonly List<(Lists.ListEntry Item, string? Title)> _items = [];
 
@@ -122,11 +73,26 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
         if (_query != query || _language != app.LanguageVersion)
         {
             foreach (var bucket in _ranked) bucket.Clear();
-            foreach (var entry in _entries)
+            // Longer prefixes can only remove matches, except when descriptions
+            // become eligible at three characters. Compare complete UTF-16 prefixes.
+            var narrow = _language == app.LanguageVersion && _query is { Length: >= 3 } prior &&
+                query.Length > prior.Length && !char.IsHighSurrogate(prior[^1]) &&
+                query.StartsWith(prior, StringComparison.OrdinalIgnoreCase);
+            if (!narrow) _candidates.Clear();
+            var source = narrow ? _candidates : _entries;
+            LastScoredEntryCount = source.Count;
+            var kept = 0;
+            for (var i = 0; i < LastScoredEntryCount; i++)
             {
+                var entry = source[i];
                 var score = Score(entry, query, app);
-                if (score > 0) _ranked[score].Add(entry);
+                if (score == 0) continue;
+                _ranked[score].Add(entry);
+                if (narrow) _candidates[kept] = entry;
+                else _candidates.Add(entry);
+                kept++;
             }
+            if (narrow) _candidates.RemoveRange(kept, LastScoredEntryCount - kept);
             _query = query;
             _language = app.LanguageVersion;
         }

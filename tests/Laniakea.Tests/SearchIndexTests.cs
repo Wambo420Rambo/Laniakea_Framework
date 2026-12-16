@@ -16,7 +16,7 @@ public class SearchIndexTests
 
         [Page("ESP", Group = "Visuals")]
         [Section("Boxes")]
-        [Toggle] public bool Boxes = true;
+        [Toggle(Description = "Diamonds")] public bool Boxes = true;
     }
 
     private sealed class Conditional
@@ -225,6 +225,41 @@ public class SearchIndexTests
         Assert.Equal(6, Shell.SearchBox.ScrollStart(0, 10, 5, 15));
         Assert.Equal(2, Shell.SearchBox.ScrollStart(6, 2, 5, 15));
         Assert.Equal(0, Shell.SearchBox.ScrollStart(6, 1, 5, 2));
+    }
+
+    [Fact]
+    public void Extending_a_query_scores_only_prior_matches_and_preserves_full_search_order()
+    {
+        var settings = new Locations
+        {
+            Cities = Enumerable.Range(1, 200).Select(i => new ListItem { Name = $"City {i}" }).ToList(),
+        };
+        var model = MenuModel.Build(settings);
+        var app = new Host.LaniakeaContext();
+        var index = new SearchIndex(model, app);
+        var initial = index.Find("city 1", int.MaxValue);
+        Assert.True(initial.Count > 8);
+        Assert.Equal(8, index.Find("city 1").Count);
+        var fullScanCount = index.LastScoredEntryCount;
+        var narrowed = index.Find("CITY 12", int.MaxValue);
+        Assert.Equal(initial.Count, index.LastScoredEntryCount);
+        Assert.True(index.LastScoredEntryCount < fullScanCount);
+        var fresh = new SearchIndex(model, app).Find("CITY 12", int.MaxValue);
+        Assert.Equal(fresh.Select(r => r.Row), narrowed.Select(r => r.Row));
+
+        // A rename after a miss must invalidate the empty candidate set.
+        Assert.Empty(index.Find("new", int.MaxValue));
+        settings.Cities[^1].Name = "New city";
+        Assert.NotEmpty(index.Find("new c", int.MaxValue));
+        Assert.NotEmpty(index.Find("city", int.MaxValue)); // backspacing / replacing can add candidates
+    }
+
+    [Fact]
+    public void Descriptions_can_add_matches_at_three_characters()
+    {
+        var index = Index();
+        Assert.Empty(index.Find("di"));
+        Assert.Equal("Boxes", Assert.Single(index.Find("dia")).Title);
     }
 
     [Fact]

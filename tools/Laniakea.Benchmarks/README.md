@@ -35,7 +35,7 @@ the report and should not be quoted.
 | B3, desktop | Wayfinder, open on the real overlay | Process CPU, GPU, RAM, threads, UI loop ticks |
 | C, headless | `LargeSettings` (1,000 rows, 100 sections, 10 pages), 4 HUD panels, 20 changes per frame, notifications | Static frame CPU/allocations, change cost, page-switch cost, GC |
 | C, desktop | The same large menu on the real overlay | Process CPU, GPU, RAM, threads, UI loop ticks per second |
-| D | Real named pipe between `LaniakeaBridge` and `LaniakeaLink` | Latency P50/P95/P99, throughput both directions, heap, bounded-queue drop |
+| D | Real named pipe between `LaniakeaBridge` and `LaniakeaLink` | Latency P50/P95/P99, offered rates both directions, heap, bounded-queue drop |
 
 `LargeSettings.cs` is generated; change the counts with
 `generate-large-settings.ps1` if the load should differ.
@@ -72,3 +72,35 @@ the report and should not be quoted.
 - The bridge numbers include one headless frame when they are measured through
   `Setting.Set`, because the menu applies changes between frames. The report says
   so next to the latency row.
+
+### Interpreting bridge load
+
+The offered rates divide producer submissions by elapsed time through the final
+observed value (or each batch's final value). They do not measure verified
+delivery of every submission. The first draw measurement includes the producer
+loop; later draws may continue draining it. Soak traffic counts likewise track
+submissions, and 60 frames/s is a pacing target, not a result.
+
+### Repeatable extended performance checks
+
+For regression testing, use Release builds, fixed seeds and viewport geometry,
+the same Windows machine/runtime/power settings, five seconds of warmup and at
+least five independent 30-second samples per configuration. Keep headless CPU
+results separate from desktop GPU/present measurements.
+
+- Run 100 and 1,000 **active-page** rows, both split across sections and in one
+  large section. Exercise idle, scrolling, fold/reveal, broad-to-narrow and
+  no-match searches, list renames, and 20 setting submissions per frame. Use
+  60 Hz and 144 Hz pacing; record frame p50/p95/p99, allocations and draw counts.
+- Exercise each bridge direction below, near and above configured queue limits.
+  Test one repeated key versus distinct keys, with normal/slow polling and a
+  paused receiver. Record offered, delivered, coalesced and dropped messages
+  separately, plus queue high-water mark, drain time and apply/ack latency.
+- Restart each endpoint in turn during idle and under load. Measure time to
+  reconnect, ready and latest-state convergence; check ordering and expected
+  action loss separately. Repeat with bursts and reconnects in a 10-minute
+  smoke check and a one-hour soak. Track post-GC heap, private bytes, handles
+  and threads against a pre-run baseline.
+
+These are procedures for an extended run, not coverage claims about the built-in
+scenarios above.
