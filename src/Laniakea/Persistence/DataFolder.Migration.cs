@@ -47,8 +47,16 @@ internal static partial class DataFolder
 
         try
         {
-            var pending = File.Exists(marker);
-            if (pending && File.ReadAllText(marker) != "pending") return;
+            var status = File.Exists(marker) ? File.ReadAllText(marker) : null;
+            if (status == "settings-pending")
+            {
+                if (requiredChild is null) return; // a session without autosave must not consume this retry
+                SettleRequired();
+                BackgroundWriter.WriteFile(marker, "done");
+                return;
+            }
+            if (status is not null and not "pending") return;
+            var pending = status == "pending";
             if (pending) SettleRequired();
             var attributes = SourceAttributes(from);
             if (attributes is null)
@@ -62,8 +70,19 @@ internal static partial class DataFolder
             {
                 var occupied = File.Exists(to) || (Directory.Exists(to) &&
                     (!allowEmptyDirectory || Directory.EnumerateFileSystemEntries(to).Any()));
-                BackgroundWriter.WriteFile(marker, occupied ? "done" : "pending");
-                if (occupied) return;
+                if (occupied)
+                {
+                    // A nonempty root can contain just a log or shipped asset. Settle
+                    // missing settings without resurrecting optional files in that root.
+                    if (isDirectory && requiredChild is not null && !File.Exists(CombineRoot(to, requiredChild)))
+                    {
+                        BackgroundWriter.WriteFile(marker, "settings-pending");
+                        SettleRequired();
+                    }
+                    BackgroundWriter.WriteFile(marker, "done");
+                    return;
+                }
+                BackgroundWriter.WriteFile(marker, "pending");
             }
 
             if (isDirectory)
