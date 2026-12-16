@@ -129,9 +129,11 @@ if (!$quick.Success) { throw 'README quick start missing' }
 Set-Content "$project/Program.cs" $quick.Groups[1].Value
 Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
 $manual = Get-Content "$root/docs-site/docs/getting-started/first-menu.mdx" -Raw
-$examples = [regex]::Matches($manual, '(?s)```csharp title="(Settings.cs|Program.cs)"(.*?)```')
-if ($examples.Count -ne 2) { throw 'First-menu example missing' }
-foreach ($example in $examples) {
-    Set-Content (Join-Path $project $example.Groups[1].Value) $example.Groups[2].Value
-}
+$example = [regex]::Match($manual, '(?s)```csharp title="Program\.cs"(.*?)```')
+if (!$example.Success) { throw 'First-menu Program.cs example missing' }
+# Follow the documented one-file tutorial in the generated temporary project.
+$settingsFile = Join-Path $project 'Settings.cs'
+if (!(Test-Path -LiteralPath $settingsFile -PathType Leaf)) { throw 'Generated Settings.cs missing' }
+Remove-Item -LiteralPath $settingsFile
+Set-Content (Join-Path $project 'Program.cs') $example.Groups[1].Value
 Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
