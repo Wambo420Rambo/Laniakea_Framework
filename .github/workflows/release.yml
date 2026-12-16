@@ -103,6 +103,12 @@ jobs:
         shell: pwsh
         run: ./tests/package-smoke.ps1 -PackageFeed ./packages
 
+      - name: Compare release packages with a clean rebuild
+        shell: pwsh
+        env:
+          LANIAKEA_RELEASE: '1'
+        run: ./tests/rebuild-package-check.ps1 -PackageFolder ./packages -RepositoryUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+
       - name: Release zip (local Laniakea package feed)
         shell: pwsh
         run: |
@@ -138,9 +144,12 @@ jobs:
           global-json-file: global.json
       - run: bash tests/template-check.sh
 
+  docs:
+    uses: ./.github/workflows/docs-build.yml
+
   publish:
     name: Publish to nuget.org and GitHub
-    needs: [build, template]
+    needs: [build, template, docs]
     if: github.event_name == 'push' && github.ref_type == 'tag'   # a manual run only builds, even if it targets a tag
     runs-on: ubuntu-latest
     environment: nuget
@@ -177,7 +186,7 @@ jobs:
           dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
 
-      - name: Verify the full NuGet set before publishing on GitHub
+      - name: Verify published primary package payloads before creating the GitHub release
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ needs.build.outputs.version }}

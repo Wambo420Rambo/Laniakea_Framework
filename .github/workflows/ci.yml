@@ -90,20 +90,4 @@ jobs:
           -p:StripSymbols=true -o ${{ runner.temp }}/laniakea-aot
 
   docs:
-    name: Build docs (no deployment)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: docs-site
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: docs-site/package-lock.json
-      - run: npm ci
-      - run: npm run build
+    uses: ./.github/workflows/docs-build.yml

@@ -3,7 +3,8 @@
 A tag run verifies the exact generated NuGet packages and separately runs a Windows
 smoke test against an extracted self-contained starter ZIP. The latter uses a
 synthetic game host; it does not load Unity or the BepInEx plugin. A manual workflow
-run produces test artifacts only. Configure the GitHub `nuget` environment with an
+run produces test artifacts only. The tag publish job waits for the docs build
+without deploying docs. Configure the GitHub `nuget` environment with an
 owner or delegate as a required reviewer; YAML alone does not enforce that approval.
 
 Before approving a stable publish, record the candidate tag/commit, the player
@@ -11,8 +12,9 @@ ZIP hashes, Windows edition/build, game and BepInEx versions, and the result for
 one representative Unity Mono title and one Unity IL2CPP title:
 
 - On clean supported Win11 x64 without a separately installed .NET 10 runtime,
-  install the correct working BepInEx loader, extract the candidate mod ZIP,
-  start the game, and confirm the real loader loads the plugin and the companion
+  install the correct working BepInEx loader using its normal installation
+  instructions, extract the candidate mod ZIP, and start the game. Confirm the
+  real loader loads the plugin and the companion
   starts and connects without copying any DLL separately.
 - Open the overlay, change a setting, confirm it reaches the game, then close
   and restart the overlay or game. Verify recovery plus cursor/focus restoration.
@@ -43,8 +45,12 @@ from startup success.
 The framework ZIP has normalized entry names, order and timestamps for
 identical staged file bytes on the same runtime. The provided hash identifies
 that particular download; it does not prove that rebuilding the NuGet
-packages on another runner gives identical bytes. Local and GitHub release
-staging can differ, so use artifacts from the same tested run for a retry.
+packages on another runner gives identical bytes. The release build compares
+all three primary and two local symbol packages against a separate, clean
+worktree of the same commit, using the same runner, toolchain and dependency
+cache. It compares archive entries and file contents, not raw archive bytes.
+Local and GitHub release staging can differ, so use artifacts from the same
+tested run for a retry.
 
 The publish workflow checks the three primary package payloads before and
 after publishing. NuGet.org exposes individual debug files via its symbol
