@@ -137,7 +137,8 @@ internal sealed partial class ColorControl : Control<Vector4>
             Hex(result), theme.Ink2);
 
         if (SmallButton(popup, copy, "Copy", "copy"))
-            Clipboard.SetText(result.W < 0.995f ? HexWithAlpha(result) : Hex(result));
+            if (!Clipboard.TrySetText(result.W < 0.995f ? HexWithAlpha(result) : Hex(result)))
+                Host.Notifications.Show("Clipboard unavailable. Nothing copied.", NoticeKind.Error);
         if (SmallButton(popup, paste, "Paste", "paste") && TryParseHex(Clipboard.GetText(), out var pasted))
         {
             result = pasted;

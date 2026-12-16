@@ -19,12 +19,12 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
     private const float ResultHeight = 40f;
 
-    private readonly SearchIndex _index = new(model);
+    private readonly SearchIndex _index = new(model, interaction.Context);
     private string _query = "";
     private bool _focusNextFrame;
     private bool _typing; // last frame: the field had the keyboard
     private int _selected;
-    private int _visible; // how many results DrawResults actually drew last frame (the list may not fit them all)
+    private int _first;
     private IReadOnlyList<SearchResult> _results = [];
 
     /// <summary>True while there is a query, so the sidebar shows results instead of pages.</summary>
@@ -36,16 +36,17 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
         _query = "";
         _results = [];
         _selected = 0;
-        _visible = 0;
+        _first = 0;
         _typing = false;
         _focusNextFrame = false;
     }
 
-    /// <summary>
-    /// How many results Enter and the arrows may reach: never more than were drawn.
-    /// <paramref name="visible"/> is 0 before the list has drawn once, when every result is still reachable.
-    /// </summary>
-    internal static int Cap(int resultCount, int visible) => visible > 0 ? Math.Min(resultCount, visible) : resultCount;
+    internal static int ScrollStart(int first, int selected, int capacity, int count)
+    {
+        if (capacity < 1 || count <= capacity) return 0;
+        var start = Math.Clamp(first, selected - capacity + 1, selected);
+        return Math.Clamp(start, 0, count - capacity);
+    }
 
     /// <summary>Draws the field. Returns the result to jump to when Enter was pressed.</summary>
     public SearchResult? DrawField(Painter p, Rect field)
@@ -78,8 +79,7 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
         var enter = DrawInput(input);
         UpdateResults();
-        // Enter and the arrows stay within what DrawResults drew, never a result below the visible bottom.
-        var cap = Cap(_results.Count, _visible);
+        var cap = _results.Count;
         if (_typing && cap > 0)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.DownArrow)) _selected = Math.Min(_selected + 1, cap - 1);
@@ -114,8 +114,8 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
         // Re-query while a search is active: ShowIf and an options cog change
         // visibility without changing the query or the page list.
-        var results = _index.Find(_query);
-        if (!results.SequenceEqual(_results)) _selected = 0;
+        var results = _index.Find(_query, int.MaxValue);
+        if (!ReferenceEquals(results, _results)) _first = _selected = 0;
         _results = results;
     }
 
@@ -124,25 +124,28 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
     {
         if (_results.Count == 0)
         {
-            _visible = 0;
+            _first = 0;
             p.Text(TextStyle.Caption, new Rect(list.X + t.ItemInset, list.Y, list.W, t.GroupLabelHeight), "No matches.", t.Ink3);
             return null;
         }
 
         SearchResult? clicked = null;
         var y = list.Y;
-        var drawn = 0;
-        for (var i = 0; i < _results.Count && i < ResultIds.Length && y + ResultHeight <= list.Bottom; i++)
+        var capacity = Math.Min(ResultIds.Length, (int)((list.H + t.NavItemGap) / (ResultHeight + t.NavItemGap)));
+        var io = ImGui.GetIO();
+        if (io.MouseWheel != 0 && list.Contains(io.MousePos) && !interaction.PopupOpen)
+            _selected = Math.Clamp(_selected - Math.Sign(io.MouseWheel) * 3, 0, _results.Count - 1);
+        _first = ScrollStart(_first, _selected, capacity, _results.Count);
+        for (var i = _first; i < _results.Count && i - _first < capacity; i++)
         {
-            drawn = i + 1;
             var result = _results[i];
             var item = new Rect(list.X, y, list.W, ResultHeight);
             var hovered = false;
-            if (!interaction.PopupOpen && Interact.Clicked(ResultIds[i], item, list, out hovered))
+            if (!interaction.PopupOpen && Interact.Clicked(ResultIds[i - _first], item, list, out hovered))
                 clicked = result;
             if (hovered)
             {
-                _selected = i;
+                if (io.MouseDelta != Vector2.Zero) _selected = i;
                 Interact.HandCursor();
             }
 
@@ -154,10 +157,10 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
                 new Rect(item.X + t.ItemInset, iconTop, t.NavIconSize, t.NavIconSize), selected ? t.Accent : t.Ink3);
             var textX = item.X + t.ItemInset * 2f + t.NavIconSize;
             p.Text(TextStyle.Body, new Rect(textX, item.Y + 3f, item.Right - textX - 4f, 19f), result.Title, selected ? t.Ink : t.Ink2);
-            p.Text(TextStyle.Caption, new Rect(textX, item.Y + 21f, item.Right - textX - 4f, 16f), result.Where, t.Ink3);
+            p.Literal(TextStyle.Caption, new Rect(textX, item.Y + 21f, item.Right - textX - 4f, 16f), result.Location(interaction.Context), t.Ink3);
             y += ResultHeight + t.NavItemGap;
         }
-        _visible = drawn;
+
 
         return clicked is null ? null : Finish(clicked);
     }

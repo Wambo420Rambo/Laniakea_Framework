@@ -109,10 +109,7 @@ public sealed class ButtonChangeTests : IDisposable
         Assert.Equal((1, 1), (settings.EnabledChanges, settings.AmountChanges));
         Assert.Equal(2, app.Version);
 
-        var old = app.Snapshot();
-        Assert.False(old.Enabled);
-        Assert.Equal(0f, old.Amount);
-        Frame(frame); // the snapshot was asked for: it is remade between frames
+        // The first reader after an edit sees the completed frame immediately.
         var copy = app.Snapshot();
         Assert.True(copy.Enabled);
         Assert.Equal(42f, copy.Amount);

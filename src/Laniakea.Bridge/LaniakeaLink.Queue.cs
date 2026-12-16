@@ -85,7 +85,7 @@ public sealed partial class LaniakeaLink
                     Forget(name, pending);
                 }
 
-                Changed?.Invoke(name, newest);
+                DeliverChanged(name, newest);
             }, name);
             Queue(pending.Owner);
         }
@@ -154,6 +154,6 @@ public sealed partial class LaniakeaLink
         if (!_connected) return;
         _connected = false;
         Say("The menu went away (closed, panic key or crash): every Get returns its fallback until it is back.");
-        Queue(CallbackKind.Lifecycle, () => MenuLost?.Invoke());
+        Queue(CallbackKind.Lifecycle, () => Deliver(MenuLost));
     }
 }

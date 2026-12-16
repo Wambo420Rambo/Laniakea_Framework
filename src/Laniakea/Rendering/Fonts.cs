@@ -27,9 +27,6 @@ internal static partial class Fonts
         public Glyphs Glyphs;
         public FontFiles? Files;
 
-        // The range lists handed to ImGui, kept for as long as the app runs (ImGui keeps the pointers).
-        public IntPtr MainRanges;
-        public Glyphs MainRangesFor = (Glyphs)(-1);
         public bool Reported;
     }
 

@@ -473,16 +473,34 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
+    public void Shared_setting_diagnostics_follow_the_handshake_without_exposing_values()
+    {
+        var (app, _, bridge) = Menu();
+        var fields = bridge.SharedSettings;
+        Assert.Contains("Aim.Fov  ·  float", fields);
+        Assert.DoesNotContain(fields, field => field.Contains("Draft") || field.Contains("Hidden"));
+        Assert.DoesNotContain(fields, field => field.Contains(app.Settings.Name));
+        Assert.Equal(new GameSettings(app.Setup, () => { }).All().Select(item => item.Name),
+            fields.Select(field => field.Split("  ·  ")[0]));
+    }
+
+    [Fact]
     public void A_throwing_callback_never_escapes_Poll_and_the_rest_still_run()
     {
         var (app, frame, _) = Menu();
         var link = Link();
         var failed = new List<Exception>();
+        var received = new HashSet<string>();
+        link.CallbackFailed += _ => throw new InvalidOperationException("bad error listener");
         link.CallbackFailed += failed.Add;
         link.MenuConnected += () => throw new InvalidOperationException("connected");
         link.Changed += (_, _) => throw new InvalidOperationException("changed");
         link.MenuToggled += _ => throw new InvalidOperationException("toggled");
         link.MenuLost += () => throw new InvalidOperationException("lost");
+        link.MenuConnected += () => received.Add("connected");
+        link.Changed += (_, _) => received.Add("changed");
+        link.MenuToggled += _ => received.Add("toggled");
+        link.MenuLost += () => received.Add("lost");
         link.On("AddRevives", () => throw new InvalidOperationException("button"));
 
         Until(() => link.Connected, frame, link);
@@ -494,8 +512,8 @@ public sealed class BridgeTests : IDisposable
         ButtonControl.Run("Add revives", new Model.MemberBinding(app.Settings, typeof(Settings).GetMethod(nameof(Settings.AddRevives))!));
         Until(() => failed.Count >= 5, frame, link);
         app.Stop();
-        Until(() => failed.Count >= 6, frame, link);
-        Assert.Contains(failed, error => error.Message == "lost");
+        Until(() => failed.Exists(error => error.Message == "lost"), frame, link);
+        Assert.True(received.SetEquals(["connected", "changed", "toggled", "lost"]));
     }
 
     [Fact]

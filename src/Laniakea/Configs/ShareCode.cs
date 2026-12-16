@@ -34,11 +34,14 @@ internal static class ShareCode
     public static string EncodeFor(string prefix, string appId, JsonObject settings)
     {
         var json = Encoding.UTF8.GetBytes(settings.ToJsonString());
+        if (json.Length > MaxJsonBytes) throw new InvalidOperationException("The export exceeds 1 MB of JSON.");
         using var packed = new MemoryStream();
         using (var brotli = new BrotliStream(packed, CompressionLevel.SmallestSize, leaveOpen: true))
             brotli.Write(json);
         var data = Convert.ToBase64String(packed.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        return $"{prefix}-{appId}-{data}-{Crc32.Of(Encoding.ASCII.GetBytes(data)):x8}";
+        var code = $"{prefix}-{appId}-{data}-{Crc32.Of(Encoding.ASCII.GetBytes(data)):x8}";
+        if (code.Length > MaxCodeLength) throw new InvalidOperationException("The export exceeds 64 KB of text.");
+        return code;
     }
 
     /// <summary>

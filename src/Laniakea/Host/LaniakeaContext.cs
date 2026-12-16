@@ -22,13 +22,15 @@ internal sealed partial class LaniakeaContext
         get
         {
             if (_current is { } current) return current;
-            Interlocked.CompareExchange(ref _current, new LaniakeaContext(), null);
-            return _current!;
+            var created = new LaniakeaContext();
+            return Interlocked.CompareExchange(ref _current, created, null) ?? created;
         }
     }
 
     /// <summary>Makes this the context the static helpers use.</summary>
     public void MakeCurrent() => _current = this;
+
+    internal void ReleaseCurrent() => Interlocked.CompareExchange(ref _current, null, this);
 
     // The one running app of this process. The current context above, ImGui's
     // own context and the static helpers are process-wide, so two running
@@ -146,4 +148,5 @@ internal sealed partial class LaniakeaContext
 
     /// <summary>The app's <c>ButtonPressed</c>, raised before a button's method runs.</summary>
     public Action<ButtonPress>? ButtonPressed;
+    internal LaniakeaBridge? Bridge { get; set; }
 }

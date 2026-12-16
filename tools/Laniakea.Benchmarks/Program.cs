@@ -50,6 +50,7 @@ internal static class Program
         }
 
         report.Notes.Add("Headless frame rows are the best of three runs (the fastest filters a GC pause or another process); allocations are per frame after a 300-frame warm-up.");
+        report.Notes.Add("Interaction percentiles use every timed sample after warm-up. Search measures the index with all results. The PNG row measures decoding only. Snapshot, idle and import rows include a headless frame.");
         report.Notes.Add("Desktop CPU, RAM and thread counts are for the whole process, including .NET, DX11 and the GPU driver. GPU is the process's `engtype_3D` counter and is `n/a` when the driver does not publish it.");
         if (options.Desktop)
             report.Notes.Add("The desktop scenarios run one after another in one process: the working set of a later menu (B2, B3) includes what the earlier ones left in the runtime. Compare the \"over baseline\" rows, not the absolute numbers, between menus.");

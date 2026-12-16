@@ -32,7 +32,6 @@ internal sealed partial class MenuRuntime
     private readonly HashSet<Row> _listRows = [];
     private readonly HashSet<Row> _seenListRows = [];
     private readonly List<Lists.IListItemSource> _listSources = [];
-    private readonly HashSet<Row> _edited = [];
     private readonly TextCache<(int, int, int, int)> _watermarkText = new(Watermark.Details);
     private readonly FrameTimer _times = new();
     private readonly Panels.PanelHost _panels;
@@ -51,12 +50,12 @@ internal sealed partial class MenuRuntime
         foreach (var row in setup.Model.AllRows)
             if (row.Control is Lists.IListItemSource source)
                 _listSources.Add(source);
-        RebuildTickRows();
         _options = options;
+        RebuildTickRows();
         _file = file;
         _pages = setup.Pages;
         _skin = setup.Skin;
-        _interaction = new Interaction(options.MenuKey, options.PanicKey, setup.Context);
+        _interaction = new Interaction(options.MenuKey, options.PanicKey, setup.Context) { CanResetRows = CanResetRows(options, file) };
         _interaction.SettingsChanged += row =>
         {
             MarkEdited(row);
@@ -97,7 +96,6 @@ internal sealed partial class MenuRuntime
 
     /// <summary>This app's state: pictures, fonts, scale, notifications. Made current at the start of every frame.</summary>
     public LaniakeaContext Context { get; }
-
 
     /// <summary>
     /// One frame, inside the backend's ImGui frame. An error is kept in
@@ -150,7 +148,9 @@ internal sealed partial class MenuRuntime
 
         Mouse.Update();
         RunPosted();
+        if (_shutdown) return;
         Guard(FrameStarted, "Frame handler");
+        if (_shutdown) return;
 
         _file.Tick(Environment.TickCount64);
         SyncListRows();
@@ -158,7 +158,11 @@ internal sealed partial class MenuRuntime
         TickHotkeys();
         TickConfigKeys();
 
-        if (!Fonts.Ready) return;
+        if (!Fonts.Ready)
+        {
+            _changes.RefreshSnapshot();
+            return;
+        }
 
         _pages?.Apply(_skin);
         RebuildFonts();

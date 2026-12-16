@@ -68,27 +68,24 @@ dotnet add package Laniakea.Bridge   # game side only
 ```csharp
 using Laniakea;
 
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
+{
+    Title = "My Mod",
+    AutoSave = true,
+});
+
 public sealed class Settings
 {
     [Page("Player", Icon = Icon.User)]
-    [Section("Cheats")]
-    [Toggle(Hotkey = Key.F6)]        public bool  GodMode;
-    [Slider(1, 10, Step = 0.5f)]     public float Speed = 1;
-    [Keybind]                        public Bind  Fly = new(Key.F, BindMode.Hold);
-
-    [Button("Add 100 gold")]
-    public void AddGold() => MyGame.Gold += 100;   // your own game code
+    [Section("Movement")]
+    [Toggle] public bool Enabled;
+    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
 }
-
-LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
-{
-    Title = "My Mod",
-    Target = "MyGame.exe",   // sit on the game's window and follow it
-    AutoSave = true,         // remember every change
-});
 ```
 
-Press **Insert** to open the menu.
+Press **Insert** to show or hide the menu. Without a target, shortcuts are global.
+For a game, set `Target` to its executable name to scope input to that window.
+The X hides the menu. **Unload** exits.
 
 ## Three ways to use it
 

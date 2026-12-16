@@ -64,6 +64,12 @@ public readonly partial struct ControlContext
     // This row's id + a part's name, made once per app.
     private string Join(string part) => App.Id(Id, part);
 
+    internal bool Released(Rect area, out bool hovered, string part = "")
+    {
+        hovered = false;
+        return Enabled && !_interaction.PopupOpen && Interact.Released(Join(part), area, VisibleArea, out hovered);
+    }
+
     // ── Clicks ──────────────────────────────────────────────────────────
 
     /// <summary>

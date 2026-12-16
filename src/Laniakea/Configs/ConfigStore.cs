@@ -82,12 +82,17 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         try
         {
             Directory.CreateDirectory(Folder);
+            if (File.Exists(PathOf(name)))
+            {
+                var old = FileLimits.ReadText(PathOf(name), FileLimits.ConfigBytes, "config");
+                if (Migration.NewerSchema(JsonNode.Parse(old) as JsonObject, Version) is { } problem) return problem;
+            }
             // A unique temp file, flushed to disk, then renamed: atomic and durable, like the settings file.
-            Persistence.BackgroundWriter.WriteFile(PathOf(name), Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            Persistence.BackgroundWriter.WriteFile(PathOf(name), FileLimits.CheckedText(Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }), FileLimits.ConfigBytes, "config"));
             Refresh();
             return null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             return error.Message;
         }
@@ -130,6 +135,7 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         {
             if (JsonNode.Parse(text) is not JsonObject document || document["settings"] is not JsonObject)
                 return "That isn't a config.";
+            if (Migration.NewerSchema(document, Version) is { } problem) return problem;
             document = Upgrade(document);
             if (document["settings"] is not JsonObject settings)
                 return "That isn't a config.";

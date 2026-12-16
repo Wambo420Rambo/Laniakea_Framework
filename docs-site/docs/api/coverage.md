@@ -23,4 +23,3 @@ properties and primary constructors of records are synthesized from the record m
 and the record type's summary; compiler-generated record members (`Equals`,
 `GetHashCode`, `ToString`, `Deconstruct`, `<Clone>$`) and implicit parameterless
 constructors are also listed as generated/implicit rather than as gaps.
-

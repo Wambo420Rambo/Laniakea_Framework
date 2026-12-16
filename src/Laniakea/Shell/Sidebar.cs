@@ -123,8 +123,8 @@ internal sealed class Sidebar(MenuModel model, LaniakeaOptions options, Interact
             var group = model.Groups[g];
             if (group.Heading is { } heading)
             {
-                p.Text(TextStyle.Caption, new Rect(list.X + t.ItemInset, y, list.W - t.ItemInset, t.GroupLabelHeight),
-                    heading, t.Ink3);
+                p.Literal(TextStyle.Caption, new Rect(list.X + t.ItemInset, y, list.W - t.ItemInset, t.GroupLabelHeight),
+                    Host.LaniakeaContext.Current.Heading(group.Name!, heading), t.Ink3);
                 y += t.GroupLabelHeight + t.GroupLabelGap;
             }
 

@@ -30,7 +30,7 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public bool LogTraffic { get; set; }
 
-    private void Say(string text) => Queue(() => Log?.Invoke(text));
+    private void Say(string text) => Queue(() => Deliver(Log, text));
 
     private void Warn(string key, string text)
     {

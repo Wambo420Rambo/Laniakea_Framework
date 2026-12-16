@@ -221,6 +221,150 @@ public sealed class VisualRegressionTests : IDisposable
         return canvas.Render(Background);
     }
 
+    public sealed class Localized
+    {
+        [Page("Gameplay")][Section("Player")]
+        [Toggle] public bool Speed = true;
+        [Toggle(OptionsOf = nameof(Speed))] public bool Advanced;
+        [Slider(0, 100)] public int Strength = 75;
+        [Date] public DateOnly Date = new(2026, 12, 15);
+    }
+
+    [Fact]
+    public void Language_switch_preserves_controls_search_and_data_in_the_rendered_menu()
+    {
+        using var canvas = TryCanvas(1440, 1080);
+        if (canvas is null) return;
+        using var app = LaniakeaMenu.Create(new Localized(), new LaniakeaOptions
+        {
+            Title = "Laniakea Review", AutoSave = true, DataDirectory = _folder,
+            ConfigsPage = true, ThemePage = true, ErrorDialog = ErrorDialog.Never,
+        });
+        var frame = app.Attach(canvas);
+        Settle(canvas, frame, 5);
+        var index = new Model.SearchIndex(app.Setup.Model, app.Setup.Context);
+        Assert.Empty(index.Find("Stärke"));
+        var asked = new HashSet<string>();
+        app.Translate = key =>
+        {
+            asked.Add(key);
+            return key switch
+            {
+                "@culture" => "de-DE", "Speed" => "Bewegungsgeschwindigkeit",
+                "Strength" => "Stärke", "Advanced" => "Erweitert", "Gameplay" => "Spielablauf",
+                "Player" => "Spieler", "Reset" => "Zurücksetzen", "Confirm" => "Bestätigen",
+                "Jump to..." => "Suchen...", "No file yet" => "Noch keine Datei", "Saved" => "Gespeichert", "Configs" => "Konfigurationen",
+                "Theme" => "Design", "Unload" => "Beenden", "Settings" => "Einstellungen", "Date" => "Datum",
+                _ => null,
+            };
+        };
+        var pixels = Settle(canvas, frame);
+        Directory.CreateDirectory(OutputFolder);
+        Save(Path.Combine(OutputFolder, "localized.actual.png"), pixels, 1440, 1080);
+        Assert.Null(app.Error);
+        Assert.Contains("Player", asked);
+        Assert.DoesNotContain("PLAYER", asked);
+        Assert.DoesNotContain("settings.json", asked);
+        Assert.DoesNotContain("75", asked);
+        Assert.DoesNotContain("15 Dec 2026", asked);
+        Assert.Equal("Spielablauf · Spieler", Assert.Single(index.Find("Stärke")).Location(app.Setup.Context));
+        Assert.Single(index.Find("Erweitert"));
+        var reset = Painter.Measure(TextStyle.Caption, "Reset").X;
+        Assert.True(Layout.Footer.ResetWidth(290, reset, 0, false) > reset);
+        Assert.True(Painter.Measure(TextStyle.Body, "Speed").X + 24 < 544 - Themes.Dark.ControlWidth - 6);
+        // Use the physical coordinates of this 100% layout to click the actual
+        // translated cog. Also try a much longer label that needs ellipsis.
+        var theme = Themes.Dark;
+        var left = app.Runtime!.Menu.ScreenBounds.X + theme.SidebarWidth + theme.WorkspacePaddingX + theme.CardPaddingX;
+        var top = app.Runtime.Menu.ScreenBounds.Y + theme.TopBarHeight + theme.WorkspacePaddingTop + theme.CardHeaderHeight;
+        var row = app.Setup.Model.RowsOf("Speed")[0];
+        void Click(float x)
+        {
+            var io = ImGui.GetIO();
+            io.AddMousePosEvent(x, top + theme.RowHeight / 2);
+            Settle(canvas, frame, 1);
+            io.AddMouseButtonEvent(0, true);
+            Settle(canvas, frame, 1);
+            io.AddMouseButtonEvent(0, false);
+            Settle(canvas, frame, 1);
+        }
+        Click(left + Painter.Measure(TextStyle.Body, "Speed").X + 15);
+        Assert.True(row.Expanded);
+        app.Translate = text => text == "Speed" ? new string('W', 100) : null;
+        Settle(canvas, frame, 2);
+        var width = theme.WindowWidth - theme.SidebarWidth - 2 * (theme.WorkspacePaddingX + theme.CardPaddingX);
+        Click(left + width - theme.ControlWidth - 6 - 9);
+        Assert.False(row.Expanded);
+        app.Translate = null;
+        Settle(canvas, frame, 2);
+        Assert.Empty(index.Find("Stärke"));
+        Assert.Single(index.Find("Strength"), result => result.Row?.Member?.Name == nameof(Localized.Strength));
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(3840, 2160)]
+    public void Keyboard_search_opens_translated_suboptions_across_live_language_changes(int width, int height)
+    {
+        using var canvas = TryCanvas(width, height);
+        if (canvas is null) return;
+        var options = new LaniakeaOptions
+        {
+            Title = "Search matrix", SingleInstance = false, Glyphs = Glyphs.Cyrillic,
+            AutoSave = true, DataDirectory = _folder, ErrorDialog = ErrorDialog.Never,
+        };
+        var io = ImGui.GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
+        using var app = LaniakeaMenu.Create(new Localized(), options);
+        var frame = app.Attach(canvas);
+        void Draw(int count = 1)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                canvas.BeforeFrame();
+                ImGui.NewFrame();
+                frame.Draw();
+                ImGui.Render();
+                Assert.Null(app.Error);
+            }
+        }
+        Draw(5);
+        var parent = app.Setup.Model.RowsOf("Speed")[0];
+        foreach (var label in new[] { "Advanced", "Erweitert", "Дополнительно", "Advanced" })
+        {
+            parent.Expanded = false;
+            app.Translate = label == "Advanced" ? null : text => text switch
+            {
+                "Advanced" => label, "Speed" => new string('W', 90), _ => null,
+            };
+            Draw(2);
+            io.AddKeyEvent(ImGuiKey.ModCtrl, true);
+            io.AddKeyEvent(ImGuiKey.K, true);
+            Draw();
+            io.AddKeyEvent(ImGuiKey.K, false);
+            io.AddKeyEvent(ImGuiKey.ModCtrl, false);
+            Draw(2);
+            io.AddInputCharactersUTF8(label);
+            Draw(2);
+            io.AddKeyEvent(ImGuiKey.Enter, true);
+            Draw();
+            io.AddKeyEvent(ImGuiKey.Enter, false);
+            Draw(2);
+            Assert.True(parent.Expanded, $"Failed to open {label} at {height}p");
+            app.Set(s => s.Advanced, true);
+            Draw();
+            Assert.True(app.Snapshot().Advanced);
+            app.Runtime!.Interaction.ResetRequested = app.Setup.Model.RowsOf("Advanced")[0];
+            Draw();
+            Assert.False(app.Snapshot().Advanced);
+        }
+        app.Dispose();
+        using var loaded = LaniakeaMenu.Create(new Localized { Advanced = true }, options);
+        loaded.SettingsStore.Load();
+        Assert.False(loaded.Settings.Advanced);
+    }
+
     public static TheoryData<string> Pages => ["Aimbot", "Players", "Radar", "Movement", "Theme"];
 
     [Theory]

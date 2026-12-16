@@ -18,13 +18,13 @@ internal static class PopupList
 
         var moved = false;
         if (index < 0 || index >= count) index = 0;
-        if (ImGui.IsKeyPressed(ImGuiKey.UpArrow, false))
+        if (ImGui.IsKeyPressed(ImGuiKey.UpArrow, false) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadUp, false))
         {
             index = index == 0 ? count - 1 : index - 1;
             moved = true;
         }
 
-        if (ImGui.IsKeyPressed(ImGuiKey.DownArrow, false))
+        if (ImGui.IsKeyPressed(ImGuiKey.DownArrow, false) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadDown, false))
         {
             index = index == count - 1 ? 0 : index + 1;
             moved = true;
@@ -47,7 +47,7 @@ internal static class PopupList
     }
 
     public static bool Enter() =>
-        ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false);
+        ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false) || ImGui.IsKeyPressed(ImGuiKey.GamepadFaceDown, false);
 
     /// <summary>The rows that fit in <paramref name="body"/>, and which row is first.</summary>
     public static (int First, int Shown) Window(Rect body, float scroll, float rowHeight, int count)

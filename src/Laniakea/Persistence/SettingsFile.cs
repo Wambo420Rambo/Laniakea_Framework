@@ -29,6 +29,16 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// <summary>A save that failed (file locked, disk full) is tried again this long after.</summary>
     public const long RetryMilliseconds = 2000;
 
+    private bool _readOnly;
+    private bool _initialized;
+    private bool _hasFile;
+
+    internal void EnsureInitialSave(long now)
+    {
+        if (_initialized) return;
+        _initialized = true;
+        if (Path is not null && !File.Exists(Path) && _changedAt is null) MarkChanged(now);
+    }
     private long? _changedAt;
 
     /// <summary>Where the file lives, or null when auto-save is off.</summary>
@@ -79,7 +89,18 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     public IEnumerable<Row> UserRows => Rows(Model.Rows.UserStore);
 
     /// <summary>A setting changed: save soon.</summary>
-    public void MarkChanged(long now) => _changedAt = now;
+    public void MarkChanged(long now)
+    {
+        if (!AutoSave || _readOnly) return;
+        _firstEdit ??= now;
+        _changedAt = now;
+    }
+
+    private long? _firstEdit;
+    internal const long MaxDelayMilliseconds = 5000;
+    internal string Status => !AutoSave ? "Session only" : _readOnly ? "Read only"
+        : Problem is not null ? "Not saved" : _changedAt is not null ? "Changed"
+        : _writer.Busy ? "Saving" : LoadProblem is not null ? "Old file broken" : _hasFile ? "Saved" : "No file yet";
 
     /// <summary>
     /// Call every frame: once no change has come in for
@@ -89,12 +110,24 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// </summary>
     public void Tick(long now)
     {
+        if (_readOnly) return;
         if (_writer.TakeFailure() is not null && _changedAt is null)
             _changedAt = _queuedAt + RetryMilliseconds - DebounceMilliseconds;
-        if (_changedAt is not { } at || now - at < DebounceMilliseconds) return;
-        _changedAt = null;
+        if (_changedAt is not { } at || (now - at < DebounceMilliseconds &&
+            (_firstEdit is not { } first || now - first < MaxDelayMilliseconds))) return;
+        _firstEdit = _changedAt = null;
         _queuedAt = now;
-        if (Path is not null) _writer.Queue(Path, Text());
+        if (Path is null) return;
+        try
+        {
+            _writer.Queue(Path, Text());
+            _hasFile = true;
+            _problem = null;
+        }
+        catch (IOException error)
+        {
+            _problem = error.Message;
+        }
     }
 
     private long _queuedAt;
@@ -105,8 +138,12 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// <summary>On close: waits for a write in progress, then saves anything still waiting, on this thread.</summary>
     public void Flush()
     {
-        _writer.Flush(CloseWait);
-        if (_changedAt is not null || _writer.TakeFailure() is not null) Save();
+        if (_readOnly) return;
+        var finished = _writer.Flush(CloseWait);
+        if (_changedAt is not null || _writer.TakeFailure() is not null)
+            Save();
+        else if (!finished)
+            _problem = "The final save is still pending.";
     }
 
     /// <summary>
@@ -116,13 +153,15 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// </summary>
     public bool Save()
     {
-        _changedAt = null;
+        _firstEdit = _changedAt = null;
+        if (_readOnly) return false;
         if (Path is null) return true;
 
         try
         {
             if (_writer.Write(Path, Text(), CloseWait))
             {
+                _hasFile = true;
                 _problem = null;
                 return true;
             }
@@ -136,47 +175,5 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
             _problem = $"Couldn't save {System.IO.Path.GetFileName(Path)}: {error.Message}";
             return false;
         }
-    }
-
-    // The whole file as text.
-    private string Text()
-    {
-        var document = new JsonObject { ["version"] = Version };
-        foreach (var store in Stores)
-            if (store == Model.Rows.UserStore || Rows(store).Any(row => row.Saved))
-                document[store] = SettingsJson.Write(Rows(store));
-        if (Values.Count > 0) document["values"] = Values.Write();
-        var window = new JsonObject();
-        if (WindowSize is { } size)
-        {
-            window["width"] = MathF.Round(size.X);
-            window["height"] = MathF.Round(size.Y);
-        }
-
-        if (WindowPosition is { } position)
-        {
-            window["x"] = MathF.Round(position.X);
-            window["y"] = MathF.Round(position.Y);
-        }
-
-        if (window.Count > 0) document["window"] = window;
-
-        return document.ToJsonString(Indented);
-    }
-
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
-
-    /// <summary>Puts every setting back to what a new settings object has.</summary>
-    public void Reset(long now)
-    {
-        if (createDefaults is null) return;
-
-        var defaults = createDefaults();
-        foreach (var row in UserRows.Where(row => row.Saved))
-            row.Control.Load(row.Member!, row.Control.Save(row.Member!.For(defaults)));
-        foreach (var row in UserRows.Where(row => row.Hotkey is not null))
-            row.Hotkey!.Key = row.Hotkey.Default;
-        changes?.CheckAndSettle(ChangeReason.Reset);
-        MarkChanged(now);
     }
 }

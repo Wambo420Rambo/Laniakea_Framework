@@ -12,6 +12,10 @@ namespace Laniakea.Host;
 // Once-a-frame updates: binds, hotkeys, config keys, the UI scale's fonts and edits (undo and reset: MenuRuntime.Undo.cs).
 internal sealed partial class MenuRuntime
 {
+    private readonly HashSet<Row> _edited = [];
+    private static bool CanResetRows(LaniakeaOptions options, SettingsFile file) =>
+        file.CanReset && options.Has(MenuParts.ResetOnRightClick);
+
     // A new UI scale is baked into the fonts once it has stayed put this long (a slider drag passes through several).
     private const long FontRebuildMilliseconds = 300;
     private float _wantedScale = 1f;
@@ -52,6 +56,7 @@ internal sealed partial class MenuRuntime
 
     private void AddTickRow(Row row)
     {
+        row.Hotkey?.Reserve(_options.MenuKey, _options.PanicKey);
         if (row.Control is BindControl) _bindRows.Add(row);
         if (row.Hotkey is not null && row.Member is not null) _hotkeyRows.Add(row);
     }
@@ -59,6 +64,7 @@ internal sealed partial class MenuRuntime
     // Binds are paused while the user types or sets a key (and, if the app asks, while the menu is open); toggles count presses.
     private void TickBinds()
     {
+        CheckShortcuts();
         Context.BindsPaused = _interaction.Typing || _interaction.Capturing || (!_options.BindsWhileMenuOpen && Menu.Visible);
         foreach (var row in _bindRows)
             if (row.Member!.Get() is Bind bind)
@@ -74,7 +80,7 @@ internal sealed partial class MenuRuntime
         foreach (var row in _hotkeyRows)
         {
             var hotkey = row.Hotkey!;
-            if (!hotkey.Pressed(_keysLive && Keyboard.IsDown(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
+            if (!hotkey.Pressed(_keysLive && hotkey.Accepts(hotkey.Key) && Context.IsKeyDown(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
 
             if (row.Control is ButtonControl)
             {
@@ -126,7 +132,7 @@ internal sealed partial class MenuRuntime
         if (_pages?.Configs is not { } list || list.Hotkeys.Count == 0 || Context.BindsPaused) return;
         foreach (var (name, key) in list.Hotkeys)
         {
-            var down = _keysLive && Keyboard.IsDown(key);
+            var down = _keysLive && !_interaction.IsReserved(key) && Context.IsKeyDown(key);
             if (down == list.KeysDown.GetValueOrDefault(name)) continue;
             list.KeysDown[name] = down;
             if (!down) continue;

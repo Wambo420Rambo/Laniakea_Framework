@@ -133,7 +133,7 @@ public sealed partial class LaniakeaLink
     {
         var dropped = Interlocked.Exchange(ref _droppedCallbacks, 0);
         if (dropped > 0)
-            RunCallback(() => Log?.Invoke($"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses and changes) were dropped."));
+            Deliver(Log, $"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses and changes) were dropped.");
         while (NextCallback() is { } callback) RunCallback(callback);
     }
 
@@ -146,14 +146,7 @@ public sealed partial class LaniakeaLink
         }
         catch (Exception error)
         {
-            try
-            {
-                CallbackFailed?.Invoke(error);
-            }
-            catch (Exception)
-            {
-                // A failing error handler must not stop the other callbacks either.
-            }
+            ReportFailure(error);
         }
     }
 

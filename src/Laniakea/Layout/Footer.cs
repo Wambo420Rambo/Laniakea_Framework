@@ -33,10 +33,21 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
             p.Line(area.Min, new Vector2(area.Right, area.Y), t.Line);
         }
 
-        var text = new Rect(area.X, area.Y + 11f, area.W - 80f, 17f);
+        var width = ResetWidth(area.W, Painter.Measure(TextStyle.Caption, "Reset").X,
+            Painter.Measure(TextStyle.Caption, "Confirm").X, _armedUntil > Environment.TickCount64);
+        var text = new Rect(area.X, area.Y + 11f, MathF.Max(0, area.W - width - 10f), 17f);
+        if (interaction.Context.Bridge is { } bridge)
+        {
+            var status = bridge.Status;
+            var chipWidth = Math.Min(text.W, Painter.Measure(TextStyle.Caption, status).X + 6);
+            var chip = text with { X = text.Right - chipWidth, W = chipWidth };
+            p.Text(TextStyle.Caption, chip, status, bridge.Connected && bridge.DroppedPresses == 0 ? t.Ink2 : t.Danger, Align.Right);
+            if (ImGui.IsMouseHoveringRect(chip.Min, chip.Max)) Tooltip.ShowLiteral(bridge.Diagnostics);
+            text = text with { W = Math.Max(0, text.W - chipWidth - 4) };
+        }
         DrawStatus(p, text);
         if (file.CanReset)
-            DrawReset(p, area);
+            DrawReset(p, area, width);
     }
 
     // "Saved  settings.json", "Session only", or "Not saved" with the reason as a tooltip.
@@ -50,34 +61,36 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
 
         // A failed save wins; a file that was broken at start-up stays flagged for the session.
         var problem = file.Problem ?? file.LoadProblem;
-        var status = file.Problem is not null ? "Not saved" : file.LoadProblem is not null ? "Old file broken" : "Saved";
+        var status = file.Status;
         p.Text(TextStyle.Caption, text, status, problem is not null ? t.Danger : t.Ink3);
         var nameX = text.X + Painter.Measure(TextStyle.Caption, status).X + 6f;
-        p.Text(TextStyle.Caption, text with { X = nameX, W = text.Right - nameX }, _fileName ??= Path.GetFileName(file.Path!), t.Ink2);
+        p.Literal(TextStyle.Caption, text with { X = nameX, W = MathF.Max(0, text.Right - nameX) }, _fileName ??= Path.GetFileName(file.Path!), t.Ink2);
 
         if (problem is not null && ImGui.IsMouseHoveringRect(text.Min, text.Max))
             Tooltip.Show(problem);
     }
 
-    private void DrawReset(Painter p, Rect area)
+    internal static float ResetWidth(float available, float reset, float confirm, bool armed) =>
+        MathF.Min(available, MathF.Max(armed ? 70f : 54f, MathF.Max(reset, confirm) + 18f));
+
+    private void DrawReset(Painter p, Rect area, float width)
     {
         var now = Environment.TickCount64;
         if (_armedUntil != 0 && now > _armedUntil) _armedUntil = 0;
         var armed = _armedUntil != 0;
 
-        var width = armed ? 70f : 54f;
         var button = new Rect(area.Right - width, area.Y + 7f, width, 26f);
         var hovered = false;
-        if (!interaction.PopupOpen && Interact.Clicked("##reset", button, button, out hovered))
+        if (!interaction.PopupOpen && Interact.Released("##reset", button, button, out hovered))
         {
-            if (armed)
+            if (armed && now - (_armedUntil - ArmMilliseconds) >= 300)
             {
                 file.Reset(now);
                 interaction.Reset(); // a keybind waiting for a key would otherwise keep the old value
                 _armedUntil = 0;
                 armed = false;
             }
-            else
+            else if (!armed)
             {
                 _armedUntil = now + ArmMilliseconds;
                 armed = true;

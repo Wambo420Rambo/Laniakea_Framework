@@ -20,6 +20,7 @@ internal static class Textures
         public readonly Dictionary<string, Entry> Loaded = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<IntPtr> ToRemove = [];
         public ILaniakeaBackend? Backend;
+        public long CachedBytes, Access, PreviousFrame;
     }
 
     private static State S => Host.LaniakeaContext.Current.Textures;
@@ -30,7 +31,14 @@ internal static class Textures
     // Loaded: Handle/Size set (Animation too for a GIF). Failed: FailedStamp = the file's size and time when it failed (0 = missing).
     // Permanent: a failure that must never be retried (a network path: re-stamping it would contact the share again).
     internal sealed record Entry(IntPtr Handle, Vector2 Size, (long, DateTime)? FailedStamp, long CheckedAt = 0,
-        AnimatedFrames? Animation = null, bool Permanent = false);
+        AnimatedFrames? Animation = null, bool Permanent = false)
+    {
+        internal long Used;
+        public long Bytes => (long)Size.X * (long)Size.Y * 4 * (Animation?.Count ?? 1);
+    }
+
+    internal const int MaxEntries = 128;
+    internal const long MaxCachedBytes = AnimatedFrames.MaxBytes;
 
     /// <summary>Called once by the host, before the first frame.</summary>
     public static void Attach(ILaniakeaBackend backend)
@@ -60,6 +68,7 @@ internal static class Textures
 
         s.ToRemove.Clear();
         s.Loaded.Clear();
+        s.CachedBytes = s.Access = s.PreviousFrame = 0;
         s.Backend = null;
     }
 
@@ -71,6 +80,18 @@ internal static class Textures
     public static void BeginFrame()
     {
         var s = S;
+        // Keep the entire visible set resident, even on a page displaying
+        // more pictures than the idle cache can hold. Evict old paths first.
+        if (s.Loaded.Count > MaxEntries || s.CachedBytes > MaxCachedBytes)
+        {
+            foreach (var pair in s.Loaded.OrderBy(pair => pair.Value.Used))
+            {
+                if (pair.Value.Used > s.PreviousFrame ||
+                    (s.Loaded.Count <= MaxEntries && s.CachedBytes <= MaxCachedBytes)) break;
+                Forget(pair.Key);
+            }
+        }
+        s.PreviousFrame = s.Access;
         foreach (var handle in s.ToRemove)
             s.Backend?.DestroyTexture(handle);
         s.ToRemove.Clear();
@@ -90,12 +111,15 @@ internal static class Textures
         if (!Loaded.TryGetValue(path, out var entry))
         {
             Loaded[path] = entry = Load(backend, path, now);
+            s.CachedBytes += entry.Bytes;
         }
         else if (entry.FailedStamp is { } stamp && !entry.Permanent && now - entry.CheckedAt >= RecheckMilliseconds)
         {
             Loaded[path] = entry = stamp == Stamp(path) ? entry with { CheckedAt = now } : Load(backend, path, now);
+            s.CachedBytes += entry.Bytes;
         }
 
+        entry.Used = ++s.Access;
         if (entry.FailedStamp is not null) return false;
         handle = entry.Animation?.At(now) ?? entry.Handle;
         size = entry.Size;
@@ -111,6 +135,7 @@ internal static class Textures
     {
         var s = S;
         if (string.IsNullOrWhiteSpace(path) || !s.Loaded.Remove(path, out var entry)) return;
+        s.CachedBytes -= entry.Bytes;
         var ToRemove = s.ToRemove;
         if (entry.FailedStamp is not null) return;
         if (entry.Animation is { } animation) ToRemove.AddRange(animation.Handles);

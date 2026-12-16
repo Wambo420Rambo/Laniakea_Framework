@@ -442,7 +442,7 @@ public sealed class TypedApiTests : IDisposable
         Frame(frame);
         Assert.True(Of("Alpha").Visible);
 
-        Assert.True(Of("Esp").Enabled); // a condition that throws leaves the row usable, and is reported
+        Assert.False(Of("Esp").Enabled); // a failed permission check must leave the row disabled
         Assert.True(app.Setup.Context.Faults.Count > 0);
         app.Dispose();
     }

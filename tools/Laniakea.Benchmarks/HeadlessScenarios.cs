@@ -255,6 +255,8 @@ internal static class HeadlessScenarios
             scenario.Add("Page switch every 30 frames, CPU", ReportWriter.Number(switching.CpuMillisecondsPerFrame, 4) + " ms");
             scenario.Add("Page switch every 30 frames, GC", Gc(switching, frames));
 
+            InteractionBenchmarks.Measure(scenario, host, quick);
+
             report.Highlight("Large menu", $"Frame CPU ({rows} rows)", ReportWriter.Number(staticFrame.CpuMillisecondsPerFrame, 3) + " ms");
             report.Highlight("Large menu", "Allocations (static)", ReportWriter.PerFrame(staticFrame.BytesPerFrame));
             report.Highlight("Large menu", "GC collections (static)", Gc(staticFrame, frames));

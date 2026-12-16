@@ -67,13 +67,18 @@ internal static partial class Fonts
         return null;
     }
 
-    private static IntPtr MainRanges(State s)
+    // The host can keep the atlas after Detach. Use one pinned, immutable
+    // table per supported range combination instead of leaking per session.
+    private static readonly ushort[][] Tables = Enumerable.Range(0, 8).Select(mask =>
     {
-        if (s.MainRanges != IntPtr.Zero && s.MainRangesFor == s.Glyphs) return s.MainRanges;
-        s.MainRanges = Unmanaged(RangeList(s.Glyphs)); // never freed: ImGui keeps the pointer for the atlas's life
-        s.MainRangesFor = s.Glyphs;
-        return s.MainRanges;
-    }
+        var ranges = RangeList((Glyphs)mask);
+        var pinned = GC.AllocateArray<ushort>(ranges.Length + 1, pinned: true);
+        ranges.CopyTo(pinned, 0);
+        return pinned;
+    }).ToArray();
+
+    internal static IntPtr MainRanges(State s) =>
+        Marshal.UnsafeAddrOfPinnedArrayElement(Tables[(int)s.Glyphs & 7], 0);
 
     private static List<MergedFont> MergedFonts(State s, string system)
     {
@@ -128,13 +133,5 @@ internal static partial class Fonts
         if (s.Reported) return;
         s.Reported = true;
         Host.Notifications.Show(message, NoticeKind.Error);
-    }
-
-    private static IntPtr Unmanaged(ushort[] pairs)
-    {
-        var memory = Marshal.AllocHGlobal((pairs.Length + 1) * sizeof(ushort));
-        for (var i = 0; i < pairs.Length; i++) Marshal.WriteInt16(memory, i * 2, (short)pairs[i]);
-        Marshal.WriteInt16(memory, pairs.Length * 2, 0);
-        return memory;
     }
 }

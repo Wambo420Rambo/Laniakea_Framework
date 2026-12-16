@@ -46,8 +46,10 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `Visible` | `bool` | Whether the menu is showing. Set it from any thread to open or close it. |
 | `Version` | `long` | Goes up by one for every change. Compare it to skip work when nothing changed. |
 | `IsRunning` | `bool` | True between `Start` and closing. |
-| `Closed` | `Task` | Completes when the menu has closed and the settings are saved. |
+| `Closed` | `Task` | Completes after shutdown and the final save attempt. Check the log for write failures. |
 | `Error` | `Exception?` | The error that closed the menu, or `null`. |
+| `Translate` | `Func<string,string?>?` | Runtime translator from 1.3.1. See [language switching](./options.mdx#switching-the-language-while-the-menu-runs). |
+| `NotificationCorner` | `ScreenCorner` | Runtime notification position from 1.3.1. |
 | `Theme` | `Theme` | The app's theme. Set it from any thread to [change the look while the menu runs](./themes.mdx#changing-the-theme-while-the-menu-runs). |
 | `Pages` | `PageList` | [Code pages](./code-pages.mdx). |
 | `Panels` | `PanelList` | [Panels and HUDs](./panels.mdx). |
@@ -80,7 +82,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `Load` | The settings file at start-up. |
 | `Reset` | Reset, or a right-click on a row's label. |
 | `Config` | A config that was loaded or imported. |
-| `Undo` | Ctrl+Z. `User` changes and resets can be undone. See [Search, undo and reset](./search-undo-reset.md). |
+| `Undo` | Ctrl+Z. Undo covers user changes and resets, plus config loads and imports in the 1.3.1 preview. See [Search, undo and reset](./search-undo-reset.md). |
 | `Game` | The game, through the bridge (`link.Set`). See [Laniakea.Bridge](../bridge/overview.mdx#changing-settings-from-the-game). Not undone by Ctrl+Z. |
 
 A change that an `OnChange` method makes in reaction to another change gets
@@ -168,14 +170,18 @@ keep your code safe:
 
 | Runs on the menu (render) thread | Safe from any thread |
 |---|---|
-| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set` and `Setting.Value`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive` |
+| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive` |
 
-- Reading a `bool`, `int`, `float`, enum or `Key` field directly from another
-  thread is safe.
-- A `Vector4`, `Bind`, list or other larger value can be read half-way
-  through a change: copy it into a local once per use, or read a
-  `menu.Snapshot()`, a consistent read-only copy.
-- Don't rely on two fields changing together unless you read a snapshot.
+- `Setting.Value` directly reads the live member. A local variable cannot make a
+  multi-part read atomic. Copying a list reference still shares the same list.
+- From another thread use `menu.Snapshot()` for related fields, vectors, binds
+  and collections. Treat the shared result as read-only. The class needs a
+  public parameterless constructor. For a live change inside a handler, use
+  the event value.
+- In the 1.3.1 preview a running app with snapshot support publishes `Version`
+  with the completed frame. Read `Version` first, then `Snapshot()`. If a
+  newer frame arrives between those calls, the next version check can cause
+  an extra read. The current frame's pending changes appear at its end.
 - `Loaded`, and the `Changed` events with `ChangeReason.Load`, run on the
   thread that calls `Start` or `Attach`, before the first frame. Blocking there
   delays `Start`, not a frame.

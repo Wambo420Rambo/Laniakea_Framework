@@ -27,6 +27,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Verify template, starter examples and publish contents
+        shell: pwsh
+        run: ./tests/package-smoke.ps1
+
       - name: Build
         run: dotnet build Laniakea.slnx -c Release
 

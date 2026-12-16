@@ -21,8 +21,13 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
     /// <summary>The stable id new codes carry (the identity's, or one from the title).</summary>
     public string AppId { get; } = appId;
 
-    public string ToCode(bool includeKeys) =>
-        ShareCode.EncodeFor(ShareCode.ConfigPrefix, AppId, SettingsJson.Write(Shared(includeKeys), hotkeys: includeKeys));
+    public string ToCode(bool includeKeys)
+    {
+        var settings = SettingsJson.Write(Shared(includeKeys), hotkeys: includeKeys);
+        if (!settings.Any(item => item.Value is not null))
+            throw new InvalidOperationException("No shareable settings. Check the key bind option and sharing exclusions.");
+        return ShareCode.EncodeFor(ShareCode.ConfigPrefix, AppId, settings);
+    }
 
     /// <summary>The prefix/id pair a code for this app carries.</summary>
     public IReadOnlyList<(string Prefix, string AppId)> Accepted(string prefix) => [(prefix, AppId)];
@@ -48,31 +53,79 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         }
     }
 
-    /// <summary>The labels of the rows <paramref name="settings"/> would change.</summary>
-    public List<string> Preview(JsonObject settings)
+    internal sealed record Edit(Row Row, object? Value, bool IsKey, JsonNode? Canonical)
     {
-        var changed = new List<string>();
+        public string Label => (Row.Label.Length == 0 ? Row.Member!.Name : Row.Label) + (IsKey ? " (hotkey)" : "");
+        public bool ChangesValue => IsKey ? Row.Hotkey!.Key != (Key)Value!
+            : !JsonNode.DeepEquals(Row.Control.Save(Row.Member), Canonical);
+
+        internal string Describe(Host.LaniakeaContext context)
+        {
+            var name = context.Tr(Row.Label.Length > 0 ? Row.Label : Row.Member!.Name);
+            if (IsKey) return $"{name} ({context.Tr("Hotkey")})  {Keys.Name(Row.Hotkey!.Key)} → {Keys.Name((Key)Value!)}";
+            return $"{name}  {Summary(Row.Control.Save(Row.Member))} → {Summary(Canonical)}";
+        }
+
+        private static string Summary(JsonNode? node)
+        {
+            if (node is JsonArray array) return $"[{array.Count}]";
+            if (node is JsonObject obj) return $"{{{obj.Count}}}";
+            var text = (node?.ToString() ?? "null").ReplaceLineEndings(" ");
+            return text.Length <= 80 ? text : text[..79] + "…";
+        }
+
+        public void Commit()
+        {
+            if (IsKey) Row.Hotkey!.Key = (Key)Value!;
+            else
+            {
+                Row.Member!.Set(Value);
+                if (Row.Control is VolumeControl) Row.Control.Sanitize(Row.Member);
+            }
+        }
+    }
+
+    // Only the menu thread compares and commits values. Preparing a code can
+    // happen on a worker and never reads the live settings object.
+    internal List<Edit> Prepare(JsonObject settings)
+    {
+        var edits = new List<Edit>();
         foreach (var row in Shared(includeKeys: true))
         {
             var member = row.Member!;
-            if (!(settings.TryGetPropertyValue(member.SavedName, out var incoming) || settings.TryGetPropertyValue(member.Name, out incoming)))
-                continue;
-            if (!JsonNode.DeepEquals(row.Control.Save(member), incoming)) changed.Add(row.Label);
+            if (row.Saved && SettingsJson.Find(settings, member, "", out var json) && json is not null &&
+                row.Control.TryPrepare(json, out var value, out var normalized))
+                edits.Add(new Edit(row, value, false, normalized));
+
+            if (row.Hotkey is not null && SettingsJson.Find(settings, member, ".hotkey", out var node) &&
+                node is JsonValue keyNode && keyNode.TryGetValue<string>(out var text) &&
+                Enum.TryParse<Key>(text, out var key) && Enum.IsDefined(key) && row.Hotkey.Accepts(key))
+                edits.Add(new Edit(row, key, true, node));
         }
 
-        return changed;
+        return edits;
     }
 
-    /// <summary>Puts the settings in (on the menu's thread). Returns how many settings were read.</summary>
-    public int Apply(JsonObject settings)
+    public List<string> Preview(JsonObject settings) =>
+        Prepare(settings).Where(edit => edit.ChangesValue).Select(edit => edit.Label).ToList();
+
+    public int Apply(List<Edit> edits)
     {
-        var read = SettingsJson.Read(Shared(includeKeys: true), settings);
-        changes?.CheckAndSettle(ChangeReason.Config);
-        return read;
+        var count = 0;
+        foreach (var edit in edits)
+        {
+            if (!edit.ChangesValue) continue;
+            edit.Commit();
+            count++;
+        }
+
+        if (count != 0) changes?.CheckAndSettle(ChangeReason.Config);
+        return count;
     }
 
     private IEnumerable<Row> Shared(bool includeKeys) => rows().Where(row =>
-        row.Saved && row.Member!.Shared && row.Member.Persisted && (includeKeys || !IsKey(row)));
+        row.Member is { Shared: true, Persisted: true } &&
+        ((row.Saved && (includeKeys || !IsKey(row))) || (includeKeys && row.Hotkey is not null)));
 
     private static bool IsKey(Row row) => row.Control is KeybindControl or BindControl || row.Member!.Type == typeof(Key);
 }

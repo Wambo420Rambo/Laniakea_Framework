@@ -40,7 +40,7 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
         var field = new Rect(bounds.X, bounds.Y + Top, bounds.W - 70f - Gap, FieldHeight);
         context.TextField(field, ref _name, "New config name", ConfigStore.MaxNameLength, "name");
         var save = new Rect(field.Right + Gap, field.Y, 70f, FieldHeight);
-        if (ButtonView.Draw(context, save, "Save", "save", ButtonStyle.Accent))
+        if (ButtonView.Draw(context, save, "Save", "save", ButtonStyle.Accent, onRelease: true))
             Save(context, value, _name, clear: true);
 
         var y = field.Bottom + 14f;
@@ -63,14 +63,20 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
     private sealed record LineTexts(string Date, string ActiveDate, string LoadId, string SaveId, string DeleteId, string KeyId, string StartId);
 
     private readonly Dictionary<ConfigEntry, LineTexts> _texts = [];
+    private int _language;
 
     private LineTexts TextsFor(ControlContext context, ConfigEntry config)
     {
+        if (_language != context.App.LanguageVersion)
+        {
+            _language = context.App.LanguageVersion;
+            _texts.Clear();
+        }
         if (_texts.TryGetValue(config, out var texts)) return texts;
         if (_texts.Count > 256) _texts.Clear();
-        var date = config.Saved.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture);
+        var date = config.Saved.ToString("d MMM, HH:mm", context.App.DisplayCulture);
         var part = "." + config.Name;
-        return _texts[config] = new LineTexts(date, "Active · " + date, "load" + part, "save" + part, "delete" + part, context.Id + ".key" + part, "start" + part);
+        return _texts[config] = new LineTexts(date, context.App.Tr("Active") + " · " + date, "load" + part, "save" + part, "delete" + part, context.Id + ".key" + part, "start" + part);
     }
 
     private void DrawLine(ControlContext context, ConfigList list, ConfigEntry config, Rect line)
@@ -95,17 +101,17 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
 
         var textX = line.X + 12f;
         var texts = TextsFor(context, config);
-        painter.Text(TextStyle.Body, new Rect(textX, line.Y + 2f, start.X - textX - 8f, line.H * 0.5f), config.Name, theme.Ink);
-        painter.Text(TextStyle.Caption, new Rect(textX, line.Center.Y, start.X - textX - 8f, line.H * 0.5f - 2f),
+        painter.Literal(TextStyle.Body, new Rect(textX, line.Y + 2f, start.X - textX - 8f, line.H * 0.5f), config.Name, theme.Ink);
+        painter.Literal(TextStyle.Caption, new Rect(textX, line.Center.Y, start.X - textX - 8f, line.H * 0.5f - 2f),
             active ? texts.ActiveDate : texts.Date, active ? theme.Accent2 : theme.Ink3);
 
         DrawStart(context, list, config.Name, start, texts.StartId);
         DrawKey(context, list, config.Name, chip, texts.KeyId);
         if (ButtonView.Draw(context, load, "Load", texts.LoadId, active ? ButtonStyle.Plain : ButtonStyle.Accent))
             Load(context, list, config.Name);
-        if (ButtonView.Draw(context, overwrite, "Save", texts.SaveId, ButtonStyle.Plain))
+        if (ButtonView.Draw(context, overwrite, "Save", texts.SaveId, ButtonStyle.Plain, onRelease: true))
             Save(context, list, config.Name, clear: false);
-        if (ButtonView.Draw(context, delete, armed ? "Delete" : "×", texts.DeleteId, armed ? ButtonStyle.Danger : ButtonStyle.Plain))
+        if (ButtonView.Draw(context, delete, armed ? "Delete" : "×", texts.DeleteId, armed ? ButtonStyle.Danger : ButtonStyle.Plain, onRelease: true))
         {
             if (!armed)
             {
@@ -115,9 +121,7 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
             else
             {
                 _armed = null;
-                Report(list.Store.Delete(config.Name), $"Deleted config \"{config.Name}\"");
-                if (active) list.Active = "";
-                Forget(list, config.Name);
+                if (!Report(Delete(list, config.Name), $"Deleted config \"{config.Name}\"")) return;
                 context.Changed();
             }
         }

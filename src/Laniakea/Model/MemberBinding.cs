@@ -90,6 +90,14 @@ internal sealed class MemberBinding
         return new(target, _member, owner, _prefix);
     }
 
+    // Reuse the generated accessor for scalar copies, including nested cards.
+    internal void CopyValueTo<T>(object root)
+    {
+        var target = _owner is null ? root : _owner.GetFrom(root)
+            ?? throw new InvalidOperationException($"{Name}: its nested settings object is null, so it can't be copied.");
+        ((Action<object, T>)(_setter ??= _member.Setter<T>()))(target, Get<T>());
+    }
+
     public object? Get() => _member.GetValue(Target);
 
     // Typed accessors, made on first use: reading and writing through them

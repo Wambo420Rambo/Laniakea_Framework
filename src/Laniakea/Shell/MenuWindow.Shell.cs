@@ -130,8 +130,8 @@ internal sealed partial class MenuWindow
         if (jump.Section is not { } section) return;
         if (section.Tab is { } tab) _tabs[_page.Name] = tab;
         section.Collapsed = false;
-        if (jump.Row?.Parent is { } parent) parent.Expanded = true;
-        _pageView.Reveal(section, jump.Row);
+        jump.Expand();
+        _pageView.Reveal(section, jump.Row, jump.List);
     }
 
     // Two copies of one part would share their ImGui ids, and neither would work.

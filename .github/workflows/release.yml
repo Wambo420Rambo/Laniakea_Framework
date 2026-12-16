@@ -60,11 +60,18 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version"
 
+      - name: Verify template, starter examples and publish contents
+        shell: pwsh
+        run: ./tests/package-smoke.ps1
+
       - name: Build
         run: dotnet build Laniakea.slnx -c Release
 
       - name: Test
         run: dotnet test --project tests/Laniakea.Tests -c Release --no-build
+
+      - name: Test the game side on .NET Framework
+        run: dotnet test --project tests/Laniakea.Bridge.FrameworkTests -c Release --no-build
 
       - name: Native AOT publish
         run: >

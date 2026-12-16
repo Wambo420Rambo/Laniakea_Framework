@@ -35,8 +35,8 @@ public sealed class Setting<TValue>
 
     /// <summary>
     /// The current value, read from the settings object. The same thread rules
-    /// as reading the field: a <c>bool</c>, number, enum or <see cref="Key"/> is
-    /// safe from any thread; copy a larger value into a local once per use.
+    /// as reading the field. For composite values, lists or a group of settings,
+    /// read the app's Snapshot instead. Copying a reference does not copy a list.
     /// </summary>
     public TValue Value => _member.Get<TValue>();
 

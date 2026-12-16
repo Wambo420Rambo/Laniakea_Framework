@@ -7,30 +7,38 @@ namespace Laniakea;
 public static partial class Clipboard
 {
     /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
-    public static void SetText(string text)
+    public static void SetText(string text) => TrySetText(text);
+
+    internal static bool TrySetText(string text)
     {
         if (!OperatingSystem.IsWindows())
         {
             ImGui.SetClipboardText(text);
-            return;
+            return true;
         }
 
-        if (!OpenClipboard(IntPtr.Zero)) return;
+        if (!OpenClipboard(IntPtr.Zero)) return false;
+        IntPtr memory = IntPtr.Zero;
         try
         {
-            EmptyClipboard();
-            var bytes = (text.Length + 1) * 2;
-            var memory = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
-            if (memory == IntPtr.Zero) return;
+            memory = GlobalAlloc(GMEM_MOVEABLE, checked((UIntPtr)((text.Length + 1) * 2)));
+            if (memory == IntPtr.Zero) return false;
             var target = GlobalLock(memory);
-            Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
-            Marshal.WriteInt16(target, text.Length * 2, 0);
-            GlobalUnlock(memory);
-            if (SetClipboardData(CF_UNICODETEXT, memory) == IntPtr.Zero)
-                GlobalFree(memory);
+            if (target == IntPtr.Zero) return false;
+            try
+            {
+                Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
+                Marshal.WriteInt16(target, text.Length * 2, 0);
+            }
+            finally { GlobalUnlock(memory); }
+
+            if (!EmptyClipboard() || SetClipboardData(CF_UNICODETEXT, memory) == IntPtr.Zero) return false;
+            memory = IntPtr.Zero; // Ownership passed to Windows.
+            return true;
         }
         finally
         {
+            if (memory != IntPtr.Zero) GlobalFree(memory);
             CloseClipboard();
         }
     }

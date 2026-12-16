@@ -29,16 +29,22 @@ flowchart LR
 |---|---|
 | `LaniakeaMenu.Create` | Reads the class and checks the options. Throws for a mistake (naming the member) and writes nothing to disk. |
 | `Start`, `Attach` or `Run` | Claims the app (one menu per process, one copy per app), places and copies the files (see [where files go](./saving.mdx#where-the-files-go)), reads the settings file, raises `Loaded`. |
-| Frames | `Frame`, then queued `Set` work, the menu, `Changed`, `OnDraw`, panels, notifications. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
+| Frames | Queued `Set` work, `Frame`, input, `OnDraw`, panels, menu, notifications and change reporting. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
 | Closing starts | The user pressed Unload or the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
 | `Closing` | Raised once. A `Set` here, or one already queued, is applied and saved. |
-| Final save | The settings file is written. The log is flushed (up to 2 s). |
+| Final save | The app attempts the pending save, then flushes the log (up to 2 s). |
 | `OnClose` | Your last code. Runs after the save, on the render thread (with `Attach`: the thread that drew the last frame). |
 | Closed | Sounds stop and the sound thread ends; `Closed` completes. `Run` returns `0`, or `1` after an error. |
 
 A `Set` that arrives after the final save waits for it, then is applied and
 saved on its own thread. The second app in the same process can start once
 `Closed` has completed.
+
+In the 1.3.1 preview, an exception in one event listener is reported and later
+listeners still run. A failing button listener suppresses the local button
+method. A failing `EnableIf` condition disables its row. Avoid self-posting
+callbacks on shutdown. After 100 rounds the app reports and discards the
+remaining queue. `Dispose` also releases a bridge opened before `Start`.
 
 ## Errors
 

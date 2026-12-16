@@ -13,7 +13,23 @@ class, shows the menu it builds, and starts the overlay.
 
 Not installed yet? `dotnet new install Laniakea.Templates`,
 then `dotnet new laniakea -n MyMod` gives you a project to follow along in.
-See [Installation](./installation.md).
+See [Installation](./installation.md). Replace **both** generated files with the
+two complete listings below. They use the global namespace. If you keep the
+template namespace in `Settings.cs`, keep its `using MyMod;` in `Program.cs` too.
+
+## Choosing a way to build the menu
+
+| Approach | Search and reset | Undo | Files, configs and bridge |
+|---|---|---|---|
+| Attributed setting | Row label and default value | Tracked edits | Included by default when enabled |
+| Custom `Control<T>` on an attributed setting | Same as a built-in row | Tracked edits | Supply valid serialization for the value |
+| Immediate `Ui` widget on a code page | Page name only | Only changes to tracked settings | Depends on the underlying field |
+| `menu.Saved<T>` for a code page | No automatic row | No automatic history | Settings file only |
+
+For a list held in `Saved<T>`, assign a new list after editing. Changing
+the contents of the old list in place does not mark the file dirty.
+See [Saving](../features/saving.mdx) for sharing exclusions and
+[the bridge](../bridge/overview.mdx) for the plugin side.
 
 ## The settings class
 
@@ -98,8 +114,8 @@ menu.Closed.Wait();
 :::tip Threads
 The menu edits the settings object on its **render thread**. From any other
 thread, write with `menu.Set(...)` and read a consistent copy with
-`menu.Snapshot()`. Reading a plain `bool`, `int`, `float`, enum or `Key` field
-directly is safe; copy a `Vector4`, `Bind` or list into a local first.
+`menu.Snapshot()`. Use the same snapshot for related fields and treat the
+returned object and its lists as read-only.
 :::
 
 ## What you get for free

@@ -22,7 +22,7 @@ internal sealed class ButtonControl(string text, bool besideLabel, bool confirm,
         var bounds = context.Bounds;
         var area = new Rect(bounds.X, bounds.Y + 1f, bounds.W, bounds.H - 2f);
         var kind = armed ? ButtonStyle.Danger : style != ButtonStyle.Auto ? style : besideLabel ? ButtonStyle.Plain : ButtonStyle.Accent;
-        if (!ButtonView.Draw(context, area, armed ? "Click again" : caption, "", kind)) return;
+        if (!ButtonView.Draw(context, area, armed ? "Click again" : caption, "", kind, onRelease: confirm || kind == ButtonStyle.Danger)) return;
 
         if (confirm && !armed)
         {

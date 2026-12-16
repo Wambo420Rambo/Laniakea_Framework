@@ -51,7 +51,7 @@ internal sealed class ModalHost(Modals modals, Skin skin, Interaction interactio
         }
 
         dialog.Height = MathF.Max(80f, 46f + ui.End(content) + 16f);
-        if (ImGui.IsKeyPressed(ImGuiKey.Escape) && !interaction.PopupOpen) dialog.Closed = true;
+        if ((ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsKeyPressed(ImGuiKey.GamepadFaceRight, false)) && !interaction.PopupOpen) dialog.Closed = true;
         ImGui.End();
     }
 

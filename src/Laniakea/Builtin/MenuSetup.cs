@@ -23,7 +23,9 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var user = MenuModel.Build(settings);
         foreach (var row in user.AllRows)
         {
-            if (row.Hotkey is not { Key: var key } hotkey || key == Key.None) continue;
+            if (row.Hotkey is not { Key: var key } hotkey) continue;
+            hotkey.Reserve(options.MenuKey, options.PanicKey);
+            if (hotkey.Accepts(key)) continue;
             var reserved = key == options.MenuKey ? "menu" : key == options.PanicKey ? "panic" : null;
             if (reserved is null) continue;
             throw new InvalidOperationException(

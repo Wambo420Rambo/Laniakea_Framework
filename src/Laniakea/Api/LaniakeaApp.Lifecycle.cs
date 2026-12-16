@@ -31,7 +31,7 @@ public sealed partial class LaniakeaApp<TSettings>
     /// between ImGui's <c>NewFrame</c> and <c>Render</c>. Laniakea UI calls
     /// <see cref="ILaniakeaBackend.Close"/> when the user unloads, presses the
     /// panic key or your code calls <see cref="Stop"/>; <see cref="Closed"/>
-    /// completes once the settings are saved. Like <see cref="Start"/>, only
+    /// completes after the final save attempt. Like <see cref="Start"/>, only
     /// one Laniakea UI menu may run per process.
     /// </summary>
     /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or the same title runs elsewhere.</exception>
@@ -66,6 +66,7 @@ public sealed partial class LaniakeaApp<TSettings>
     private void Begin()
     {
         _life.Begin();
+        _life.Thread = Thread.CurrentThread; // Loaded can dispose without waiting on its own startup.
         try
         {
             Setup.Context.MakeCurrent(); // loading may already use it (a [Volume] row sets the master volume)
@@ -73,10 +74,13 @@ public sealed partial class LaniakeaApp<TSettings>
             _file.Load();
             if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
                 && configs.Store.Load(configs.Autoload) is null)
+            {
                 configs.Active = configs.Autoload;
+                Setup.Changes.History.Clear(); // Startup is the baseline.
+            }
             // The first snapshot is taken here, before any frame runs, so no
             // thread ever copies the settings while the menu edits them.
-            if (Setup.Changes.CanSnapshot) Setup.Changes.Snapshot();
+            Setup.Changes.RefreshSnapshot();
             RaiseEach("Loaded handler", Loaded);
         }
         catch
@@ -90,6 +94,7 @@ public sealed partial class LaniakeaApp<TSettings>
     private void Abandon()
     {
         (_runtime, _backend) = (null, null);
+        Setup.Context.ReleaseCurrent();
         _life.Abandon();
     }
 
@@ -109,7 +114,7 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         // Queued before Start, the close would wait in the queue and shut the
         // menu on its very first frame; after the close nothing would run it.
-        if (IsRunning) _life.Posted.Enqueue(() => _backend?.Close());
+        if (IsRunning) _life.TryQueue(() => _backend?.Close());
     }
 
     /// <summary>
@@ -119,7 +124,11 @@ public sealed partial class LaniakeaApp<TSettings>
     /// </summary>
     public void Dispose()
     {
-        if (!IsRunning) return;
+        if (!IsRunning)
+        {
+            lock (_bridgeGate) _bridge?.Dispose();
+            return;
+        }
         if (Thread.CurrentThread == _life.Thread && _backend is { } backend)
         {
             backend.Close();
@@ -130,7 +139,7 @@ public sealed partial class LaniakeaApp<TSettings>
         if (Thread.CurrentThread != _life.Thread) Closed.GetAwaiter().GetResult();
     }
 
-    private void Post(Action<MenuRuntime> action) => _life.Posted.Enqueue(() =>
+    private void Post(Action<MenuRuntime> action) => _life.Post(() =>
     {
         if (_runtime is { } runtime) action(runtime);
     });

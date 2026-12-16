@@ -10,6 +10,13 @@ namespace Laniakea.Persistence;
 /// </summary>
 internal static class Migration
 {
+    public static string? NewerSchema(JsonObject? document, int supported)
+    {
+        if (document?["version"] is JsonValue value && value.TryGetValue<int>(out var version) && version > supported)
+            return $"This file uses version {version}. Version {supported} cannot safely update it. Use a newer app.";
+        return null;
+    }
+
     /// <summary>
     /// The document in the current shape. An exception from
     /// <paramref name="migrate"/> comes back as a <see cref="JsonException"/>,

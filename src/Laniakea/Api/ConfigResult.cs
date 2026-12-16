@@ -7,18 +7,25 @@ namespace Laniakea;
 /// </summary>
 public sealed class ConfigResult
 {
-    private ConfigResult(string? problem) => Problem = problem;
+    private ConfigResult(string? problem) => _problem = problem;
 
-    internal static ConfigResult Done { get; } = new(null);
+    private volatile string _state = "Queued";
+    private volatile string? _problem;
+    internal static ConfigResult Accepted() => new(null);
+
+    internal void Complete(int changed, int skipped) => _state = skipped > 0
+        ? $"Applied {changed}, skipped {skipped}" : changed > 0 ? "Applied" : "Unchanged";
+
+    internal void Fail(string problem) => _problem = problem;
 
     internal static ConfigResult Refused(string problem) => new(problem);
 
-    /// <summary>True when the code was good and is being applied.</summary>
+    /// <summary>True for accepted codes, including queued work. ToString reports progress.</summary>
     public bool Applied => Problem is null;
 
-    /// <summary>What is wrong with the code (another app's, cut off, damaged, too big), or null when it was applied.</summary>
-    public string? Problem { get; }
+    /// <summary>What is wrong with the code (another app's, cut off, damaged, too big), or null when accepted.</summary>
+    public string? Problem => _problem;
 
-    /// <inheritdoc/>
-    public override string ToString() => Problem ?? "Applied";
+    /// <summary>Queued, Unchanged, Applied (including skipped counts), or the failure message.</summary>
+    public override string ToString() => Problem ?? _state;
 }

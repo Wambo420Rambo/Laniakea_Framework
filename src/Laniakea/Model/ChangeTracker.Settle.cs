@@ -19,23 +19,13 @@ internal sealed partial class ChangeTracker
             var reported = settle.Reported[(row, hotkey)];
             if (Equals(reported, now)) continue; // back where it was reported (A → B → A → B)
             var name = hotkey ? row.Member!.Name + ".hotkey" : row.Member!.Name;
-            final.Add(new SettingChange(name, reported, now, reason) { Row = hotkey ? null : row });
+            final.Add(new SettingChange(name, reported, now, reason) { Row = hotkey ? null : row, HotkeyRow = hotkey ? row : null });
         }
 
         if (final.Count == 0) return final;
         Interlocked.Add(ref _version, final.Count);
         _snapshotStale = true;
-        foreach (var change in final)
-        {
-            try
-            {
-                Changed?.Invoke(change);
-            }
-            catch (Exception error) when (Fault is { } fault)
-            {
-                fault($"{change.Name} change handler", error);
-            }
-        }
+        foreach (var change in final) Notify(change);
 
         return final;
     }

@@ -38,6 +38,7 @@ internal sealed partial class BridgeServer : IDisposable
     internal static readonly TimeSpan DisposeWait = TimeSpan.FromSeconds(2);
 
     private readonly Thread _thread;
+    internal bool IsAlive => _thread.IsAlive;
     private int _disposed;
 
     public BridgeServer(string name, LaniakeaBridge bridge, string? pipePrefix = null)

@@ -113,9 +113,14 @@ public sealed class ShareCodeTests : IDisposable
     public void A_huge_unpacked_code_is_refused()
     {
         var json = new JsonObject { ["Name"] = new string('a', 2 * 1024 * 1024) };
-        var code = ShareCode.Encode(ShareCode.ConfigPrefix, "Codes", json);
-        Assert.True(code.Length < ShareCode.MaxCodeLength); // compresses small...
-        Assert.False(App(new Sample()).Config.FromCode(code).Applied); // ...but unpacks too big
+        Assert.Throws<InvalidOperationException>(() => ShareCode.Encode(ShareCode.ConfigPrefix, "Codes", json));
+        // Construct an oversized foreign code independently of the guarded writer.
+        using var stream = new MemoryStream();
+        using (var compressor = new System.IO.Compression.BrotliStream(stream, System.IO.Compression.CompressionLevel.Fastest, true))
+            compressor.Write(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
+        var data = Convert.ToBase64String(stream.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var code = $"CFG1-{ShareCode.AppId("Codes")}-{data}-{Crc32.Of(System.Text.Encoding.ASCII.GetBytes(data)):x8}";
+        Assert.False(App(new Sample()).Config.FromCode(code).Applied);
     }
 
     [Fact]
@@ -157,14 +162,14 @@ public sealed class ShareCodeTests : IDisposable
     }
 
     [Fact]
-    public void Only_the_users_own_edits_and_resets_go_into_ctrl_z()
+    public void External_code_game_and_startup_changes_leave_user_history_alone()
     {
         var settings = new Sample();
         var setup = MenuSetup.Build(settings, new LaniakeaOptions { ConfigsFolder = _folder, ConfigsPage = true, ThemePage = true });
         var changes = setup.Changes;
         settings.Fov = 50;
         changes.Check(ChangeReason.User);
-        foreach (var reason in new[] { ChangeReason.Code, ChangeReason.Config, ChangeReason.Load, ChangeReason.Game })
+        foreach (var reason in new[] { ChangeReason.Code, ChangeReason.Load, ChangeReason.Game })
         {
             settings.Fov += 1;
             changes.Check(reason);

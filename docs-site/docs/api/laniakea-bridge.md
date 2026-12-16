@@ -266,5 +266,3 @@ Neutral.
 #### `public const Laniakea.Bridge.LinkNotice Success`
 
 Green.
-
-

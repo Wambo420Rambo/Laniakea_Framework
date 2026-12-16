@@ -11,6 +11,22 @@ public sealed partial class LaniakeaBridge
     private bool _readyPending; // menu thread: "ready" of this connection hasn't gone out yet (its queue was full, F2)
     private int _lostPresses; // button presses dropped with a full queue since the last resync (a press isn't state: it isn't sent again)
 
+    private int _totalLost;
+    private long _lastHeard;
+    internal int DroppedPresses => Volatile.Read(ref _totalLost);
+    internal string Status => !Connected ? "Disconnected" :
+        Volatile.Read(ref _resync) != 0 ? "Syncing" : "Connected";
+
+    internal string Diagnostics
+    {
+        get
+        {
+            var last = Interlocked.Read(ref _lastHeard);
+            var age = last == 0 ? "—" : $"{(Environment.TickCount64 - last) / 1000}s";
+            return $"{Name} · {Status} · Protocol {_protocol} · Last message {age} · Dropped actions {DroppedPresses}";
+        }
+    }
+
     // Ready (once per connection, and only after every line before it fitted), then whether the menu is open.
     private void SendReady()
     {
@@ -114,6 +130,7 @@ public sealed partial class LaniakeaBridge
         _resyncSent = 0;
         SendReady();
         var lost = Interlocked.Exchange(ref _lostPresses, 0);
+        if (lost > 0) Notifications.Show($"Bridge caught up. Dropped button actions: {lost}.", NoticeKind.Error);
         _hooks.Log.Info($"Bridge \"{Name}\": the game reads again; {skip + sent} settings sent again" +
             (lost > 0 ? $", {lost} button press{(lost == 1 ? " was" : "es were")} lost." : "."));
     }

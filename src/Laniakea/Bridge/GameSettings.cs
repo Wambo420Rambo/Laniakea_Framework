@@ -18,6 +18,11 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         Member: { IsMethod: false, Problem: null, Persisted: true, Shared: true },
     };
 
+    // Same filter as the handshake. Do not fetch or log the values for diagnostics.
+    internal string[] Describe() => setup.Model.AllRows.Where(Includes)
+        .Select(row => $"{row.Member!.Name}  ·  {TypeNames.Friendly(row.Member.Type)}")
+        .Distinct(StringComparer.Ordinal).ToArray();
+
     /// <summary>Every setting the game can read, once per name.</summary>
     public IEnumerable<(string Name, object? Value)> All()
     {
@@ -44,8 +49,7 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         binding.Set(value);
         foreach (var row in rows)
             row.Control.Sanitize(row.Member!);
-        setup.Changes.CheckAndSettle(ChangeReason.Game, rows);
-        changed();
+        if (setup.Changes.CheckAndSettle(ChangeReason.Game, rows).Count != 0) changed();
         return null;
     }
 }

@@ -49,6 +49,8 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// <summary>True while a game is connected (from its hello until it leaves).</summary>
     public bool Connected => _connected;
 
+    internal string[] SharedSettings { get; init; } = [];
+
     /// <summary>
     /// True (the default): when the game leaves (it quit or crashed) and
     /// doesn't come back within <see cref="GracePeriod"/>, the menu closes.
@@ -128,6 +130,8 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// <summary>Closes the pipe; the game's <c>MenuLost</c> fires. Done for you when the menu closes.</summary>
     public void Dispose() => _server.Dispose();
 
+    internal bool IsAlive => _server.IsAlive;
+
     // Every line to the game goes through here, so LogTraffic sees it.
     private bool Send(string line)
     {
@@ -161,7 +165,11 @@ public sealed partial class LaniakeaBridge : IDisposable
 
     internal void Pressed(string name)
     {
-        if (_connected && !Send(Wire.Line(Wire.Press, name))) Interlocked.Increment(ref _lostPresses);
+        if (_connected && !Send(Wire.Line(Wire.Press, name)))
+        {
+            Interlocked.Increment(ref _lostPresses);
+            Interlocked.Increment(ref _totalLost);
+        }
     }
 
     internal void MenuToggled(bool open)

@@ -158,8 +158,8 @@ public sealed partial class LaniakeaLink
                 _saidWaiting = false;
                 Say($"Connected to the menu's bridge \"{_name}\" ({count} settings).");
                 _lastBeat = Environment.TickCount;
-                Queue(CallbackKind.Lifecycle, () => MenuConnected?.Invoke());
-                if (_menuOpen) Queue(CallbackKind.Lifecycle, () => MenuToggled?.Invoke(true));
+                Queue(CallbackKind.Lifecycle, () => Deliver(MenuConnected));
+                if (_menuOpen) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, true));
                 break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
@@ -176,7 +176,7 @@ public sealed partial class LaniakeaLink
                 var open = fields.At(1) == Wire.Open;
                 var changed = open != _menuOpen;
                 _menuOpen = open;
-                if (_connected && changed) Queue(CallbackKind.Lifecycle, () => MenuToggled?.Invoke(open));
+                if (_connected && changed) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, open));
                 break;
             case Wire.Refused:
                 var (refused, reason) = (fields.At(1), fields.At(2));

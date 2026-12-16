@@ -101,6 +101,13 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
         }
     }
 
+    // UI and bridge work can arrive before Start, but has no receiver after shutdown.
+    public void Post(Action work)
+    {
+        lock (_queueGate)
+            if (!_drained && !IsClosed) Posted.Enqueue(work);
+    }
+
     /// <summary>Rounds of <see cref="Drain"/> before it stops taking work from code that keeps queueing more.</summary>
     public const int MaxDrainRounds = 100;
 
@@ -110,20 +117,22 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     /// </summary>
     public void Drain(Action<Exception> fault)
     {
+        var dropped = 0;
         for (var round = 0; ; round++)
         {
             RunQueued(fault);
             lock (_queueGate)
             {
-                if (!Posted.IsEmpty && round < MaxDrainRounds) continue;
+                if (!Posted.IsEmpty && round + 1 < MaxDrainRounds) continue;
                 _drained = true;
+                while (Posted.TryDequeue(out _)) dropped++;
                 break;
             }
         }
 
-        // Left only by code that kept queueing for 100 rounds: run it as a late change would.
-        if (Posted.IsEmpty) return;
-        lock (LateGate) RunQueued(fault);
+        // Running callbacks under LateGate would let a recursive Set bypass the limit.
+        if (dropped > 0) fault(new InvalidOperationException(
+            $"Stopped after {MaxDrainRounds} shutdown rounds. Discarded {dropped} queued callbacks."));
     }
 
     /// <summary>Running → Closed: claims given back, <see cref="Completion"/> completes.</summary>
@@ -136,7 +145,9 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
 
     private void RunQueued(Action<Exception> fault)
     {
-        while (Posted.TryDequeue(out var action))
+        // Work posted by an action belongs to the next bounded round.
+        var remaining = Posted.Count;
+        while (remaining-- > 0 && Posted.TryDequeue(out var action))
         {
             try
             {

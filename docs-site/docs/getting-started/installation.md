@@ -13,7 +13,7 @@ the steps below.
 ## What you need
 
 - **.NET 10 SDK** to build. ([download](https://dotnet.microsoft.com/download/dotnet/10.0))
-- **.NET 10 Desktop Runtime** to run a framework-dependent build, or publish
+- **.NET 10 Runtime** to run a framework-dependent build, or publish
   self-contained (see [Shipping a mod](../features/shipping.mdx)).
 - **Windows 10/11, 64-bit.** Laniakea UI draws with Direct3D 11.
 
@@ -29,7 +29,9 @@ All three always have the same version.
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The current version is **1.3.1**; use the same version on the menu and game side.
+The verified NuGet version is **1.3.0**. Use matching versions on both sides.
+This checkout also documents preview features. The live language and
+notification-corner setters require a build from 1.3.1 or later.
 :::
 
 ## 1. Install the template

@@ -47,6 +47,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         ImGui.SetCurrentContext(_imgui);
         var io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
+        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard | ImGuiConfigFlags.NavEnableGamepad;
         io.DisplaySize = new(_window.Width, _window.Height);
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
         _renderer.UploadFonts(); // ImGui's own font until Laniakea UI's are in
@@ -85,6 +86,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
     /// <summary>Gives <see cref="OverlayLoop"/> the real window, device and ImGui context.</summary>
     private sealed class LoopHost(LaniakeaOverlay overlay) : IOverlayLoopHost
     {
+        private readonly GamepadInput _gamepad = new();
         public bool Closing => overlay._closing;
 
         public void PumpMessages()
@@ -106,6 +108,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         {
             ImGui.SetCurrentContext(overlay._imgui);
             overlay._window!.SetClickable(overlay._input!.Update());
+            _gamepad.Update(overlay.Runtime.MenuVisible && Native.GetForegroundWindow() == overlay._window.Handle);
             ImGui.GetIO().DeltaTime = deltaSeconds;
             ImGui.NewFrame();
         }

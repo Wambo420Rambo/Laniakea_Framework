@@ -10,6 +10,12 @@
   "sourceName": "TemplateApp",
   "preferNameDirectory": true,
   "symbols": {
+    "languageSwitch": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Include a saved English/German language selector and a starter dictionary."
+    },
     "LaniakeaVersion": {
       "type": "parameter",
       "datatype": "text",

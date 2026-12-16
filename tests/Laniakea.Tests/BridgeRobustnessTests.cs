@@ -576,6 +576,27 @@ public sealed class BridgeRobustnessTests : IDisposable
         }
     });
 
+    [Fact]
+    public void Connection_status_survives_faulty_subscribers_and_shows_the_negotiated_protocol()
+    {
+        var (app, frame, bridge) = Menu();
+        var events = new List<string>();
+        bridge.GameConnected += () => throw new InvalidOperationException("Bad connection subscriber");
+        bridge.GameConnected += () => events.Add("up");
+        bridge.GameDisconnected += () => throw new InvalidOperationException("Bad disconnect subscriber");
+        bridge.GameDisconnected += () => events.Add("down");
+        Assert.Same(bridge, app.Setup.Context.Bridge);
+        Assert.Equal("Disconnected", bridge.Status);
+        using (var game = RawGame())
+        {
+            Until(() => bridge.Connected, frame);
+            Assert.Contains("Protocol 2", bridge.Diagnostics);
+        }
+        Until(() => !bridge.Connected, frame);
+        Assert.Equal(["up", "down"], events);
+        Assert.Equal("Disconnected", bridge.Status);
+    }
+
     // ---- Helpers ----------------------------------------------------------
 
     private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(int queueSize = 4096)

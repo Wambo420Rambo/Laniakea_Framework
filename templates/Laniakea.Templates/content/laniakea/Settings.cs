@@ -8,6 +8,9 @@ public sealed class Settings
 {
     [Page("Main", Icon = Icon.Sliders)]
     [Section("General", Icon = Icon.Bolt)]
+#if (languageSwitch)
+    [Dropdown("English", "Deutsch"), NotShared] public int Language;
+#endif
     [Toggle(Hotkey = Key.F6)]           public bool Enabled = true;
     [Slider(0, 100, Suffix = "%")]      public int Strength = 50;
     [Color]                             public Vector4 Colour = new(0.49f, 0.42f, 1f, 1f);

@@ -318,6 +318,8 @@ The current settings as a code. Rows marked `NotSharedAttribute`
 are left out, and key binds too unless `includeKeys`.
 Values are read as they are now; call it from a handler for an exact moment.
 
+- `InvalidOperationException`: No settings can be shared or the code would exceed the import limits.
+
 ## Laniakea.ConfigResult
 
 public sealed class ConfigResult
@@ -333,15 +335,15 @@ var result = menu.Config.FromCode(text);
 
 #### `public bool Applied { get; }`
 
-True when the code was good and is being applied.
+True for accepted codes, including queued work. ToString reports progress.
 
 #### `public string Problem { get; }`
 
-What is wrong with the code (another app's, cut off, damaged, too big), or null when it was applied.
+What is wrong with the code (another app's, cut off, damaged, too big), or null when accepted.
 
 #### `public string ToString()`
 
-_Inherited documentation (`<inheritdoc/>`)._
+Queued, Unchanged, Applied (including skipped counts), or the failure message.
 
 ## Laniakea.Control
 
@@ -2104,7 +2106,7 @@ Loads the saved settings and raises `Loaded`; then call
 between ImGui's `NewFrame` and `Render`. Laniakea UI calls
 `Close` when the user unloads, presses the
 panic key or your code calls `Stop`; `Closed`
-completes once the settings are saved. Like `Start`, only
+completes after the final save attempt. Like `Start`, only
 one Laniakea UI menu may run per process.
 
 - `InvalidOperationException`: Already started, another menu runs in this process, or the same title runs elsewhere.
@@ -2133,7 +2135,7 @@ Raised for every setting that changes, whatever changed it.
 
 #### `public System.Threading.Tasks.Task Closed { get; }`
 
-Completes when the menu has closed (Unload, panic key, `Stop` or an error) and the settings are saved.
+Completes when the menu has closed (Unload, panic key, `Stop` or an error) after the final save attempt. Write failures are logged.
 
 #### `public event Action Closing`
 
@@ -2404,7 +2406,7 @@ menu.Watch(s => s.Language, lang => menu.Translate = Lang.For(lang));
 
 #### `public long Version { get; }`
 
-Goes up by one for every setting that changes. Compare it to skip work when nothing changed.
+Counts setting changes. While running with snapshot support, advances when the frame publishes its snapshot.
 
 #### `public bool Visible { get; set; }`
 
@@ -4650,8 +4652,8 @@ _Inherited documentation (`<inheritdoc/>`)._
 #### `public TValue Value { get; }`
 
 The current value, read from the settings object. The same thread rules
-as reading the field: a `bool`, number, enum or `Key` is
-safe from any thread; copy a larger value into a local once per use.
+as reading the field. For composite values, lists or a group of settings,
+read the app's Snapshot instead. Copying a reference does not copy a list.
 
 #### `public IDisposable Watch(Action<TValue> handler)`
 

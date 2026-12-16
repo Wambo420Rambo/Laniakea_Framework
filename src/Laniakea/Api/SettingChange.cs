@@ -49,6 +49,7 @@ public sealed class SettingChange(string name, object? oldValue, object? newValu
 
     // The row it came from, for the bridge's shared-row filter.
     internal Model.Row? Row { get; init; }
+    internal Model.Row? HotkeyRow { get; init; }
 
     /// <summary>"Name: old -> new (Reason)", for logs.</summary>
     public override string ToString() => $"{Name}: {OldValue} -> {NewValue} ({Reason})";

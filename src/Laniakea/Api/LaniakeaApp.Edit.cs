@@ -110,8 +110,10 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         void Apply()
         {
+            var before = Setup.Changes.Version;
             change();
-            _file.MarkChanged(Environment.TickCount64);
+            if (Setup.Changes.Version != before) _file.MarkChanged(Environment.TickCount64);
+            else _file.EnsureInitialSave(Environment.TickCount64);
         }
 
         // Queued only while Finish will still drain the queue. Otherwise (not
@@ -138,8 +140,12 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <exception cref="InvalidOperationException">The settings class has no public parameterless constructor.</exception>
     public TSettings Snapshot()
     {
-        if (!IsRunning) Setup.Changes.RefreshSnapshot(force: true); // nothing else edits the settings now
-        return (TSettings)Setup.Changes.Snapshot();
+        if (IsRunning) return (TSettings)Setup.Changes.Snapshot();
+        lock (_life.LateGate)
+        {
+            if (!IsRunning) Setup.Changes.RefreshSnapshot();
+            return (TSettings)Setup.Changes.Snapshot();
+        }
     }
 
     object ILaniakeaApp.Snapshot() => Snapshot();

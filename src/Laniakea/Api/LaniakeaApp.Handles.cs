@@ -61,7 +61,7 @@ public sealed partial class LaniakeaApp<TSettings>
             catch (Exception error)
             {
                 Faults.Report(faults, where, error);
-                return true;
+                return kind == "ShowIf"; // Keep visibility on error, keep an unsafe action disabled.
             }
         });
         // Rows are read on the menu thread: the new condition takes effect between frames.

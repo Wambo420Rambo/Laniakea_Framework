@@ -29,10 +29,13 @@ internal sealed class VolumeControl : Control<float>
         Sanitize(ref value);
     }
 
+    internal override void NormalizePreview(ref float value) =>
+        value = Math.Clamp(float.IsFinite(value) ? value : 1f, 0f, 1f);
+
     /// <inheritdoc/>
     public override void Sanitize(ref float value)
     {
-        value = Math.Clamp(float.IsFinite(value) ? value : 1f, 0f, 1f);
+        NormalizePreview(ref value);
         Sound.Master = value;
     }
 }

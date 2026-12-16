@@ -62,6 +62,13 @@ public abstract class Control
     /// <summary>Puts a saved value back, kept in range. False if it doesn't fit (the member keeps its value).</summary>
     internal abstract bool Load(MemberBinding? member, JsonNode? json);
 
+    // Check an import without touching the live settings or running a setter.
+    internal virtual bool TryPrepare(JsonNode json, out object? value, out JsonNode? canonical)
+    {
+        value = canonical = null;
+        return false;
+    }
+
     /// <summary>Puts back a value the change tracker kept (for undo), as a fresh copy.</summary>
     internal abstract void Restore(MemberBinding member, object? value);
 }
@@ -137,6 +144,26 @@ public abstract class Control<T> : Control
         Sanitize(member);
         return true;
     }
+
+    internal sealed override bool TryPrepare(JsonNode json, out object? value, out JsonNode? canonical)
+    {
+        value = canonical = null;
+        try
+        {
+            T candidate = default!;
+            if (!FromJson(json, ref candidate)) return false;
+            NormalizePreview(ref candidate);
+            canonical = ToJson(candidate);
+            value = candidate;
+            return true;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
+
+    internal virtual void NormalizePreview(ref T value) => Sanitize(ref value);
 
     internal sealed override void Restore(MemberBinding member, object? value)
     {

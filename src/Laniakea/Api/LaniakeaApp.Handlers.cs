@@ -23,16 +23,31 @@ public sealed partial class LaniakeaApp<TSettings>
     private void RaiseEach(string where, Action? handlers)
     {
         if (handlers is null) return;
-        foreach (var handler in handlers.GetInvocationList())
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
         {
             try
             {
-                ((Action)handler)();
+                handler();
             }
             catch (Exception error)
             {
                 Faults.Report(Setup.Context.Faults, where, error);
             }
         }
+    }
+
+    private bool RaiseEach<T>(string where, Action<T>? handlers, T argument)
+    {
+        var success = true;
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(argument); }
+            catch (Exception error)
+            {
+                success = false;
+                Faults.Report(Setup.Context.Faults, where, error);
+            }
+        }
+        return success;
     }
 }

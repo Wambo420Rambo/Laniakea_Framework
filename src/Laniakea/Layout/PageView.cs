@@ -24,13 +24,17 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
 
     private Section? _revealSection;
     private Row? _highlightRow;
+    private float _revealOffset;
     private long _highlightUntil;
 
     /// <summary>Scrolls <paramref name="section"/> into view on the next frame and flashes <paramref name="row"/>.</summary>
-    public void Reveal(Section section, Row? row)
+    public void Reveal(Section section, Row? row, Row? list = null)
     {
         _revealSection = section;
         _highlightRow = row;
+        _revealOffset = _card.RowOffset(section, list ?? row);
+        if (row is not null && list?.Control is Lists.IListItemSource source)
+            _revealOffset += source.Reveal(row, t);
         _highlightUntil = Environment.TickCount64 + HighlightMilliseconds;
     }
 
@@ -50,8 +54,10 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
             return;
         }
 
-        // Column 0 always uses the left column width; the footer takes the bottom of it.
-        var left = new Rect(area.X, area.Y, t.LeftColumnWidth, MathF.Max(0f, area.H - Footer.Height - t.SectionGap));
+        // Give single-column pages all the available width.
+        var leftWidth = MathF.Min(area.W, t.LeftColumnWidth);
+        if (!HasRightColumn(page, tab)) leftWidth = area.W;
+        var left = new Rect(area.X, area.Y, leftWidth, MathF.Max(0f, area.H - Footer.Height - t.SectionGap));
         var rightX = left.Right + t.ColumnGap;
         var right = new Rect(rightX, area.Y, MathF.Max(0f, area.Right - rightX), area.H);
 
@@ -65,9 +71,12 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         var overflow = MathF.Max(ColumnHeight(cards, 0) - left.H, ColumnHeight(cards, 1) - right.H);
         var contentHeight = area.H + MathF.Max(0f, overflow);
         if (_revealSection is { } target && cards.Contains(target))
-            scroll.ScrollTo(CardTop(cards, target));
+        {
+            var viewport = target.Column == 0 ? left : right;
+            scroll.ScrollTo(CardTop(cards, target) + Math.Max(0, _revealOffset - viewport.H * 0.4f));
+        }
         _revealSection = null;
-        scroll.Update(area, contentHeight, enabled: !interaction.PopupOpen);
+        scroll.Update(area, contentHeight, enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
 
         var highlight = HighlightStrength();
         DrawColumn(p, left with { Y = left.Y - scroll.Offset }, left, cards, 0, highlight);
@@ -75,6 +84,13 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         scroll.DrawBar(p, area, contentHeight, t.WorkspacePaddingX);
 
         _footer.Draw(p, new Rect(left.X, area.Bottom - Footer.Height, left.W, Footer.Height));
+    }
+
+    internal static bool HasRightColumn(Page page, string? tab)
+    {
+        for (var i = 0; i < page.Sections.Count; i++)
+            if (page.Sections[i] is { Column: 1 } section && page.IsOn(section, tab) && section.Visible) return true;
+        return false;
     }
 
     private sealed class CodePage(Ui ui)
@@ -92,7 +108,7 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
             _codePages[page] = state = new CodePage(new Ui(skin, interaction, page.Name));
         if (!_scroll.TryGetValue((page, null), out var scroll))
             _scroll[(page, null)] = scroll = new ScrollArea(skin);
-        scroll.Update(area, MathF.Max(area.H, state.Height), enabled: !interaction.PopupOpen);
+        scroll.Update(area, MathF.Max(area.H, state.Height), enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
 
         var content = new Rect(area.X, area.Y - scroll.Offset, area.W - 8f, area.H);
         p.PushClip(area);

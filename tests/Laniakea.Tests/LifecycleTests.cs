@@ -54,6 +54,88 @@ public sealed class LifecycleTests : IDisposable
         OnClose = onClose,
     };
 
+    [Fact]
+    public void Dispose_in_Loaded_queues_close_without_waiting_for_a_thread_that_has_not_started()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frames = 0;
+        app.Frame += () => frames++;
+        app.Loaded += app.Dispose;
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        Assert.True(app.Closed.IsCompleted);
+        Assert.NotSame(app.Setup.Context, LaniakeaContext.Current);
+        Assert.Equal(0, frames);
+        Assert.Throws<ObjectDisposedException>(() => app.OpenBridge("after"));
+    }
+
+    public sealed class ReusedKeys
+    {
+        [Page("First")][Toggle(Hotkey = Key.F5)] public bool First;
+        [Page("Other")][Toggle(Hotkey = Key.F5)] public bool Second;
+        [Keybind] public Bind Other = new(Key.F6);
+    }
+
+    [Fact]
+    public void Shortcut_overview_finds_both_sides_of_conflicts_across_pages_and_clears_after_rebinding()
+    {
+        using var app = LaniakeaMenu.Create(new ReusedKeys(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        var menu = app.Runtime!;
+        Assert.Equal(2, menu.Shortcuts.Count(x => x.Conflict));
+        app.Setup.Model.AllRows.Single(r => r.Member?.Name == "Second").Hotkey!.Key = Key.F7;
+        Frame(frame);
+        Assert.DoesNotContain(menu.Shortcuts, x => x.Conflict);
+        Assert.Contains(menu.Shortcuts, x => x.Text.Contains("F7"));
+    }
+
+    [Fact]
+    public void Version_is_published_with_the_snapshot_even_when_read_inside_a_callback()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var before = app.Version;
+        var seen = (-1L, 0f);
+        app.Changed += _ => seen = (app.Version, app.Snapshot().Fov);
+        app.Set(s => s.Fov, 55);
+        Frame(frame);
+        Assert.Equal((before, 90f), seen);
+        Assert.Equal((before + 1, 55f), (app.Version, app.Snapshot().Fov));
+    }
+
+    [Fact]
+    public void Earlier_exceptions_do_not_silence_frame_button_or_visibility_events()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var delivered = new List<string>();
+        static void Fail() => throw new InvalidOperationException("Bad listener");
+        app.Frame += Fail;
+        app.Frame += () => delivered.Add("frame");
+        app.Hidden += Fail;
+        app.Hidden += () => delivered.Add("hidden");
+        app.ButtonPressed += _ => Fail();
+        app.ButtonPressed += p => delivered.Add(p.Name);
+        app.Setup.Context.ButtonPressed!(new ButtonPress("Run", "Run"));
+        app.Visible = false;
+        Frame(frame);
+        Assert.Equal(["Run", "frame", "hidden"], delivered);
+    }
+
+    [Fact]
+    public void Recreating_a_menu_reuses_stable_font_range_storage()
+    {
+        var first = new Fonts.State { Glyphs = Glyphs.Cyrillic };
+        var other = new Fonts.State { Glyphs = Glyphs.Cyrillic | Glyphs.Japanese };
+        Assert.Equal(Fonts.MainRanges(first), Fonts.MainRanges(other));
+        Assert.NotEqual(Fonts.MainRanges(first), Fonts.MainRanges(new Fonts.State()));
+    }
+
     private static void Frame(LaniakeaFrame frame)
     {
         ImGui.NewFrame();
@@ -98,6 +180,28 @@ public sealed class LifecycleTests : IDisposable
         Assert.Equal([handle], backend.Destroyed);
         Assert.False(Textures.TryGet(picture, out _, out _)); // nothing left pointing at the closed backend
         Assert.False(frame.IsRunning);
+    }
+
+    [Fact]
+    public void Churning_picture_paths_is_bounded_and_eviction_waits_for_the_frame_to_end()
+    {
+        var picture = Path.Combine(_folder, "sample.png");
+        using (var image = new Image<Rgba32>(4, 4)) image.SaveAsPng(picture);
+        var backend = new FakeBackend();
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        app.Attach(backend);
+        Assert.True(Textures.TryGet(picture, out var first, out _));
+        Textures.BeginFrame();
+        for (var i = 0; i < Textures.MaxEntries; i++)
+            Assert.False(Textures.TryGet(Path.Combine(_folder, i + ".png"), out _, out _));
+        Assert.Empty(backend.Destroyed);
+        Textures.BeginFrame();
+        Assert.Equal(Textures.MaxEntries, app.Setup.Context.Textures.Loaded.Count);
+        Assert.Equal(0, app.Setup.Context.Textures.CachedBytes);
+        Assert.Equal([first], backend.Destroyed);
+        Assert.True(Textures.TryGet(picture, out var next, out _));
+        Assert.NotEqual(first, next);
+        Assert.Equal(64, app.Setup.Context.Textures.CachedBytes);
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public sealed partial class LaniakeaBridge
         SendReady();
         _hooks.Log.Info($"Bridge \"{Name}\": game connected{(processId > 0 ? $" (process {processId})" : "")}, {count} settings sent.");
         if (processId > 0) _hooks.Follow(processId);
-        GameConnected?.Invoke();
+        NotifyConnection(GameConnected);
     });
 
     internal void OnDisconnected()
@@ -44,8 +44,17 @@ public sealed partial class LaniakeaBridge
             if (!_connected) return;
             _connected = false;
             _hooks.Log.Info($"Bridge \"{Name}\": the game left.");
-            GameDisconnected?.Invoke();
+            NotifyConnection(GameDisconnected);
         });
+    }
+
+    private void NotifyConnection(Action? handlers)
+    {
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(); }
+            catch (Exception error) { _hooks.Log.Error("Bridge connection handler failed", error); }
+        }
     }
 
     // Pipe thread: the grace period ran out with no game back.
@@ -69,6 +78,7 @@ public sealed partial class LaniakeaBridge
 
     internal void Heard(List<string> fields)
     {
+        Interlocked.Exchange(ref _lastHeard, Environment.TickCount64);
         if (LogTraffic && fields.At(0) != Wire.Beat) _hooks.Log.Info($"Bridge \"{Name}\" ← {string.Join(" ", fields)}");
         switch (fields.At(0))
         {

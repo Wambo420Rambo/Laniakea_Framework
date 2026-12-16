@@ -27,7 +27,13 @@ internal sealed class DateControl : Control<DateOnly>
     private static readonly string[] Days = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
     private static readonly string[] DayNames = Enumerable.Range(0, 32).Select(d => d.ToString(CultureInfo.InvariantCulture)).ToArray();
     private DateOnly _month;
-    private readonly TextCache<DateOnly> _text = new(date => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+    private readonly TextCache<DateOnly> _text = new(date => FormatDate(date, Host.LaniakeaContext.Current.DisplayCulture));
+
+    internal static string FormatDate(DateOnly date, CultureInfo culture)
+    {
+        if (culture == CultureInfo.InvariantCulture) return date.ToString("d MMM yyyy", culture);
+        return date.ToString("d", culture);
+    }
 
     /// <inheritdoc/>
     public override void Draw(ControlContext context, ref DateOnly value)
@@ -43,7 +49,7 @@ internal sealed class DateControl : Control<DateOnly>
         context.Painter.Fill(field, open ? t.AccentTint : t.Hover, t.FrameRadius);
         context.Painter.Border(field, open || hovered ? t.AccentLine : t.Line, t.FrameRadius);
         var inner = new Rect(field.X + t.ItemInset, field.Y, field.W - t.ItemInset * 2f, field.H);
-        context.Painter.Text(TextStyle.Body, inner, _text.Get(value), t.Ink);
+        context.Painter.Literal(TextStyle.Body, inner, _text.Get(value), t.Ink);
         context.Painter.Icon(Icon.ChevronDown, new Rect(field.Right - 24f, field.Center.Y - 7f, 14f, 14f), t.Ink3);
         if (!open) return;
 
@@ -56,6 +62,9 @@ internal sealed class DateControl : Control<DateOnly>
         }
     }
 
+    internal static bool CanMove(DateOnly month, int direction) => direction < 0
+        ? month.Year > 1 || month.Month > 1 : month.Year < 9999 || month.Month < 12;
+
     // The month grid; the day clicked, if any.
     private static DateOnly? Calendar(PopupContext popup, ref DateOnly month, DateOnly value)
     {
@@ -64,16 +73,23 @@ internal sealed class DateControl : Control<DateOnly>
         var b = popup.Bounds;
         var x = b.X + Pad;
         var head = new Rect(x, b.Y + Pad, Cell * 7f, 26f);
-        p.Text(TextStyle.Body, head, month.ToString("MMMM yyyy", CultureInfo.InvariantCulture), t.Ink, Align.Center);
-        if (Arrow(popup, head with { W = 26f }, Direction.Left, "prev")) month = month.AddMonths(-1);
-        if (Arrow(popup, head with { X = head.Right - 26f, W = 26f }, Direction.Right, "next")) month = month.AddMonths(1);
+        var culture = Host.LaniakeaContext.Current.DisplayCulture;
+        var local = culture != CultureInfo.InvariantCulture;
+        var firstDay = local ? (int)culture.DateTimeFormat.FirstDayOfWeek : 1;
+        p.Literal(TextStyle.Body, head, month.ToString("MMMM yyyy", culture), t.Ink, Align.Center);
+        if (CanMove(month, -1) && Arrow(popup, head with { W = 26f }, Direction.Left, "prev")) month = month.AddMonths(-1);
+        if (CanMove(month, 1) && Arrow(popup, head with { X = head.Right - 26f, W = 26f }, Direction.Right, "next")) month = month.AddMonths(1);
 
         var top = head.Bottom;
         for (var d = 0; d < 7; d++)
-            p.Text(TextStyle.Caption, new Rect(x + d * Cell, top, Cell, 20f), Days[d], t.Ink3, Align.Center);
+        {
+            var day = local ? culture.DateTimeFormat.GetShortestDayName((DayOfWeek)((firstDay + d) % 7))
+                : Host.LaniakeaContext.Current.Tr(Days[d]);
+            p.Literal(TextStyle.Caption, new Rect(x + d * Cell, top, Cell, 20f), day, t.Ink3, Align.Center);
+        }
         top += 20f;
 
-        var first = ((int)month.DayOfWeek + 6) % 7; // Monday first
+        var first = ((int)month.DayOfWeek + 7 - firstDay) % 7;
         var count = DateTime.DaysInMonth(month.Year, month.Month);
         var today = DateOnly.FromDateTime(DateTime.Today);
         DateOnly? picked = null;
@@ -90,7 +106,7 @@ internal sealed class DateControl : Control<DateOnly>
             if (chosen || hovered) p.Fill(cell.Inset(2f), chosen ? t.AccentTintStrong : t.HoverStrong, t.BadgeRadius);
             if (date == today && !chosen) p.Border(cell.Inset(2f), t.AccentLine, t.BadgeRadius);
             if (chosen) p.Border(cell.Inset(2f), t.AccentLine, t.BadgeRadius);
-            p.Text(TextStyle.Caption, cell, DayNames[day], chosen ? t.Ink : t.Ink2, Align.Center);
+            p.Literal(TextStyle.Caption, cell, DayNames[day], chosen ? t.Ink : t.Ink2, Align.Center);
             if (clicked) picked = date;
         }
         return picked;

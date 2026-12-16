@@ -62,14 +62,11 @@ else {
         Set-Content $props -NoNewline
     (Get-Content $template -Raw) -replace ('("defaultValue":\s*")' + [regex]::Escape($current) + '"'), ('${1}' + $Version + '"') |
         Set-Content $template -NoNewline
-    # The docs name the version: the site's version label, the install page and the <PackageReference> examples.
-    $docs = 'docs-site\docs\getting-started\bepinex.mdx', 'docs-site\docs\getting-started\installation.md', 'docs-site\docs\bridge\overview.mdx', 'docs-site\docusaurus.config.js' | ForEach-Object { Join-Path $root $_ }
-    foreach ($doc in $docs) {
-        # UTF-8 without BOM both ways: Windows PowerShell 5.1's Get/Set-Content would mangle non-ASCII characters.
-        $text = [IO.File]::ReadAllText($doc).Replace($current, $Version)
-        [IO.File]::WriteAllText($doc, $text, (New-Object Text.UTF8Encoding $false))
-    }
-    git add -- $props $template $docs; Check 'git add'
+    # Stable installation instructions follow the verified public feed independently.
+    $config = Join-Path $root 'docs-site\docusaurus.config.js'
+    $text = [IO.File]::ReadAllText($config).Replace("const laniakeaVersion = '$current'", "const laniakeaVersion = '$Version'")
+    [IO.File]::WriteAllText($config, $text, (New-Object Text.UTF8Encoding $false))
+    git add -- $props $template $config; Check 'git add'
     git commit -q -m "Release $Version"; Check 'git commit'
     $commit = (git rev-parse --short HEAD).Trim()
 }

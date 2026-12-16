@@ -101,9 +101,11 @@ public sealed class RuntimeConfigTests : IDisposable
 
         var result = app.Config.FromCode(saved); // applied between frames, like the Configs page's Import
         Assert.True(result.Applied, result.Problem);
+        Assert.Equal("Queued", result.ToString());
         Until(() => Math.Abs(link.Get("Fov", -1f) - 10) < 0.001f && link.Get("Name", "") == "legit", frame, link);
         for (var i = 0; i < 30; i++) { Frame(frame); link.Poll(); } // and a while longer: nothing may echo back
 
+        Assert.Equal("Applied", result.ToString());
         // The settings object holds the config.
         Assert.True(app.Settings.On);
         Assert.Equal(10f, app.Settings.Fov);
@@ -121,8 +123,8 @@ public sealed class RuntimeConfigTests : IDisposable
 
         // The tracker took the loaded values as its new baseline: a full check finds no phantom user edit.
         Assert.Empty(app.Setup.Changes.CheckAndSettle(ChangeReason.User));
-        // Loading a config is not a user edit, so Ctrl+Z still takes back the user's own last change.
-        Assert.Equal(undoBefore, app.Setup.Changes.History.Count);
+        // An import is one reversible action, even with multiple fields.
+        Assert.Equal(undoBefore + 1, app.Setup.Changes.History.Count);
         // And the code of the running menu is the code that was loaded: nothing was lost or clamped.
         Assert.Equal(saved, app.Config.ToCode());
         Assert.Null(app.Error);
