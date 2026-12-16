@@ -39,6 +39,10 @@ jobs:
         shell: pwsh
         run: ./tests/release-package-check.ps1
 
+      - name: Check framework archive reproducibility
+        shell: pwsh
+        run: ./tests/framework-archive-check.ps1
+
       - name: Smoke-test a real player ZIP and Bridge connection
         shell: pwsh
         run: ./tests/player-zip-bridge-smoke.ps1
@@ -84,3 +88,22 @@ jobs:
           dotnet publish samples/Laniakea.Sample/Laniakea.Sample.csproj
           -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true
           -p:StripSymbols=true -o ${{ runner.temp }}/laniakea-aot
+
+  docs:
+    name: Build docs (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+      - run: npm run build

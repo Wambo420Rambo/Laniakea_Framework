@@ -113,8 +113,8 @@ jobs:
           Copy-Item packages/*.snupkg "$out/packages"
           Copy-Item README.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.md $out
           Copy-Item LICENSES "$out/LICENSES" -Recurse
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $out), "$PWD/release/Laniakea-$version.zip")
+          ./tests/framework-archive-check.ps1
+          ./packaging/New-FrameworkArchive.ps1 -SourceDirectory $out -OutputZip "release/Laniakea-$version.zip"
           $hash = (Get-FileHash "release/Laniakea-$version.zip" -Algorithm SHA256).Hash
           "$hash  Laniakea-$version.zip" | Set-Content "release/Laniakea-$version.zip.sha256"
 
@@ -170,9 +170,10 @@ jobs:
 
       - name: Push to nuget.org
         run: |
-          # Preflight checked existing packages; verify again below before creating the GitHub release.
+          # Preflight checked existing primary packages; verify again before creating the GitHub release.
+          # Push symbols separately so a primary push never implicitly pushes the same symbols.
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate
+            --source https://api.nuget.org/v3/index.json --skip-duplicate --no-symbols
           dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
 

@@ -1,4 +1,4 @@
-# Makes one reproducible local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
+# Makes one local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
 #
 #   .\release.ps1                    next patch number (1.2.0 -> 1.2.1)
 #   .\release.ps1 -Version 1.0.0     exactly this version
@@ -9,7 +9,7 @@
 #   2. build and the full test suite on this desktop (stops on any failure);
 #   3. the version is raised and committed ("Release <version>");
 #   4. Laniakea, Laniakea.Bridge and Laniakea.Templates are packed from that commit into packages\
-#      (the DLLs' version ends in +<that commit>);
+#      (SourceLink ties the release PDBs to that commit);
 #   5. the commit is tagged v<version> (local only, never pushed);
 #   6. release\Laniakea-<version>\ and release\Laniakea-<version>.zip (+ .sha256) are written.
 # Nothing is published or pushed. To publish, push the commit and the tag:
@@ -106,9 +106,7 @@ $sums = Get-ChildItem $out -Recurse -File | Sort-Object FullName | ForEach-Objec
 $sums | Set-Content "$out\SHA256SUMS.txt"
 $zip = "$out.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-# ZipFile, not Compress-Archive: Windows PowerShell 5.1's Compress-Archive writes '\' into entry names.
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($out, $zip)
+& "$root/packaging/New-FrameworkArchive.ps1" -SourceDirectory $out -OutputZip $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 "$hash  Laniakea-$Version.zip" | Set-Content "$zip.sha256"
 

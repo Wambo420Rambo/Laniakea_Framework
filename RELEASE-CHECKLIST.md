@@ -23,3 +23,32 @@ one representative Unity Mono title and one Unity IL2CPP title:
 Do not approve stable publication while these checks are failing or unrecorded.
 Verify all three exact NuGet versions and the GitHub framework ZIP afterwards.
 That GitHub ZIP is a local package feed, not the player archive used in this checklist.
+
+### Candidate acceptance record
+
+Keep one record per tested player archive. Include the candidate commit and ZIP
+SHA-256, tester/date, Windows build and whether .NET 10 was already installed,
+game/Unity backend and BepInEx versions, and the result for each checklist item
+above. Use **not tested** for steps not performed. Two Steam startup/reconnect
+checks are useful smoke coverage; on their own they do not prove settings round
+trips, focus/cursor recovery, clean-runtime installation, upgrade or
+missing-companion behavior. Do not assign coverage to Mono or IL2CPP unless the
+backend was recorded. For desktop stability sign-off, record an interactive
+session with repeat opens/closes, game-to-overlay focus changes, and a sustained
+session; retain the duration and any CPU/memory/focus observations separately
+from startup success.
+
+### Artifact verification limits
+
+The framework ZIP has normalized entry names, order and timestamps for
+identical staged file bytes on the same runtime. The provided hash identifies
+that particular download; it does not prove that rebuilding the NuGet
+packages on another runner gives identical bytes. Local and GitHub release
+staging can differ, so use artifacts from the same tested run for a retry.
+
+The publish workflow checks the three primary package payloads before and
+after publishing. NuGet.org exposes individual debug files via its symbol
+server, not the uploaded symbol archive through the package feed. A duplicate
+symbol push is **not** a byte-for-byte match check. For a symbol upload retry,
+keep and reuse the original tested artifacts; if these are unavailable, review
+the release rather than inferring that the existing symbol package matches.
