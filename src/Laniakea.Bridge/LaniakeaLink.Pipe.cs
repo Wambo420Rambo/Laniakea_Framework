@@ -76,7 +76,9 @@ public sealed partial class LaniakeaLink
         Traffic("→", hello);
 
         using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        var sender = new Thread(() => Send(writer, talking.Token)) { IsBackground = true, Name = "bridge send" };
+        var session = new Session();
+        var token = talking.Token;
+        var sender = new Thread(() => Send(writer, session, token)) { IsBackground = true, Name = "bridge send" };
         sender.Start();
         try
         {
@@ -105,38 +107,42 @@ public sealed partial class LaniakeaLink
                 while (lines.TryTake(out var line))
                 {
                     Traffic("←", line);
-                    if (!Receive(Wire.Split(line), ref phase)) return; // refused: drop the connection, try again later
+                    if (!Receive(Wire.Split(line), ref phase, session)) return; // refused: drop the connection, try again later
                 }
             }
         }
         finally
         {
+            Lose();
             talking.Cancel();
+            pipe.Dispose(); // A synchronous write can be blocked even after cancellation.
             sender.Join(RetryMilliseconds);
+            // No producer can enqueue after Lose cleared the ready session under _gate.
+            if (!sender.IsAlive) session.Outgoing.Dispose();
         }
     }
 
-    private void Send(StreamWriter writer, CancellationToken token)
+    private void Send(StreamWriter writer, Session session, CancellationToken token)
     {
         try
         {
             // Waits at most one heartbeat for outgoing lines; when nothing was sent for
             // that long, says "beat" itself. Independent of Poll: a paused game loop
             // (loading screen, minimized) must not look like a stalled client.
-            _lastBeat = Environment.TickCount;
+            var lastBeat = Environment.TickCount;
             while (!token.IsCancellationRequested)
             {
                 var interval = (int)Heartbeat.TotalMilliseconds; // clamped to 50 ms..5 s
-                if (_outgoing.TryTake(out var line, interval, token))
+                if (session.Outgoing.TryTake(out var line, interval, token))
                 {
                     writer.WriteLine(line);
                     Traffic("→", line);
-                    _lastBeat = Environment.TickCount;
+                    lastBeat = Environment.TickCount;
                 }
-                else if (_connected && Environment.TickCount - _lastBeat >= interval)
+                else if (ReferenceEquals(_readySession, session) && Environment.TickCount - lastBeat >= interval)
                 {
                     writer.WriteLine(Wire.Line(Wire.Beat));
-                    _lastBeat = Environment.TickCount;
+                    lastBeat = Environment.TickCount;
                 }
             }
         }

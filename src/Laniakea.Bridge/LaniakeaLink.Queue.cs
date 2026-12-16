@@ -158,10 +158,13 @@ public sealed partial class LaniakeaLink
     // The menu is gone: every setting goes back to its fallback (default-safe), and the game is told once.
     private void Lose()
     {
-        lock (_gate) _values.Clear();
-        _menuOpen = false;
-        while (_outgoing.TryTake(out _)) { }
-        if (!_connected) return;
+        lock (_gate)
+        {
+            _values.Clear();
+            _menuOpen = false;
+            if (_readySession is null) return;
+            _readySession = null;
+        }
         lock (_queueGate)
         {
             for (var node = _callbacks.First; node is not null;)
@@ -177,7 +180,6 @@ public sealed partial class LaniakeaLink
             _pendingChanges.Clear();
             Say("The menu went away (closed, panic key or crash): every Get returns its fallback until it is back.");
             Queue(CallbackKind.Lifecycle, () => Deliver(MenuLost));
-            _connected = false;
         }
     }
 }

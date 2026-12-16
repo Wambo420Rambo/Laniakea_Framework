@@ -48,19 +48,31 @@ public sealed partial class LaniakeaLink
     public IDisposable On(string name, Action action)
     {
         if (action is null) throw new ArgumentNullException(nameof(action));
+        var registration = new ButtonSubscription(this, name, action);
         lock (_gate)
         {
-            if (!_buttons.TryGetValue(name, out var list)) _buttons[name] = list = new List<Action>();
-            list.Add(action);
+            if (!_buttons.TryGetValue(name, out var list)) _buttons[name] = list = new List<ButtonSubscription>();
+            list.Add(registration);
         }
 
-        return new Unsubscribe(() =>
+        return registration;
+    }
+
+    private sealed class ButtonSubscription(LaniakeaLink link, string name, Action listener) : IDisposable
+    {
+        private Action? _listener = listener;
+
+        public void Run() => Volatile.Read(ref _listener)?.Invoke();
+
+        public void Dispose()
         {
-            lock (_gate)
+            if (Interlocked.Exchange(ref _listener, null) is null) return;
+            lock (link._gate)
             {
-                if (_buttons.TryGetValue(name, out var list) && list.Remove(action) && list.Count == 0) _buttons.Remove(name);
+                if (link._buttons.TryGetValue(name, out var list) && list.Remove(this) && list.Count == 0)
+                    link._buttons.Remove(name);
             }
-        });
+        }
     }
 
     /// <summary>
@@ -73,15 +85,8 @@ public sealed partial class LaniakeaLink
     public void Set(string name, object? value)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
-        if (!_connected) return;
-        Send(Wire.Line(Wire.Put, name, Values.Format(value)), "put:" + name, $"Set(\"{name}\")");
-    }
-
-    private sealed class Unsubscribe(Action stop) : IDisposable
-    {
-        private Action? _stop = stop;
-
-        public void Dispose() => Interlocked.Exchange(ref _stop, null)?.Invoke();
+        if (_readySession is not { } session) return;
+        Send(session, Wire.Line(Wire.Put, name, Values.Format(value)), "put:" + name, $"Set(\"{name}\")");
     }
 
     /// <summary>
@@ -90,17 +95,17 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public void Publish(string name, object? value)
     {
-        if (_connected) Send(Wire.Line(Wire.Publish, name, Values.Format(value)), "publish:" + name, $"Publish(\"{name}\")");
+        if (_readySession is { } session) Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "publish:" + name, $"Publish(\"{name}\")");
     }
 
     /// <summary>Shows a notification in the menu. Dropped while not connected, and when the text is over 1 MB.</summary>
     public void Note(string text, LinkNotice kind = LinkNotice.Info)
     {
-        if (_connected) Send(Wire.Line(Wire.Note, kind.ToString(), text), "note", "Note");
+        if (_readySession is { } session) Send(session, Wire.Line(Wire.Note, kind.ToString(), text), "note", "Note");
     }
 
     // One line for the menu, unless it is longer than the menu takes.
-    private void Send(string line, string key, string call)
+    private void Send(Session session, string line, string key, string call)
     {
         if (LineFramer.TooLong(line) is var bytes and > 0)
         {
@@ -108,7 +113,12 @@ public sealed partial class LaniakeaLink
             return;
         }
 
-        if (!_outgoing.TryAdd(line)) QueueFull();
+        lock (_gate)
+        {
+            if (!ReferenceEquals(_readySession, session) || session.Outgoing.TryAdd(line)) return;
+        }
+
+        QueueFull();
     }
 
     /// <summary>

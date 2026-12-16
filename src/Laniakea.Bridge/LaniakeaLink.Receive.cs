@@ -6,7 +6,7 @@ namespace Laniakea.Bridge;
 public sealed partial class LaniakeaLink
 {
     // One line from the menu. False: the menu speaks another protocol, so the connection is dropped.
-    private bool Receive(List<string> fields, ref StartupPhase phase)
+    private bool Receive(List<string> fields, ref StartupPhase phase, Session session)
     {
         var message = fields.At(0);
         // Initial settings and menu visibility may arrive before ready; actions may not.
@@ -44,35 +44,34 @@ public sealed partial class LaniakeaLink
                 {
                     _warned.Clear();
                     count = _values.Count;
+                    _readySession = session;
                 }
 
                 phase = StartupPhase.Ready;
-                _connected = true;
                 _saidWaiting = false;
                 Say($"Connected to the menu's bridge \"{_name}\" ({count} settings).");
-                _lastBeat = Environment.TickCount;
                 Queue(CallbackKind.Lifecycle, () => Deliver(MenuConnected));
                 if (_menuOpen) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, true));
                 break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
                 lock (_gate) _values[name] = value;
-                if (_connected) QueueChanged(name, value);
+                if (phase == StartupPhase.Ready) QueueChanged(name, value);
                 break;
             case Wire.Press:
                 // A compatible menu may queue a press while sending its initial settings.
                 // Discard it rather than running it early or dropping the connection.
                 if (phase != StartupPhase.Ready) break;
-                Action[] actions;
-                lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<Action>();
+                ButtonSubscription[] actions;
+                lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<ButtonSubscription>();
                 if (actions.Length == 0) Unhandled(fields.At(1));
-                foreach (var action in actions) QueuePress(action);
+                foreach (var action in actions) QueuePress(action.Run);
                 break;
             case Wire.Menu:
                 var open = fields.At(1) == Wire.Open;
                 var changed = open != _menuOpen;
                 _menuOpen = open;
-                if (_connected && changed) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, open));
+                if (phase == StartupPhase.Ready && changed) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, open));
                 break;
             case Wire.Refused:
                 var (refused, reason) = (fields.At(1), fields.At(2));

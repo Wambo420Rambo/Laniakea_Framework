@@ -51,8 +51,9 @@ public sealed partial class LaniakeaLink
         string[] known;
         lock (_gate)
         {
+            if (_readySession is null) return null;
             if (_values.TryGetValue(name, out var value)) return value;
-            if (!_connected || _warned.Contains("get:" + name)) return null;
+            if (_warned.Contains("get:" + name)) return null;
             known = _values.Keys.ToArray();
         }
 

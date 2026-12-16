@@ -94,11 +94,19 @@ public class BridgeGameTickTests
         using var reader = new StreamReader(server, leaveOpen: true);
         Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
         var writer = new StreamWriter(server, leaveOpen: true);
+        var sawStartupMarker = false;
+        link.LogTraffic = true;
+        link.Log += line => sawStartupMarker |= line.Contains("StartupMarker", StringComparison.Ordinal);
         var received = 0;
         using var handler = link.On("CenterPlayer", () => received++);
         await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
         await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
         await writer.WriteLineAsync(Wire.Line(Wire.Set, "SpawnSpeed", "160"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "StartupMarker", "true"));
+        await writer.FlushAsync(token);
+        Assert.True(SpinWait.SpinUntil(() => { link.Poll(); return sawStartupMarker; }, TimeSpan.FromSeconds(5)));
+        Assert.False(link.Connected);
+        Assert.Equal(0, link.Get("SpawnSpeed", 0));
         await writer.WriteLineAsync(Wire.Line(Wire.Ready));
         await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
         await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
@@ -108,6 +116,93 @@ public class BridgeGameTickTests
         Assert.Equal(160, link.Get("SpawnSpeed", 0));
         for (var i = 0; i < 16; i++) link.Poll();
         Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public async Task Disposing_a_registration_drops_a_press_that_has_not_run()
+    {
+        var name = $"Unsubscribe-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        using var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
+        var calls = 0;
+        using var handler = link.On("Reset", () => calls++);
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+        await writer.WriteLineAsync(Wire.Line(Wire.Press, "Reset"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
+        Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
+
+        handler.Dispose();
+        for (var i = 0; i < 16; i++) link.Poll();
+
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task A_send_started_in_one_session_never_reaches_its_replacement()
+    {
+        var name = $"Reconnect-{Guid.NewGuid():N}";
+        NamedPipeServerStream NewServer() => new(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        var token = TestContext.Current.CancellationToken;
+        using var first = NewServer();
+        using var link = LaniakeaLink.Connect(name);
+        async Task<StreamReader> StartMenu(NamedPipeServerStream server)
+        {
+            await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+            var reader = new StreamReader(server, leaveOpen: true);
+            Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+            using var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
+            await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+            await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+            Assert.True(SpinWait.SpinUntil(() => link.Connected, TimeSpan.FromSeconds(5)));
+            return reader;
+        }
+
+        using var firstReader = await StartMenu(first);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sending = Task.Run(() => link.Set("OldValue", new DeferredText(() =>
+        {
+            started.SetResult();
+            release.Task.WaitAsync(token).GetAwaiter().GetResult();
+            return "160";
+        })), token);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            first.Dispose();
+            Assert.True(SpinWait.SpinUntil(() => !link.Connected, TimeSpan.FromSeconds(5)));
+            using var second = NewServer();
+            using var secondReader = await StartMenu(second);
+            release.SetResult();
+            await sending.WaitAsync(TimeSpan.FromSeconds(5), token);
+            link.Set("CurrentValue", 10);
+
+            string? line;
+            do
+            {
+                line = await secondReader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+            } while (line == Wire.Beat);
+            Assert.Equal(Wire.Line(Wire.Put, "CurrentValue", "10"), line);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await sending.WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+    }
+
+    private sealed class DeferredText(Func<string> read)
+    {
+        public override string ToString() => read();
     }
 
     [Fact]
