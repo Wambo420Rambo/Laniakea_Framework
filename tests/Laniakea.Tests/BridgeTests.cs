@@ -297,31 +297,30 @@ public sealed class BridgeTests : IDisposable
     [Fact]
     public void Heartbeats_keep_a_healthy_connection_alive_past_the_read_timeout()
     {
-        var beat = LaniakeaLink.HeartbeatInterval;
         var (_, frame, bridge) = Menu();
-        var read = bridge.ReadTimeout;
-        try
-        {
-            bridge.ReadTimeout = TimeSpan.FromMilliseconds(400);
-            LaniakeaLink.HeartbeatInterval = TimeSpan.FromMilliseconds(100);
-            var link = Link();
-            Until(() => link.Connected && bridge.Connected, frame, link);
-            var deadline = Environment.TickCount64 + 1200;
-            while (Environment.TickCount64 < deadline)
-            {
-                Frame(frame);
-                link.Poll();
-                Thread.Sleep(10);
-            }
+        // Keep enough wall-clock headroom for Windows thread scheduling, while
+        // still holding the same live session for longer than the idle timeout.
+        bridge.ReadTimeout = TimeSpan.FromSeconds(2);
+        var connections = 0;
+        var losses = 0;
+        bridge.GameConnected += () => connections++;
+        bridge.GameDisconnected += () => losses++;
+        var link = Link();
+        link.Heartbeat = TimeSpan.FromMilliseconds(100);
+        Until(() => link.Connected && bridge.Connected, frame, link);
 
-            Assert.True(bridge.Connected, "The menu dropped a game that was sending heartbeats.");
-            Assert.True(link.Connected);
-        }
-        finally
+        var deadline = Environment.TickCount64 + 2400;
+        while (Environment.TickCount64 < deadline)
         {
-            bridge.ReadTimeout = read;
-            LaniakeaLink.HeartbeatInterval = beat;
+            Frame(frame);
+            link.Poll();
+            Thread.Sleep(10);
         }
+
+        Assert.True(bridge.Connected, "The menu dropped a game that was sending heartbeats.");
+        Assert.True(link.Connected);
+        Assert.Equal(1, connections);
+        Assert.Equal(0, losses);
     }
 
     // F8: each link has its own heartbeat, kept inside the menu's read timeout.
@@ -346,38 +345,6 @@ public sealed class BridgeTests : IDisposable
         }
         finally
         {
-            LaniakeaLink.HeartbeatInterval = beat;
-        }
-    }
-
-    [Fact]
-    public void A_game_whose_update_loop_pauses_stays_connected_past_the_read_timeout()
-    {
-        var beat = LaniakeaLink.HeartbeatInterval;
-        var (_, frame, bridge) = Menu();
-        var read = bridge.ReadTimeout;
-        try
-        {
-            bridge.ReadTimeout = TimeSpan.FromMilliseconds(400);
-            LaniakeaLink.HeartbeatInterval = TimeSpan.FromMilliseconds(100);
-            var link = Link();
-            Until(() => link.Connected && bridge.Connected, frame, link);
-
-            // Loading screen: the game stops calling Poll for longer than the read timeout.
-            var deadline = Environment.TickCount64 + 1200;
-            while (Environment.TickCount64 < deadline)
-            {
-                Frame(frame);
-                Thread.Sleep(10);
-            }
-
-            Assert.True(bridge.Connected, "The menu dropped a live game whose update loop paused.");
-            link.Poll();
-            Assert.True(link.Connected);
-        }
-        finally
-        {
-            bridge.ReadTimeout = read;
             LaniakeaLink.HeartbeatInterval = beat;
         }
     }

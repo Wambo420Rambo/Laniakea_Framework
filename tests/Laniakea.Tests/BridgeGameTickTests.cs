@@ -6,6 +6,35 @@ namespace Laniakea.Tests;
 public class BridgeGameTickTests
 {
     [Theory]
+    [InlineData(0)]
+    [InlineData(650)]
+    public async Task A_game_whose_update_loop_pauses_sends_heartbeats_without_polling(int delayedReadMilliseconds)
+    {
+        var name = $"Paused-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        link.Heartbeat = TimeSpan.FromMilliseconds(100);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        using var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+
+        // Do not call Poll at all. Check the real pipe traffic, not whether an
+        // unusually short server deadline happened to survive machine load.
+        if (delayedReadMilliseconds > 0) await Task.Delay(delayedReadMilliseconds, token);
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(Wire.Beat, await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "AfterPause", "true"));
+        Assert.True(SpinWait.SpinUntil(() => link.Get("AfterPause", false), TimeSpan.FromSeconds(5)));
+        Assert.True(link.Connected);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Game_tick_does_not_run_an_entire_backlog_or_work_from_lost_menu(bool disconnect)
