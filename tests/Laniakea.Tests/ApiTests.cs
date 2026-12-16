@@ -226,6 +226,23 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
+    public void Typed_conditions_target_only_the_selected_hidden_row()
+    {
+        using var app = LaniakeaMenu.Create(new DerivedWatchSettings(), Options);
+        var rows = app.Setup.Model.RowsOf(nameof(DerivedWatchSettings.Enabled));
+        var inherited = Assert.Single(rows, row => row.Member!.SavedName == "BaseEnabled");
+        var derived = Assert.Single(rows, row => row.Member!.SavedName == "DerivedEnabled");
+
+        app.ShowIf(s => s.Enabled, _ => false);
+        Assert.True(inherited.Visible);
+        Assert.False(derived.Visible);
+
+        app.EnableIf(s => ((BaseWatchSettings)s).Enabled, _ => false);
+        Assert.False(inherited.Enabled);
+        Assert.Null(derived.EnableIf);
+    }
+
+    [Fact]
     public void Watch_rejects_what_isnt_a_setting()
     {
         var app = LaniakeaMenu.Create(new Sample(), Options);

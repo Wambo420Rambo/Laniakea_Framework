@@ -77,8 +77,9 @@ public sealed partial class LaniakeaApp<TSettings>
         Action<Row, Condition> add)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var name = SettingWatch.MemberName(setting);
-        var rows = RowsFor(name);
+        var (name, rows) = SelectedRows(setting);
+        if (rows.Count == 0)
+            throw new ArgumentException($"{name} isn't a row in the menu.", nameof(setting));
         var faults = Setup.Context.Faults;
         var where = $"{kind}({name})";
         var test = new Condition(() =>
