@@ -175,6 +175,56 @@ public sealed class ApiTests : IDisposable
         Assert.Equal([true], byOverride);
     }
 
+    public interface IReadWatch<out T> { T Text { get; } }
+
+    public sealed class GeneratedCovariantSettings : IReadWatch<string>
+    {
+        [Text] public string Text { get; set; } = "";
+    }
+
+    private sealed class ReflectedCovariantSettings : IReadWatch<string>
+    {
+        [Text] public string Text { get; set; } = "";
+    }
+
+    public sealed class AmbiguousCovariantSettings : IReadWatch<string>, IReadWatch<Uri>
+    {
+        [Text] public string Text { get; set; } = "";
+        Uri IReadWatch<Uri>.Text => new("https://example.com");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Watch_reconciles_a_unique_covariant_interface_selector(bool generated)
+    {
+        IReadWatch<string> settings = generated ? new GeneratedCovariantSettings() : new ReflectedCovariantSettings();
+        Assert.Equal(generated, Shapes.IsGenerated(settings.GetType()));
+        using var app = LaniakeaMenu.Create<IReadWatch<object>>(settings, Options);
+        var seen = new List<object>();
+        using var watch = app.Watch(s => s.Text, seen.Add);
+        app.Set(s => SetText((IReadWatch<string>)s, "selected"));
+        Assert.Equal(["selected"], seen);
+
+        static void SetText(IReadWatch<string> target, string value)
+        {
+            if (target is GeneratedCovariantSettings generated) generated.Text = value;
+            else ((ReflectedCovariantSettings)target).Text = value;
+        }
+    }
+
+    [Fact]
+    public void Watch_preserves_exact_aliases_and_rejects_ambiguous_covariant_views()
+    {
+        using var app = LaniakeaMenu.Create(new AmbiguousCovariantSettings(), Options);
+        var seen = new List<string>();
+        using var watch = app.Watch(s => ((IReadWatch<string>)s).Text, seen.Add);
+
+        Assert.Throws<ArgumentException>(() => app.Watch(s => ((IReadWatch<object>)s).Text, _ => { }));
+        app.Set(s => s.Text = "exact");
+        Assert.Equal(["exact"], seen);
+    }
+
     [Fact]
     public void Watch_rejects_what_isnt_a_setting()
     {

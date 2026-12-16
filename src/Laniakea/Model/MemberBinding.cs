@@ -61,17 +61,18 @@ internal sealed class MemberBinding
 
     // Compare the leaf and its owners against the expression metadata, without
     // rediscovering the generated member or its accessors through reflection.
-    internal bool Matches(IReadOnlyList<System.Reflection.MemberInfo> members, bool aliases = false, int index = 0)
+    internal bool Matches(IReadOnlyList<System.Reflection.MemberInfo> members, bool aliases = false, bool variants = false, int index = 0)
     {
         var selected = members[index];
         var same = selected.Name == _member.Name && selected.DeclaringType == _member.DeclaringType &&
             (selected is System.Reflection.FieldInfo && _member.Kind == MemberKind.Field ||
              selected is System.Reflection.PropertyInfo && _member.Kind == MemberKind.Property);
         if (!same && !(aliases && selected is System.Reflection.PropertyInfo property && _member.Kind == MemberKind.Property
-            && selected.Name == _member.Name && _member.MatchesSelectorAlias(property, _target.GetType())))
+            && selected.Name == _member.Name && (_member.MatchesSelectorAlias(property, _target.GetType(), variant: false) ||
+                variants && _member.MatchesSelectorAlias(property, _target.GetType(), variant: true))))
             return false;
 
-        return index + 1 == members.Count ? _owner is null : _owner?.Matches(members, aliases, index + 1) == true;
+        return index + 1 == members.Count ? _owner is null : _owner?.Matches(members, aliases, variants, index + 1) == true;
     }
 
     /// <summary>Why this member can't be edited, or null if it can.</summary>

@@ -43,6 +43,13 @@ public sealed partial class LaniakeaApp<TSettings>
             foreach (var row in rows)
                 if (row.Member!.Matches(members, aliases: true)) selected.Add(row);
         }
+        if (selected.Count == 0)
+        {
+            foreach (var row in rows)
+                if (row.Member!.Matches(members, aliases: true, variants: true)) selected.Add(row);
+            if (selected.Count > 1)
+                throw new ArgumentException($"{name} matches multiple rows through a covariant interface selector.", nameof(setting));
+        }
         return (name, selected);
     }
 
