@@ -15,6 +15,7 @@ internal static class HeadlessScenarios
         Astra(report, quick);
         Wayfinder(report, quick);
         LargeMenu(report, quick);
+        ActivePageScenarios.Run(report, quick);
     }
 
     private static LaniakeaOptions Options(string title, Theme? theme = null) => new()
@@ -223,7 +224,7 @@ internal static class HeadlessScenarios
 
             var staticFrame = host.MeasureBest(warmup, frames);
             scenario.Add("Static frame CPU", ReportWriter.Number(staticFrame.CpuMillisecondsPerFrame, 4) + " ms",
-                $"{rows} rows, first page of 10");
+                $"{model.Pages[0].Sections.Sum(section => section.Rows.Count)} active rows on the first page ({rows} rows total)");
             scenario.Add("Static allocations", ReportWriter.PerFrame(staticFrame.BytesPerFrame));
             scenario.Add("Static GC collections", Gc(staticFrame, frames));
 
@@ -257,7 +258,7 @@ internal static class HeadlessScenarios
 
             InteractionBenchmarks.Measure(scenario, host, quick);
 
-            report.Highlight("Large menu", $"Frame CPU ({rows} rows)", ReportWriter.Number(staticFrame.CpuMillisecondsPerFrame, 3) + " ms");
+            report.Highlight("Large menu", $"Frame CPU ({model.Pages[0].Sections.Sum(section => section.Rows.Count)} active-page rows)", ReportWriter.Number(staticFrame.CpuMillisecondsPerFrame, 3) + " ms");
             report.Highlight("Large menu", "Allocations (static)", ReportWriter.PerFrame(staticFrame.BytesPerFrame));
             report.Highlight("Large menu", "GC collections (static)", Gc(staticFrame, frames));
             report.Highlight("Large menu", "Frame CPU (20 changes/frame)", ReportWriter.Number(dynamicFrame.CpuMillisecondsPerFrame, 3) + " ms");

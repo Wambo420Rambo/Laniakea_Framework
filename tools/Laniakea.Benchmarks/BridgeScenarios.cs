@@ -110,21 +110,46 @@ internal static class BridgeScenarios
             "the worst single change: Set waits for the next headless frame, and a GC pause or the OS scheduler lands here");
 
         var menuMessages = quick ? 5000 : 20_000;
+        const int burstBase = 100_000; // disjoint from warm-up and latency submissions
+        var observed = new bool[menuMessages];
+        var observedCount = 0;
+        link.Changed += Observe;
+        void Observe(string key, string text)
+        {
+            if (key != "Value" || !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) return;
+            var slot = value - (burstBase + 1);
+            if ((uint)slot >= (uint)observed.Length || observed[slot]) return;
+            observed[slot] = true;
+            observedCount++;
+        }
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
         var allocatedStart = GC.GetTotalAllocatedBytes(precise: false);
         var clock = Stopwatch.StartNew();
-        for (var i = 1; i <= menuMessages; i++) value.Set(i);
+        for (var i = 1; i <= menuMessages; i++) value.Set(burstBase + i);
         host.Draw(); // the first frame starts draining queued changes
         var firstFrame = clock.Elapsed.TotalMilliseconds;
-        WaitUntil(() => link.Get("Value", -1) == menuMessages, host);
+        WaitUntil(() =>
+        {
+            link.Poll();
+            return link.Get("Value", -1) == burstBase + menuMessages;
+        }, host);
         var menuSeconds = clock.Elapsed.TotalSeconds;
         var menuBytes = GC.GetTotalAllocatedBytes(precise: false) - allocatedStart;
         scenario.Add("Menu to game offered rate", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s",
             $"{menuMessages} submitted; first draw finished {ReportWriter.Number(firstFrame, 1)} ms after submission started. Rate ends at final value, not verified per-message delivery.");
         scenario.Add("Menu to game cost per submitted change", ReportWriter.Number(menuBytes / (double)menuMessages) + " B/msg",
             "whole-process allocations through the final value, divided by submissions");
+
+        WaitUntil(() =>
+        {
+            link.Poll();
+            return observed[^1];
+        }, host);
+        link.Changed -= Observe;
+        scenario.Add("Menu to game observed callbacks", $"{observedCount:N0} / {menuMessages:N0}",
+            "distinct submitted IDs seen by the game Changed callback through the final ID; missing IDs are not necessarily dropped on the wire");
 
         var gameMessages = quick ? 5000 : 20_000;
         var publishClock = Stopwatch.StartNew();

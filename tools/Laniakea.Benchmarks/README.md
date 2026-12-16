@@ -34,6 +34,7 @@ the report and should not be quoted.
 | B3, headless | Wayfinder (7 pages, hand-drawn pages, table, chart, 2 HUD panels) | Per-page frame CPU and allocations; the sample's chart/live-value code is included |
 | B3, desktop | Wayfinder, open on the real overlay | Process CPU, GPU, RAM, threads, UI loop ticks |
 | C, headless | `LargeSettings` (1,000 rows, 100 sections, 10 pages), 4 HUD panels, 20 changes per frame, notifications | Static frame CPU/allocations, change cost, page-switch cost, GC |
+| C2, headless | 100 or 1,000 active-page rows, one card versus 10 cards | Frame wall-time p50/p95/p99, thread allocations and mean submitted vertices at a fixed 1280×720 |
 | C, desktop | The same large menu on the real overlay | Process CPU, GPU, RAM, threads, UI loop ticks per second |
 | D | Real named pipe between `LaniakeaBridge` and `LaniakeaLink` | Latency P50/P95/P99, offered rates both directions, heap, bounded-queue drop |
 
@@ -79,7 +80,20 @@ The offered rates divide producer submissions by elapsed time through the final
 observed value (or each batch's final value). They do not measure verified
 delivery of every submission. The first draw measurement includes the producer
 loop; later draws may continue draining it. Soak traffic counts likewise track
-submissions, and 60 frames/s is a pacing target, not a result.
+submissions, and 60 frames/s is a pacing target, not a result. The menu-to-game
+burst also counts distinct submission IDs observed by the public game-side
+Changed callback. This is application callback delivery; unobserved values may
+have been coalesced and are not proven wire losses.
+
+### Active-page comparison limits
+
+The built-in C2 replay draws identical settings at a fixed viewport, at the
+top of each page, and excludes desktop, GPU, and compositor costs. It compares
+the same active row counts across section layouts. It does not claim
+virtualization: off-screen rows in an on-screen card still execute the regular
+layout and control path, preserving custom control callbacks and interaction
+state. Interactive scrolling, fold/reveal and higher refresh remain part of the
+extended protocol below.
 
 ### Repeatable extended performance checks
 

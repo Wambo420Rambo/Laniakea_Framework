@@ -150,7 +150,7 @@ the machine, the resolution and the GPU; run the tool on yours to compare.
 | Wayfinder (custom) | Frame CPU (worst of 7 pages) | 0.109 ms |
 | Wayfinder (custom) | Allocations (median page) | 1048.04 B/frame |
 | Wayfinder (custom) | Allocations (worst page) | 1472.04 B/frame — "Overview" |
-| Large menu | Frame CPU (1000 rows) | 0.055 ms |
+| Large menu | Frame CPU (100 active-page rows) | 0.055 ms |
 | Large menu | Allocations (static) | 0 B/frame |
 | Large menu | GC collections (static) | 0 / 0 / 0 over 2000 frames |
 | Large menu | Frame CPU (20 changes/frame) | 0.063 ms |
@@ -160,7 +160,7 @@ the machine, the resolution and the GPU; run the tool on yours to compare.
 | Bridge | Latency P95 | 0.052 ms |
 | Bridge | Latency P99 | 0.091 ms |
 | Bridge | Latency max | 13.855 ms |
-| Bridge | Throughput (menu→game) | 65,600 msg/s |
+| Bridge | Historical offered rate (menu→game) | 65,600 msg/s |
 | Bridge | Managed heap after 600 s | −1.89 MiB |
 
 Process CPU, RAM and thread counts cover the whole process (runtime, DX11 and the
