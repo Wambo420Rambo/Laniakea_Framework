@@ -42,7 +42,7 @@ is opt-in and must be passed to both sides.
 | Nesting of a list value on the bridge | 64 levels | The value is not read. |
 | Lines waiting for the game / for the menu | 4,096 / 1,024 | Dropped and logged once; the menu sends every setting again once the game reads. |
 | Callbacks waiting for `Poll` | 10,000 | Log lines first, then the oldest presses, then the oldest changes; if only connection or visibility transitions remain, the oldest of those go first. The next `Poll` says how many. |
-| Settings file | 16 MB | Not read; moved aside like a broken file, and the defaults are used. |
+| Settings file | 16 MB | Not read; the defaults are used. If the file cannot be moved aside, it is left untouched and saving is disabled. |
 | Config file | 4 MB | Can't be loaded. |
 | Theme file | 256 KB | Reported and skipped. |
 | Share code | 64 KB of text, 1 MB of JSON | Refused with a message; nothing changes. |

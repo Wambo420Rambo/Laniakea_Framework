@@ -77,8 +77,9 @@ public sealed partial class LaniakeaLink
 
     /// <summary>
     /// Asks the menu to change a setting. The menu applies it like its own code would
-    /// (kept in range, saved) and sends the new value back: <see cref="Get{T}"/> and
-    /// <see cref="Changed"/> show it once it has (a <see cref="Poll"/> or two later).
+    /// (kept in range, saved). If the value changes, the menu sends it back asynchronously.
+    /// <see cref="Get{T}"/> returns the latest received value; <see cref="Poll"/> dispatches
+    /// <see cref="Changed"/> callbacks. Setting the current value is not acknowledged separately.
     /// Dropped while not connected. A refusal (no such setting, a value that doesn't
     /// fit, or the menu turned this off) is written to <see cref="Log"/> once per name.
     /// </summary>

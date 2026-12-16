@@ -28,9 +28,8 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 The walkthrough below pins the published stable release, **1.3.0**. Use matching
 versions on both sides. The **1.3.1 preview** is a separate build from this
 checkout; it is not the package installed by the stable commands. To try it,
-build the framework and template from the same checkout and use those local
-packages together. The preview-only APIs include live language, notification
-corner and keyboard navigation setters.
+follow [Try the preview](#try-the-preview-from-source). Preview-only APIs include
+live language, notification corner and keyboard navigation setters.
 :::
 
 ## 1. Install the template
@@ -91,6 +90,35 @@ template affects new projects only; it does not update package references in
 projects you already created. See the [releases](https://github.com/Wambo420Rambo/Laniakea_Framework/releases)
 for the available versions and changelogs.
 
+## Try the preview from source
+
+In PowerShell at the repository root, use the SDK pinned by `global.json`. Pack
+from one checkout into an empty feed so older local build outputs cannot mix in:
+
+```powershell
+$feed = Join-Path ([System.IO.Path]::GetTempPath()) "laniakea-$([guid]::NewGuid())"
+foreach ($project in @('src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniakea.Templates')) {
+    dotnet pack $project -c Release -o $feed
+    if ($LASTEXITCODE -ne 0) { throw "Pack failed: $project" }
+}
+dotnet new install (Join-Path $feed 'Laniakea.Templates.1.3.1.nupkg')
+if ($LASTEXITCODE -ne 0) { throw 'Preview template installation failed.' }
+```
+
+Outside the checkout, generate a fresh app with
+`dotnet new laniakea -n MyPreview --LaniakeaVersion 1.3.1`. Add the
+`nuget.config` shown below next to its project file, using the value of
+`$feed` for the package folder. Keep nuget.org or your normal dependency
+mirror enabled. If another enabled feed already offers 1.3.1, map the exact
+`Laniakea` and `Laniakea.Bridge` package IDs to `laniakea-local` in your
+NuGet configuration so the source is unambiguous. For this trial, set `$env:NUGET_PACKAGES = Join-Path $feed "cache"` in the same PowerShell window before the
+first restore, so a previously cached 1.3.1 does not win. Run
+`dotnet nuget list source` to confirm the local feed is enabled, then run
+`dotnet run -c Release` from the generated project.
+If you also build a plugin, restore `Laniakea.Bridge` 1.3.1 from the same feed.
+Close the trial shell to discard its cache override. Run
+`dotnet new install Laniakea.Templates@1.3.0` to return to the stable template.
+
 ## Without nuget.org
 
 The GitHub release ZIP is a local feed for the three Laniakea packages, not a fully
@@ -98,34 +126,44 @@ offline installer. It includes `Laniakea`, `Laniakea.Bridge` and
 `Laniakea.Templates` as `.nupkg` files in the `packages` folder. For an offline
 build, pre-stage the SDK and the restore dependencies in a local feed or cache.
 
-1. Unzip it and install the template from the file:
+Unzip the release and open PowerShell in the extracted folder containing
+`packages`. Install the template and pin the new project to the same version:
 
-   ```bash
-   dotnet new install path\to\packages\Laniakea.Templates.<version>.nupkg
-   ```
+```powershell
+$feed = (Resolve-Path -LiteralPath .\packages).Path
+$packages = @(Get-ChildItem -LiteralPath $feed -Filter 'Laniakea.Templates.*.nupkg' -File)
+if ($packages.Count -ne 1) { throw 'Expected one Laniakea template package in this release ZIP.' }
+$template = $packages[0]
+$version = $template.BaseName.Substring('Laniakea.Templates.'.Length)
+dotnet new install $template.FullName
+if ($LASTEXITCODE -ne 0) { throw 'Template installation failed.' }
+dotnet new laniakea -n MyMod --LaniakeaVersion $version
+if ($LASTEXITCODE -ne 0) { throw 'Project creation failed.' }
+cd MyMod
+```
 
-2. Create the project as above, then add a `nuget.config` next to the
-   `.csproj` that points at the `packages` folder:
+Add this `nuget.config` next to the project file. Replace the example path with
+the absolute folder printed by `$feed`. Keep your normal dependency source
+enabled unless you have pre-staged the dependencies for an offline build.
 
-   ```xml
-   <configuration>
-     <packageSources>
-       <add key="laniakea-local" value="C:\path\to\packages" />
-     </packageSources>
-   </configuration>
-   ```
+```xml
+<configuration>
+  <packageSources>
+    <add key="laniakea-local" value="C:\path\to\packages" />
+  </packageSources>
+</configuration>
+```
 
-   `value` is the folder that holds the `.nupkg` files, not a single file.
-   Laniakea's own dependencies (ImGui.NET, Vortice, NVorbis, StbImageSharp)
-   still come from nuget.org or your company's mirror.
+Run `dotnet run -c Release`. If another feed also contains this exact version,
+use [the source and cache precautions above](#try-the-preview-from-source).
 
 ## When restore fails
 
 | Message | Cause |
 |---|---|
-| `NU1101: Unable to find package Laniakea` | nuget.org isn't a package source. Check with `dotnet nuget list source`; on a locked-down machine use the release zip. |
-| `NU1103: Unable to find a stable package Laniakea` | The feed has only an older preview. Pin the version you use, or add a feed that has it. |
-| `dotnet new install` finds no package | Same cause as `NU1101`. To pin a version: `dotnet new install Laniakea.Templates@<version>`. |
+| `NU1101: Unable to find package Laniakea` | None of the enabled sources offered the package. Check `dotnet nuget list source`, package source mapping, and the package ID. For a local build, check that the feed folder contains the package. |
+| `NU1103: Unable to find a stable package Laniakea` | The enabled sources have no stable version that satisfies the request. Add a source that has one, or explicitly pin the prerelease you intend to use. |
+| `dotnet new install` finds no package | Check the package ID, version and sources. To install a local template, pass the path to its `.nupkg`. |
 
 ## Next
 

@@ -5,7 +5,7 @@ description: Laniakea UI's process model, layers, source folders, third-party de
 
 # Architecture and dependencies
 
-## Process model
+## Standalone Bridge process model
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,7 @@ to change a setting (`link.Set`); the menu checks the change and applies it.
 | `src/Laniakea/Rendering/` | `Painter`, `Rect`, text styles (public); skin, textures, text cache (internal) | partly |
 | `src/Laniakea/Persistence/`, `Configs/`, `Theming/` | Settings file, configs and share codes, themes | no |
 | `src/Laniakea.Bridge/` | Game side: `LaniakeaLink`, `LinkBind` | yes |
-| `src/Laniakea.Analyzers/` | Compile-time checks (`LUI001`–`LUI006`) and the source generator that describes settings classes (trimming, Native AOT), shipped inside the `Laniakea` package | no API |
+| `src/Laniakea.Analyzers/` | Compile-time checks (`LUI001`–`LUI007`) and the source generator that describes settings classes (trimming, Native AOT), shipped inside the `Laniakea` package | no API |
 
 The public surface is frozen in `tests/Laniakea.Tests/PublicApi.txt`.
 
@@ -89,8 +89,8 @@ back to Created. It also holds the queue of changes for the menu thread.
 1. A control writes a new value and the row reports it.
 2. The change tracker compares old and new, bumps `Version`, calls `OnChange`, raises `Changed`.
 3. If an `OnChange` changed another setting, up to four extra passes report it in the same frame.
-4. The change is recorded for Ctrl+Z (and, once undone, Ctrl+Y) only when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`): not for load, undo, configs, the game or `menu.Set`. Follow-up changes from `OnChange` keep the reason of the change that caused them, so only reactions to user changes are recorded.
-5. 500 ms after the last change, the JSON is built on the render thread and written on a background thread. A failed write retries every 2 s.
+4. The change is recorded for Ctrl+Z (and, once undone, Ctrl+Y) when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`). In the 1.3.1 preview, named config loads and accepted imports also get an undo step. Startup load, undo itself, game changes and `menu.Set` do not. Follow-up changes from `OnChange` keep the original change reason.
+5. 500 ms after the last change, the JSON is built on the render thread and written on a background thread. In the 1.3.1 preview, continuous edits stop delaying the save once the 5 s debounce cap is reached; frame timing and file I/O still determine when it completes. A failed write is retried after 2 s.
 
 `menu.Set` and `Setting.Set` run the same pipeline with `ChangeReason.Code`;
 a change from the game runs it with `ChangeReason.Game`.
@@ -98,7 +98,7 @@ a change from the game runs it with `ChangeReason.Game`.
 ## Invariants
 
 - Laniakea UI stays UI only: no game memory, hooks or cheat logic in `src/`.
-- .NET 10 external process only; no in-process Unity rendering.
+- The BepInEx integration uses a separate .NET 10 menu process. A .NET 10 host can instead [attach the menu to its own ImGui renderer](./rendering.md#your-own-imgui-program).
 - The render thread owns the settings object.
 - The bridge sends developer settings only: no Theme/Configs rows, no `[NotShared]`. The game can change only what it can read.
 - The game side calls `link.Poll()` every frame; callbacks run only there.

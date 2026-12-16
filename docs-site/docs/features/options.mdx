@@ -81,7 +81,7 @@ is saved and wins, and "Reset theme" goes back to them.
 |---|---|---|---|
 | `UiScale` | `int` | `100` | The menu's size in percent, 50–200. The menu already grows with the screen's resolution and Windows' scaling. The Theme page's slider offers 80–150 %. |
 | `Notifications` | `bool` | `true` | `false`: only errors show. |
-| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). From 1.3.1, `menu.NotificationCorner` changes it while the menu runs. |
+| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). In the 1.3.1 preview, `menu.NotificationCorner` changes it while the menu runs. |
 | `NotificationSeconds` | `float` | `3.5` | How long each notification stays, 0.5–60. |
 | `Watermark` | `bool` | `false` | A small bar with the title, FPS and time. |
 
@@ -189,7 +189,7 @@ var options = new LaniakeaOptions
 
 ### Switching the language while the menu runs
 
-**Requires 1.3.1 or later.** On NuGet 1.3.0, set `LaniakeaOptions.Translate`
+**Requires the 1.3.1 preview or later.** On NuGet 1.3.0, set `LaniakeaOptions.Translate`
 at startup and recreate the menu to change the language.
 
 Set `menu.Translate` from any thread. The menu draws the new language from the

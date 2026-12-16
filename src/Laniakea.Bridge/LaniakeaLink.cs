@@ -136,7 +136,7 @@ public sealed partial class LaniakeaLink : IDisposable
     /// <summary>
     /// Raised in <see cref="Poll"/> when the menu goes away (closed, panic key, crashed).
     /// Restore the game here. The callback reports the loss in order, even if a new menu
-    /// connects before you poll; Get returns fallbacks only while currently disconnected.
+    /// connects before you poll; check Connected for the current state. Get returns its fallback while disconnected or when the setting is missing or cannot convert.
     /// </summary>
     public event Action? MenuLost;
 

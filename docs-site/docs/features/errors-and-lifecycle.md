@@ -102,7 +102,7 @@ follows `ErrorDialog` but has no event.
 | A mistake in the settings class or options | `Create` throws `InvalidOperationException` naming the member. Inside `LaniakeaMenu.Run` that becomes a message box (following `ErrorDialog`), the details in `error.log`, and exit code `1`. |
 | Another Laniakea UI menu runs in this process | `Start`/`Attach` throws `InvalidOperationException`: `Another Laniakea UI menu ("My Menu") is already running in this process. …` |
 | The same app (same exe folder and `InstanceKey`, `AppId` or `Title`) runs elsewhere | `"My Menu is already running. Close the other copy first (Unload or the panic key)."` |
-| The settings file can't be read | It is moved aside (`.bad.json`) and the defaults are used. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
+| The settings file can't be read | The defaults are used. The file is moved aside (`.bad.json`) if possible; otherwise saving is disabled. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
 
 ## See also
 

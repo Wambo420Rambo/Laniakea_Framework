@@ -50,7 +50,7 @@ Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
 | Option | Default | Meaning |
 |---|---|---|
 | `LogPage` | `false` | Adds a Log page under "Settings". |
-| `LogFile` | `null` | A file every line is appended to. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
+| `LogFile` | `null` | A file lines are queued for writing to. Writes are best effort. At 10 MiB the next append rotates it to a single `.1` backup. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
 | `LogSize` | `500` | Lines kept in memory, clamped to 10–100,000. |
 
 ## What Laniakea UI writes

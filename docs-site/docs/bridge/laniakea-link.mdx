@@ -40,7 +40,7 @@ runs without the confirmation line.
   <SyntaxRow n={1}><K>var</K> <P>link</P> <K>= LaniakeaLink.Connect(</K> <P>name</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={2}><K>var</K> <P>link</P> <K>= LaniakeaLink.Connect(</K> <P>name</P> <K>,</K> <P>pipePrefix</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={3}><P>link</P><K>.Poll();</K></SyntaxRow>
-  <SyntaxRow n={4}><P>link</P><K>.Get(</K> <P>setting</P> <K>,</K> <P opt>fallback</P> <K>)</K></SyntaxRow>
+  <SyntaxRow n={4}><P>link</P><K>.Get&lt;T&gt;(</K> <P>setting</P> <K>,</K> <P opt>fallback</P> <K>)</K></SyntaxRow>
   <SyntaxRow n={5}><P>link</P><K>.On(</K> <P>button</P> <K>, () =&gt;</K> <P>action</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={6}><P>link</P><K>.Publish(</K> <P>name</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={7}><P>link</P><K>.Set(</K> <P>setting</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
@@ -56,7 +56,8 @@ runs without the confirmation line.
 
 (1) Connect when the mod loads; returns at once and reconnects on its own.
 (2) The same, on a neutral pipe prefix the menu also set. (3) Every frame, on
-the game thread. (4) Read a setting. (5) React to a button. (6) Send a live
+the game thread. (4) Read a typed setting. Pass a fallback to infer the type, or
+call `Get<T>(setting)` explicitly. Plain `Get(setting)` returns text. (5) React to a button. (6) Send a live
 value to the menu, read there with `bridge.Value`. (7) Ask the menu to change
 a setting.
 
@@ -74,7 +75,7 @@ a setting.
 | `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected. |
 | `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected. A value over 1 MB as text is not sent; `Log` says so once per name. |
 | `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu; at most 5 a second, the rest are only logged. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
-| `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end, so a hot-reloaded plugin leaves none behind. Safe to call twice. |
+| `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end, Safe to call twice and from a callback running in `Poll`. |
 
 ## Properties
 
@@ -93,8 +94,8 @@ All events are raised **inside `Poll`**, on the thread that calls it.
 
 | Event | Arguments | Raised when |
 |---|---|---|
-| `MenuConnected` | — | The menu connects. All settings have arrived by then. |
-| `MenuLost` | — | The menu goes away: closed, panic key, crashed. Turn every feature off here. |
+| `MenuConnected` | — | The initial shared-settings sync completed. Check `Connected` if you need the current state when you poll. |
+| `MenuLost` | — | The ready session ended. Use this to undo game-side effects that a fallback value cannot undo. The link may already have reconnected by the time you poll. |
 | `MenuToggled` | `bool open` | The menu opens (`true`) or closes (`false`). |
 | `Changed` | `string name, string value` | A setting changes in the menu. |
 | `CallbackFailed` | `Exception error` | One of the callbacks throws. The others still run. |

@@ -38,7 +38,7 @@ inside its `Changed` callback. You don't write the wire lines yourself.
   or a settings option. On a mismatch, reinstall both parts from the same mod
   release. Check the connection at runtime with the exact two files you package;
   a successful build alone does not run the handshake.
-- A line longer than 1 MB drops the connection, and the link connects again.
+- A line longer than 1 MiB drops the connection, and the link connects again.
   Neither side sends a line that long: the menu skips the setting and warns
   once in `menu.Log`, so the game keeps the value it had (or its fallback);
   the game skips the `Publish` or `Note` and warns once in `link.Log`.
@@ -50,14 +50,14 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 |---|---|---|
 | → menu | `hello 3 <pid>` | The game's protocol and process id. The menu checks the id against the pipe. |
 | → game | `hello 3` | The menu confirms the matching wire format. |
-| → game | `set <name> <value>` | One setting. Sent for every setting after `hello`, then for each change. |
-| → game | `ready` | Every setting has arrived. `MenuConnected` fires now. |
-| → game | `menu open` / `menu closed` | The menu was shown or hidden. `MenuToggled` fires. |
-| → game | `press <name>` | A `[Button]` was pressed. `On(name, …)` runs. |
+| → game | `set <name> <value>` | One setting. Sent for eligible shared settings after `hello` (subject to the line limit), then for changes. |
+| → game | `ready` | Ends initial sync. The link becomes ready and queues `MenuConnected` for delivery in `Poll`. |
+| → game | `menu open` / `menu closed` | Menu visibility. After initial sync, visibility changes queue `MenuToggled` for delivery in `Poll`. |
+| → game | `press <name>` | A forwarded button press; callbacks registered with `On` are delivered in `Poll`. |
 | → game | `error <text>` | The menu refused the game. |
 | → menu | `pub <name> <value>` | A live value from `Publish`. |
 | → menu | `note <kind> <text>` | A notification from `Note`; kind is `Info`, `Success` or `Error`. |
-| → menu | `put <name> <value>` | `link.Set`: the game asks for a change. The menu answers with `set`, or with `no`. |
+| → menu | `put <name> <value>` | `link.Set`: the game asks for a change. Actual value changes are reflected with `set`; explicit refusals use `no`. There is no per-request acknowledgement. |
 | → game | `no <name> <reason>` | The menu refused a `put`. Written to `link.Log`. |
 | → menu | `beat` | The game is alive; sent when nothing else was sent for `link.Heartbeat` (1 s by default, 50 ms to 5 s). |
 
@@ -127,7 +127,7 @@ sequenceDiagram
 | `note` from the game | at most 5 notifications a second; the rest are only logged |
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
-| Longest line | 1 MB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+| Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
 
 ## See also
 

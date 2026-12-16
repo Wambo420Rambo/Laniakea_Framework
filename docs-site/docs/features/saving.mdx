@@ -111,11 +111,11 @@ var options = new LaniakeaOptions
 
 ### When the file can't be read
 
-If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI moves
-the file aside and starts from the class defaults. The footer says why and
+If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI tries to move
+the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. The footer explains the failure and, when available,
 names the copy. The first copy is `settings.bad.json`; if that exists
 already, the next is `settings.bad-20261207-153000.json` (date and
-time), so no copy is ever overwritten. `OnMigrate` must not throw.
+time), with a numeric suffix if needed to avoid overwriting a copy. `OnMigrate` must not throw.
 
 A settings file over 16 MB is not read either and is moved aside the same
 way; the footer names its size. A config file over 4 MB can't be loaded, and a

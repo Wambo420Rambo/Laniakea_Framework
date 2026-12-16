@@ -269,8 +269,14 @@ Plain text to and from the Windows clipboard, from any thread.
 |---|---|
 | `Show(text)` | Shows a hover hint at the mouse this frame, in the theme's popup colours, wrapped to 280 px. |
 
-Rows already show their `Description` as a tooltip; use this for parts of
-your own control.
+- **Change the text on a standard row:** set the control attribute's `Description`.
+- **Style standard tooltips together:** change `Theme.Popup` (background), `Line2`
+  (border), `Ink` (text), or `FrameRadius` (corners). These theme values also
+  affect other UI elements. There is no public setting to replace an individual
+  built-in tooltip, such as the Bridge status hint.
+- **Add a hint to your own control:** call `Tooltip.Show` on hover for the same
+  themed style. For a different layout or per-control style, draw your own
+  hint or popup in the control's `Draw` method.
 
 ## `ILaniakeaBackend` and `LaniakeaFrame`
 

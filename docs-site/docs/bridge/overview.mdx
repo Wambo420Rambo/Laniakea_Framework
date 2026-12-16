@@ -39,13 +39,14 @@ See [Runtime identity](../features/runtime-identity.mdx#pipe-prefixes).
 - **At startup and after reconnect:** In `MenuConnected`, read the initial
   shared settings with `Get`. Use `Changed` for later edits.
 - **After disconnect:** `Get` returns the fallback you passed in. Use
-  `MenuLost` to undo changes that a fallback can't undo.
-- **For a menu button:** Register its C# method name with `link.On`. Built-in
+  `MenuLost` to apply your game's defaults. A new menu can already be ready by the time
+  the callback runs, so reset explicitly instead of reading the current value there.
+- **For a menu button:** Register its C# method name with `link.On`. Without a live game session, the menu can run the local button method. Buttons pressed while the game is still syncing may be dropped. Built-in
   actions such as exporting a config stay in the menu.
 - **For a game value:** Call `link.Publish`; read it in the menu with
   `bridge.Value`.
 
-These callbacks run on the thread that calls `Poll`. See the
+These callbacks run on the thread that calls `Poll`. They report transitions; check `link.Connected` if you need the current connection state. See the
 [`LaniakeaLink` reference](./laniakea-link.mdx) for events and overloads.
 
 ## Release and troubleshoot
@@ -96,10 +97,10 @@ The game can ask the menu to change a setting:
 link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
 ```
 
-- The menu applies it between frames like `menu.Set`: kept in range, saved,
+- The menu applies it between frames like `menu.Set`: kept in range, saved if configured,
   and reported as `ChangeReason.Game`. It is not added to Ctrl+Z.
-- The menu sends the new value back, so `link.Get` and `Changed` show it a
-  `Poll` or two later.
+- Requests are asynchronous and can be coalesced. The menu sends actual value changes back;
+  read the latest value with `link.Get`, or observe changes in `Changed` when you call `Poll`. Setting the current value does not produce a separate acknowledgement.
 - Only settings the game can read can be changed: saved, not `[NotShared]`
   or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows.
 - A setting the menu shows as **locked** (its `EnableIf`, or its section's,
