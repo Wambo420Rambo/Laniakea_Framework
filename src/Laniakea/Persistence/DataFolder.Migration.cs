@@ -4,11 +4,18 @@ namespace Laniakea.Persistence;
 // A durable marker separates an incomplete copy from an intentional later deletion.
 internal static partial class DataFolder
 {
-    public static void MigratePerUser(string title, RuntimeIdentity identity, bool requireComplete = false)
+    public static void MigratePerUser(string title, RuntimeIdentity identity, string? requiredSettings = null)
     {
         var target = PerUser(title, identity);
         foreach (var source in LegacyPerUserFolders(title, target))
-            CopyOnce(source, target, allowEmptyDirectory: true, requireComplete);
+            MigrateLegacyFolder(source, target, requiredSettings);
+    }
+
+    internal static void MigrateLegacyFolder(string source, string target, string? requiredSettings)
+    {
+        if (requiredSettings is not null && Path.IsPathRooted(requiredSettings)) requiredSettings = null;
+        CopyOnce(source, target, allowEmptyDirectory: true,
+            requireComplete: requiredSettings is not null, requiredChild: requiredSettings);
     }
 
     internal static IEnumerable<string> LegacyPerUserFolders(string title, string target)
@@ -20,7 +27,7 @@ internal static partial class DataFolder
         if (!string.Equals(target, folder, StringComparison.OrdinalIgnoreCase)) yield return folder;
     }
 
-    private static void CopyOnce(string from, string to, bool allowEmptyDirectory = false, bool requireComplete = false)
+    private static void CopyOnce(string from, string to, bool allowEmptyDirectory = false, bool requireComplete = false, string? requiredChild = null)
     {
         from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
         to = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to));
@@ -28,14 +35,25 @@ internal static partial class DataFolder
             to.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return;
 
         var marker = to + ".laniakea-migration";
+        string? requiredSource = null;
+        var requiredSettled = false;
+        void SettleRequired()
+        {
+            if (requiredChild is null || requiredSettled) return;
+            requiredSource = CombineRoot(from, requiredChild);
+            CopyOnce(requiredSource, CombineRoot(to, requiredChild), requireComplete: true);
+            requiredSettled = true;
+        }
+
         try
         {
             var pending = File.Exists(marker);
             if (pending && File.ReadAllText(marker) != "pending") return;
+            if (pending) SettleRequired();
             var attributes = SourceAttributes(from);
             if (attributes is null)
             {
-                if (pending && requireComplete) throw new IOException("The previous data location is unavailable.");
+                if (pending && requireComplete && !requiredSettled) throw new IOException("The previous data location is unavailable.");
                 return;
             }
 
@@ -48,7 +66,15 @@ internal static partial class DataFolder
                 if (occupied) return;
             }
 
-            if (isDirectory) CopyTree(from, to);
+            if (isDirectory)
+            {
+                SettleRequired();
+
+                // Settings are settled now. An unavailable optional sibling can
+                // leave the folder journal pending but must not block startup.
+                try { CopyTree(from, to, requiredSource); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+            }
             else CopyMissingFile(from, to);
             BackgroundWriter.WriteFile(marker, "done");
         }
@@ -56,7 +82,7 @@ internal static partial class DataFolder
         {
             // Loading defaults at the new path would let autosave supersede the
             // old data before a retry. Abort this startup instead.
-            if (requireComplete)
+            if (requireComplete && !requiredSettled)
                 throw new IOException($"Couldn't finish moving data from {from} to {to}. The old data was kept; retry after resolving the file error.", error);
             // Optional folders can still fill missing pieces on the next start.
         }
@@ -68,16 +94,17 @@ internal static partial class DataFolder
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
-    private static void CopyTree(string from, string to)
+    private static void CopyTree(string from, string to, string? requiredSource)
     {
         Directory.CreateDirectory(to);
         foreach (var file in Directory.EnumerateFiles(from))
-            CopyMissingFile(file, Path.Combine(to, Path.GetFileName(file)));
+            if (!string.Equals(file, requiredSource, StringComparison.OrdinalIgnoreCase))
+                CopyMissingFile(file, Path.Combine(to, Path.GetFileName(file)));
         foreach (var folder in Directory.EnumerateDirectories(from))
         {
             // Junctions/symlinks can point outside the tree or back to an ancestor.
             if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) == 0)
-                CopyTree(folder, Path.Combine(to, Path.GetFileName(folder)));
+                CopyTree(folder, Path.Combine(to, Path.GetFileName(folder)), requiredSource);
         }
     }
 

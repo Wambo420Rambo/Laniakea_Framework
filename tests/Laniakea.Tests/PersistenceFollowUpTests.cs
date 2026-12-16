@@ -108,6 +108,104 @@ public sealed class PersistenceFollowUpTests : IDisposable
     }
 
     [Fact]
+    public void Interrupted_theme_manifest_is_recovered_even_when_the_package_has_moved_on()
+    {
+        var old = Path.Combine(_root, "shipping");
+        var current = Path.Combine(_root, "user");
+        Directory.CreateDirectory(old);
+        var source = Path.Combine(old, "theme.json");
+        var target = Path.Combine(current, "theme.json");
+        File.WriteAllText(source, "first");
+        ShippedFiles.Sync(old, current);
+        File.WriteAllText(source, "second");
+        ShippedFiles.Sync(old, current, ShippedFiles.ManifestName,
+            (path, stream) => BackgroundWriter.CopyFile(path, stream, overwrite: true),
+            (_, _) => throw new IOException("lost final manifest"));
+        Assert.Equal("second", File.ReadAllText(target));
+
+        File.WriteAllText(source, "third");
+        ShippedFiles.Sync(old, current, ShippedFiles.ManifestName,
+            (_, _) => throw new IOException("third revision did not land"),
+            BackgroundWriter.WriteFile);
+        Assert.Equal("second", File.ReadAllText(target));
+
+        ShippedFiles.Sync(old, current);
+        Assert.Equal("third", File.ReadAllText(target));
+        File.WriteAllText(target, "user edit");
+        File.WriteAllText(source, "fourth");
+        ShippedFiles.Sync(old, current);
+        Assert.Equal("user edit", File.ReadAllText(target));
+    }
+
+    [Fact]
+    public void Recovery_does_not_claim_a_theme_edited_after_its_manifest_write_failed()
+    {
+        var old = Path.Combine(_root, "shipping");
+        var current = Path.Combine(_root, "user");
+        Directory.CreateDirectory(old);
+        var source = Path.Combine(old, "theme.json");
+        var target = Path.Combine(current, "theme.json");
+        File.WriteAllText(source, "first");
+        ShippedFiles.Sync(old, current);
+        File.WriteAllText(source, "second");
+        ShippedFiles.Sync(old, current, ShippedFiles.ManifestName,
+            (path, stream) => BackgroundWriter.CopyFile(path, stream, overwrite: true),
+            (_, _) => throw new IOException("lost final manifest"));
+
+        File.WriteAllText(target, "my edited theme");
+        File.WriteAllText(source, "third");
+        ShippedFiles.Sync(old, current);
+        Assert.Equal("my edited theme", File.ReadAllText(target));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_locked_optional_legacy_file_does_not_prevent_startup(bool rootedSettings)
+    {
+        var source = Path.Combine(_root, "legacy");
+        var target = Path.Combine(_root, "current");
+        Directory.CreateDirectory(source);
+        var log = Path.Combine(source, "recent.log");
+        File.WriteAllText(log, "old log");
+        File.WriteAllText(Path.Combine(source, "settings.json"), "old preferences");
+        var rooted = Path.Combine(_root, "explicit.json");
+        File.WriteAllText(rooted, "explicit preferences");
+
+        using (File.Open(log, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            DataFolder.MigrateLegacyFolder(source, target, rootedSettings ? rooted : "settings.json");
+            Assert.Equal("explicit preferences", File.ReadAllText(rooted));
+            if (!rootedSettings) Assert.Equal("old preferences", File.ReadAllText(Path.Combine(target, "settings.json")));
+            Assert.False(File.Exists(Path.Combine(target, "recent.log")));
+        }
+
+        DataFolder.MigrateLegacyFolder(source, target, rootedSettings ? rooted : "settings.json");
+        Assert.Equal("old log", File.ReadAllText(Path.Combine(target, "recent.log")));
+    }
+
+    [Fact]
+    public void Legacy_folder_blocks_only_until_its_required_settings_can_be_read()
+    {
+        var source = Path.Combine(_root, "legacy");
+        var target = Path.Combine(_root, "current");
+        Directory.CreateDirectory(source);
+        var settings = Path.Combine(source, "settings.json");
+        var log = Path.Combine(source, "recent.log");
+        File.WriteAllText(settings, "old preferences");
+        File.WriteAllText(log, "old log");
+        using (File.Open(settings, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<IOException>(() => DataFolder.MigrateLegacyFolder(source, target, "settings.json"));
+
+        using (File.Open(log, FileMode.Open, FileAccess.Read, FileShare.None))
+            DataFolder.MigrateLegacyFolder(source, target, "settings.json");
+
+        Directory.Move(source, Path.Combine(_root, "offline"));
+        DataFolder.MigrateLegacyFolder(source, target, "settings.json");
+        Assert.Equal("old preferences", File.ReadAllText(Path.Combine(target, "settings.json")));
+    }
+
+    [Fact]
     public void Clipboard_decodes_utf16_terminator_without_including_capacity_padding()
     {
         Assert.Equal("Hello, café", Clipboard.DecodeText("Hello, café\0\0".AsSpan()));

@@ -51,7 +51,13 @@ public sealed partial class LaniakeaOptions
     /// </summary>
     internal void SettleFiles()
     {
-        if (DataDirectoryRoot is null) Persistence.DataFolder.MigratePerUser(Title, EffectiveIdentity, requireComplete: AutoSave);
+        if (DataDirectoryRoot is null)
+        {
+            var requiredLegacySettings = AutoSave && !Path.IsPathRooted(SettingsFile) &&
+                string.Equals(SettingsPath(), Path.Combine(PerUserFolder(), SettingsFile), StringComparison.OrdinalIgnoreCase)
+                ? SettingsFile : null;
+            Persistence.DataFolder.MigratePerUser(Title, EffectiveIdentity, requiredLegacySettings);
+        }
         if (AutoSave)
         {
             Persistence.DataFolder.Resolve(SettingsFile, Title, EffectiveIdentity, root: DataDirectoryRoot, requireComplete: true);
