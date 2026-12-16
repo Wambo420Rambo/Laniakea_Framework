@@ -122,6 +122,8 @@ public sealed partial class LaniakeaApp<TSettings>
         if (_life.TryQueue(Apply)) return;
         lock (_life.LateGate)
         {
+            // Begin may have claimed the menu while this caller waited.
+            if (_life.TryQueue(Apply)) return;
             Apply();
             if (_life.Drained) _file.Flush();
         }

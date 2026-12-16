@@ -65,8 +65,13 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
 
     public void Begin(bool attached)
     {
-        if (Interlocked.CompareExchange(ref _state, attached ? RunningAttached : Running, Created) != Created)
-            throw new InvalidOperationException("This menu was already started.");
+        // A pre-start edit already applying on its caller's thread must finish
+        // before startup may load settings or publish the first snapshot.
+        lock (LateGate)
+        {
+            if (Interlocked.CompareExchange(ref _state, attached ? RunningAttached : Running, Created) != Created)
+                throw new InvalidOperationException("This menu was already started.");
+        }
         if (LaniakeaContext.ClaimProcess(owner, title) is { } other)
         {
             Volatile.Write(ref _state, Created);
