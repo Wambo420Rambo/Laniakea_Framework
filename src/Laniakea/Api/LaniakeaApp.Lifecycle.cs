@@ -93,6 +93,10 @@ public sealed partial class LaniakeaApp<TSettings>
         }
     }
 
+    // Retrying this app after it loaded must not replace edits accepted by
+    // the failed attempt with the older values on disk.
+    private bool _startupBaselineLoaded;
+
     // Start and Attach: one running menu per process and per title; settings read before the first frame.
     private void Begin(bool attached = false)
     {
@@ -102,12 +106,17 @@ public sealed partial class LaniakeaApp<TSettings>
         {
             Setup.Context.MakeCurrent(); // loading may already use it (a [Volume] row sets the master volume)
             _options.SettleFiles(); // the first write to disk: Create wrote nothing (D8)
-            _file.Load();
-            if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
-                && configs.Store.Load(configs.Autoload) is null)
+            if (!_startupBaselineLoaded)
             {
-                configs.Active = configs.Autoload;
-                Setup.Changes.History.Clear(); // Startup is the baseline.
+                _file.Load();
+                if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
+                    && configs.Store.Load(configs.Autoload) is null)
+                {
+                    configs.Active = configs.Autoload;
+                    Setup.Changes.History.Clear(); // Startup is the baseline.
+                }
+
+                _startupBaselineLoaded = true;
             }
             // The first snapshot is taken here, before any frame runs, so no
             // thread ever copies the settings while the menu edits them.
@@ -125,8 +134,8 @@ public sealed partial class LaniakeaApp<TSettings>
     private void Abandon()
     {
         (_runtime, _backend) = (null, null);
-        Setup.Context.ReleaseCurrent();
-        _life.Abandon(error => Faults.Report(Setup.Context.Faults, "A change from your code during startup", error));
+        _life.Abandon(error => Faults.Report(Setup.Context.Faults, "A change from your code during startup", error),
+            replayEdits: _startupBaselineLoaded || !_file.AutoSave, context: Setup.Context);
     }
 
     /// <summary>Starts the menu (if it isn't running) and waits until it has closed and saved.</summary>

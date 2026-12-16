@@ -26,7 +26,13 @@ internal sealed partial class AppLifecycle
                 if (singleInstance)
                     _instance = SingleInstance.TryClaim(title, _identity) ??
                         throw new InvalidOperationException($"{title} is already running. Close the other copy first (Unload or the panic key).");
-                if (trackStartup) _startup = new StartupAttempt();
+                if (trackStartup)
+                {
+                    var attempt = new StartupAttempt();
+                    foreach (var edit in _deferredStartupEdits) attempt.Work.Enqueue((edit, StartupMode.ApplyIfFailed));
+                    _deferredStartupEdits.Clear();
+                    _startup = attempt;
+                }
                 Volatile.Write(ref _state, attached ? RunningAttached : Running);
             }
             catch
@@ -54,8 +60,8 @@ internal sealed partial class AppLifecycle
         }
     }
 
-    /// <summary>A failed start applies accepted edits in order, then allows a retry.</summary>
-    public void Abandon(Action<Exception>? fault = null)
+    /// <summary>A failed start settles accepted edits, or holds them for retry when persistence was not initialized.</summary>
+    public void Abandon(Action<Exception>? fault = null, bool replayEdits = true, LaniakeaContext? context = null)
     {
         var dropped = 0;
         for (var round = 0; ; round++)
@@ -68,13 +74,17 @@ internal sealed partial class AppLifecycle
                 {
                     if (item.Mode == StartupMode.KeepForRetry) Posted.Enqueue(item.Work);
                     if (item.Mode != StartupMode.ApplyIfFailed) continue;
-                    if (round < MaxDrainRounds) apply.Add(item.Work);
+                    if (!replayEdits) _deferredStartupEdits.Enqueue(item.Work);
+                    else if (round < MaxDrainRounds) apply.Add(item.Work);
                     else dropped++;
                 }
 
                 if (apply.Count == 0)
                 {
                     Thread = null;
+                    // Replay runs in the app's context. Clear it while we still
+                    // hold the process claim, before another app can take over.
+                    context?.ReleaseCurrent();
                     Release();
                     _startup = null;
                     Volatile.Write(ref _state, Created);

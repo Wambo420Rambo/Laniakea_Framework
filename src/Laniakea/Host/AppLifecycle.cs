@@ -30,6 +30,7 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
     private bool _drained;
     private Mutex? _instance;
     private StartupAttempt? _startup;
+    private readonly Queue<Action> _deferredStartupEdits = new();
     private enum StartupMode { ApplyIfFailed, KeepForRetry, DiscardIfFailed }
     private sealed class StartupAttempt
     {
@@ -71,7 +72,15 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
     {
         lock (_queueGate)
         {
-            if (!IsRunning || _drained) return false;
+            if (_drained) return false;
+            if (!IsRunning)
+            {
+                // A failed load left edits pending. Do not apply a newer edit in
+                // front of them, or let the next file load overwrite it.
+                if (!IsCreated || !applyIfStartupFails || _deferredStartupEdits.Count == 0) return false;
+                _deferredStartupEdits.Enqueue(work);
+                return true;
+            }
             if (_startup is { } attempt)
                 attempt.Work.Enqueue((work, applyIfStartupFails ? StartupMode.ApplyIfFailed : StartupMode.DiscardIfFailed));
             else Posted.Enqueue(work);
@@ -126,6 +135,7 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
             Volatile.Write(ref _state, Closed);
             _drained = true;
             Posted.Clear();
+            _deferredStartupEdits.Clear();
             return true;
         }
     }

@@ -131,7 +131,9 @@ public sealed partial class LaniakeaApp<TSettings>
             // Begin may have claimed the menu while this caller waited.
             if (_life.TryQueue(Apply)) return;
             Apply();
-            if (_life.Drained) _file.Flush();
+            // Closing an unstarted app does not authorize a save of settings
+            // that never loaded their persisted baseline.
+            if (_life.Drained && _startupBaselineLoaded) _file.Flush();
         }
     }
 

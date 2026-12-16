@@ -160,6 +160,147 @@ public sealed class StartupChangeTests
         Assert.True(app.Closed.IsCompletedSuccessfully);
     }
 
+    [Fact]
+    public void Failed_start_with_existing_settings_replays_once_in_app_context_and_retains_edit_on_retry()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"laniakea-startup-{Guid.NewGuid():N}.json");
+        const string original = """{"version":1,"settings":{"On":false}}""";
+        File.WriteAllText(path, original);
+        try
+        {
+            using var app = LaniakeaMenu.Create(new FailingSettings(), new() { AutoSave = true, SettingsFile = path, SingleInstance = false });
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var token = TestContext.Current.CancellationToken;
+            FailingSettings.BeforeCopy = () =>
+            {
+                entered.Set();
+                Assert.True(release.Wait(TimeSpan.FromSeconds(5), token));
+                throw new InvalidOperationException("startup test failure after load");
+            };
+            var contexts = new List<LaniakeaContext>();
+            Exception? error = null;
+            var startup = new Thread(() => error = Record.Exception(app.Start)) { IsBackground = true };
+            try
+            {
+                startup.Start();
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(5), token));
+                app.Set(s =>
+                {
+                    contexts.Add(LaniakeaContext.Current);
+                    s.On = true;
+                });
+            }
+            finally
+            {
+                release.Set();
+                Assert.True(startup.Join(TimeSpan.FromSeconds(5)));
+                FailingSettings.BeforeCopy = null;
+            }
+
+            Assert.Contains("startup test failure after load", error?.ToString());
+            Assert.True(app.Settings.On);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            var frame = app.Attach(new FakeBackend());
+            Assert.True(frame.IsRunning);
+            Assert.True(app.Settings.On);
+            Assert.Same(app.Setup.Context, Assert.Single(contexts));
+            Assert.Empty(app.Lifecycle.Posted);
+            app.Dispose();
+            Assert.True(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["settings"]!["On"]!.GetValue<bool>());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Failed_start_with_existing_settings_defers_edits_until_initial_load_succeeds(bool retry)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"laniakea-startup-{Guid.NewGuid():N}.json");
+        const string original = """{"version":1,"settings":{"FromFile":true,"On":false}}""";
+        File.WriteAllText(path, original);
+        try
+        {
+            using var app = LaniakeaMenu.Create(new FailingLoadSettings(),
+                new() { AutoSave = true, SettingsFile = path, SingleInstance = false });
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var token = TestContext.Current.CancellationToken;
+            app.Settings.BeforeLoad = () =>
+            {
+                entered.Set();
+                Assert.True(release.Wait(TimeSpan.FromSeconds(5), token));
+                throw new InvalidOperationException("startup test failure during load");
+            };
+            var sequence = new List<int>();
+            Exception? error = null;
+            var startup = new Thread(() => error = Record.Exception(app.Start)) { IsBackground = true };
+            try
+            {
+                startup.Start();
+                Assert.True(entered.Wait(TimeSpan.FromSeconds(5), token));
+                app.Set(s => { sequence.Add(1); s.On = true; });
+            }
+            finally
+            {
+                release.Set();
+                Assert.True(startup.Join(TimeSpan.FromSeconds(5)));
+                app.Settings.BeforeLoad = null;
+            }
+
+            Assert.Contains("startup test failure during load", error?.ToString());
+            app.Set(s => { sequence.Add(2); s.On = false; });
+            Assert.Empty(sequence);
+            Assert.Equal(original, File.ReadAllText(path));
+            if (!retry)
+            {
+                app.Dispose();
+                app.Set(s => s.On = true);
+                Assert.Empty(sequence);
+                Assert.Equal(original, File.ReadAllText(path));
+                return;
+            }
+
+            var frame = app.Attach(new FakeBackend());
+            Assert.True(frame.IsRunning);
+            Assert.True(app.Settings.FromFile);
+            // Use the ordinary close drain rather than starting any rendered frame.
+            app.Dispose();
+            Assert.Equal([1, 2], sequence);
+            var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!["settings"]!;
+            Assert.True(saved["FromFile"]!.GetValue<bool>());
+            Assert.False(saved["On"]!.GetValue<bool>());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class FailingLoadSettings
+    {
+        public Action? BeforeLoad;
+        private bool _fromFile;
+
+        [Toggle]
+        public bool FromFile
+        {
+            get => _fromFile;
+            set
+            {
+                BeforeLoad?.Invoke();
+                _fromFile = value;
+            }
+        }
+
+        [Toggle] public bool On;
+    }
+
     public sealed class FailingSettings
     {
         internal static Action? BeforeCopy;
