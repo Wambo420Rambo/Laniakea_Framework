@@ -54,22 +54,38 @@ internal static class Textures
     public static void ReleaseAll()
     {
         var s = S;
-        if (s.Backend is { } backend)
+        var backend = s.Backend;
+        List<IntPtr>? handles = null;
+        if (backend is not null)
         {
-            foreach (var handle in s.ToRemove) backend.DestroyTexture(handle);
+            handles = [.. s.ToRemove];
             foreach (var entry in s.Loaded.Values)
             {
                 if (entry.FailedStamp is not null) continue;
-                if (entry.Animation is { } animation)
-                    foreach (var handle in animation.Handles) backend.DestroyTexture(handle);
-                else backend.DestroyTexture(entry.Handle);
+                if (entry.Animation is { } animation) handles.AddRange(animation.Handles);
+                else handles.Add(entry.Handle);
             }
         }
 
+        // Detach before invoking the host, so failure or reentrancy cannot
+        // leave stale handles registered for a later shutdown or attach retry.
         s.ToRemove.Clear();
         s.Loaded.Clear();
         s.CachedBytes = s.Access = s.PreviousFrame = 0;
         s.Backend = null;
+
+        if (backend is null || handles is null) return;
+        List<Exception>? failures = null;
+        foreach (var handle in handles)
+        {
+            try { backend.DestroyTexture(handle); }
+            catch (Exception error) { (failures ??= []).Add(error); }
+        }
+
+        if (failures is { Count: 1 })
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        if (failures is not null)
+            throw new AggregateException("The backend could not destroy all Laniakea textures.", failures);
     }
 
     /// <summary>

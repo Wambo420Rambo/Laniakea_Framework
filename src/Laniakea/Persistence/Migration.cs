@@ -17,6 +17,18 @@ internal static class Migration
         return null;
     }
 
+    // Named config files and pasted JSON use the same schema rules. Compact codes do not have a document version.
+    internal static string? ReadConfigSettings(JsonObject document, int version, Func<JsonObject, int, JsonObject>? migrate,
+        out JsonObject settings)
+    {
+        settings = [];
+        if (document["settings"] is not JsonObject) return "That isn't a config.";
+        if (NewerSchema(document, version) is { } problem) return problem;
+        if (Upgrade(document, version, migrate)?["settings"] is not JsonObject upgraded) return "That isn't a config.";
+        settings = upgraded;
+        return null;
+    }
+
     /// <summary>
     /// The document in the current shape. An exception from
     /// <paramref name="migrate"/> comes back as a <see cref="JsonException"/>,

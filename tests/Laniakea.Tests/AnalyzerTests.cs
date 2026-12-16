@@ -9,7 +9,7 @@ namespace Laniakea.Tests;
 /// <summary>The compile-time checks (LUI001-006) on small settings classes.</summary>
 public class AnalyzerTests
 {
-    private static async Task<string[]> Ids(string source)
+    private static async Task<string[]> Ids(string source, string? publishProperty = null)
     {
         var trusted = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         var references = trusted.Select(path => MetadataReference.CreateFromFile(path))
@@ -19,8 +19,57 @@ public class AnalyzerTests
             references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, string.Join("\n", errors));
-        var found = await compilation.WithAnalyzers([new SettingsAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        var options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, new BuildOptions(publishProperty));
+        var found = await compilation.WithAnalyzers([new SettingsAnalyzer()], options).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
         return [.. found.Select(d => d.Id + ": " + d.GetMessage())];
+    }
+
+    private sealed class BuildOptions(string? publishProperty) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions => new Flags(publishProperty);
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Flags(null);
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Flags(null);
+
+        private sealed class Flags(string? publishProperty) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, out string value)
+            {
+                value = publishProperty is not null && key == "build_property." + publishProperty ? "true" : "";
+                return value.Length > 0;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("PublishTrimmed")]
+    [InlineData("PublishAot")]
+    public async Task Trimmed_app_warns_at_unsupported_roots_but_not_for_supported_or_unused_classes(string publishProperty)
+    {
+        const string source = """
+            public class Generic<T> { [Toggle] public bool Toggle; }
+            public class Supported : Generic<int> { }
+            public partial class Split { }
+            public partial class Split { [Toggle] public bool On; }
+            public static class Host
+            {
+                private class Hidden { [Toggle] public bool On; }
+                internal class Visible { [Toggle] public bool On; }
+                private class NotUsed { [Toggle] public bool On; }
+                public static void Open()
+                {
+                    LaniakeaMenu.Create(new Generic<int>());
+                    LaniakeaMenu.Run(new Hidden());
+                    LaniakeaMenu.Create(new Visible());
+                    LaniakeaMenu.Create(new Supported());
+                    LaniakeaMenu.Create(new Split());
+                }
+            }
+            """;
+        Assert.Empty(await Ids(source));
+        var found = await Ids(source, publishProperty);
+        Assert.Equal(2, found.Length);
+        Assert.Contains(found, d => d.StartsWith("LUI007:") && d.Contains("Generic<int>"));
+        Assert.Contains(found, d => d.StartsWith("LUI007:") && d.Contains("Hidden"));
     }
 
     [Fact]

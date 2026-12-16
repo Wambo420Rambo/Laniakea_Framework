@@ -122,6 +122,7 @@ sequenceDiagram
 | Menu drops a game it hasn't heard from for | 15 s |
 | Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |
 | Callbacks waiting for `Poll` | one `Changed` per setting (newest value); at most 10,000 in all, past that log lines, then presses, then changes are dropped (then the oldest connection or visibility transitions if no others remain) and the next `Poll` logs how many |
+| Work per game tick | Each poll starts one queued callback if available, then yields after 256 queued callbacks or about 4 ms between callbacks. A running callback is never preempted. A disconnect discards pending button and setting-change callbacks from that menu. |
 | `put` from the game | one piece of menu work per setting at a time; the newest value wins |
 | `note` from the game | at most 5 notifications a second; the rest are only logged |
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |

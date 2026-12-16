@@ -20,7 +20,7 @@ namespace Laniakea.Host;
 /// </summary>
 internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
 {
-    private const int Created = 0, Running = 1, Closed = 2;
+    private const int Created = 0, Running = 1, Closed = 2, RunningAttached = 3;
 
     private readonly RuntimeIdentity _identity = identity ?? RuntimeIdentity.Default;
 
@@ -41,7 +41,9 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
 
     public bool IsCreated => Volatile.Read(ref _state) == Created;
 
-    public bool IsRunning => Volatile.Read(ref _state) == Running;
+    public bool IsRunning => Volatile.Read(ref _state) is Running or RunningAttached;
+
+    public bool IsAttached => Volatile.Read(ref _state) == RunningAttached;
 
     public bool IsClosed => Volatile.Read(ref _state) == Closed;
 
@@ -59,9 +61,11 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
 
     /// <summary>Created → Running, with both claims.</summary>
     /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or this title runs elsewhere.</exception>
-    public void Begin()
+    public void Begin() => Begin(attached: false);
+
+    public void Begin(bool attached)
     {
-        if (Interlocked.CompareExchange(ref _state, Running, Created) != Created)
+        if (Interlocked.CompareExchange(ref _state, attached ? RunningAttached : Running, Created) != Created)
             throw new InvalidOperationException("This menu was already started.");
         if (LaniakeaContext.ClaimProcess(owner, title) is { } other)
         {

@@ -67,7 +67,7 @@ public static class Mouse
         // The app's key source (not Keyboard directly): the same seam binds use,
         // and tests can keep a physical mouse button from changing the result.
         for (var i = 0; i < Keys.Length; i++)
-            state.Set(i, io.MouseDown[i] || context.IsKeyDown(Keys[i]));
+            state.Set(i, io.MouseDown[i] || context.FrameKeyDown(Keys[i]));
         state.Move(io.MousePos);
     }
 }

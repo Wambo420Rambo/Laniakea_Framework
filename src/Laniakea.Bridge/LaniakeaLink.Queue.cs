@@ -162,8 +162,22 @@ public sealed partial class LaniakeaLink
         _menuOpen = false;
         while (_outgoing.TryTake(out _)) { }
         if (!_connected) return;
-        _connected = false;
-        Say("The menu went away (closed, panic key or crash): every Get returns its fallback until it is back.");
-        Queue(CallbackKind.Lifecycle, () => Deliver(MenuLost));
+        lock (_queueGate)
+        {
+            for (var node = _callbacks.First; node is not null;)
+            {
+                var next = node.Next;
+                if (node.Value.Kind == CallbackKind.Press || node.Value.Kind == CallbackKind.Changed)
+                {
+                    Count(node.Value.Kind, -1);
+                    _callbacks.Remove(node);
+                }
+                node = next;
+            }
+            _pendingChanges.Clear();
+            Say("The menu went away (closed, panic key or crash): every Get returns its fallback until it is back.");
+            Queue(CallbackKind.Lifecycle, () => Deliver(MenuLost));
+            _connected = false;
+        }
     }
 }

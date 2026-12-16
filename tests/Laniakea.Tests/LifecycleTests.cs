@@ -90,6 +90,115 @@ public sealed class LifecycleTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_folder, "s.json")));
     }
 
+    [Fact]
+    public void Attached_startup_rejects_disposal_from_a_nonowner_thread()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var entered = new ManualResetEventSlim();
+        Exception? error = null;
+        var worker = new Thread(() =>
+        {
+            entered.Set();
+            error = Record.Exception(() => app.Dispose());
+        }) { IsBackground = true };
+        var completedDuringLoad = false;
+        app.Loaded += () =>
+        {
+            worker.Start();
+            if (entered.Wait(TimeSpan.FromSeconds(5)))
+                completedDuringLoad = worker.Join(TimeSpan.FromSeconds(1));
+        };
+
+        app.Attach(new FakeBackend());
+        // Always release the red implementation's worker on the owner thread.
+        app.Dispose();
+        Assert.True(worker.Join(TimeSpan.FromSeconds(5)));
+        entered.Dispose();
+        Assert.True(completedDuringLoad, "An off-owner Dispose waited for a host frame before Attach returned.");
+        Assert.IsType<InvalidOperationException>(error);
+    }
+
+    [Fact]
+    public void Attached_backend_still_closes_when_resource_release_throws()
+    {
+        var backend = new FakeBackend();
+        var finished = 0;
+        var shutdown = new ClosingBackend(backend,
+            () => throw new InvalidOperationException("texture disposal failed"),
+            () => finished++);
+
+        Assert.Throws<InvalidOperationException>(shutdown.Close);
+        shutdown.Close();
+        Assert.Equal(1, backend.Closes);
+        Assert.Equal(1, finished);
+    }
+
+    private sealed class RollbackBackend(bool failFonts = false) : ILaniakeaBackend
+    {
+        public readonly List<IntPtr> Destroyed = [];
+        public int Closed;
+        public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) => new(5);
+        public void DestroyTexture(IntPtr texture)
+        {
+            Destroyed.Add(texture);
+            if (Destroyed.Count == 1) throw new InvalidOperationException("first texture");
+        }
+        public bool RebuildFonts(Action addFonts) =>
+            failFonts ? throw new InvalidOperationException("original font startup") : true;
+        public void Close() => Closed++;
+    }
+
+    [Fact]
+    public void Texture_teardown_attempts_every_handle_and_detaches_after_a_destroy_error()
+    {
+        var context = new LaniakeaContext();
+        context.MakeCurrent();
+        var backend = new RollbackBackend();
+        try
+        {
+            Textures.Attach(backend);
+            context.Textures.ToRemove.Add(new IntPtr(3));
+            context.Textures.Loaded["resident"] = new(new IntPtr(4), Vector2.One, null);
+            context.Textures.CachedBytes = 4;
+            Assert.Equal("first texture", Assert.Throws<InvalidOperationException>(Textures.ReleaseAll).Message);
+            Assert.Equal([new IntPtr(3), new IntPtr(4)], backend.Destroyed);
+            Assert.Null(context.Textures.Backend);
+            Assert.Empty(context.Textures.ToRemove);
+            Assert.Empty(context.Textures.Loaded);
+            Assert.Equal(0, context.Textures.CachedBytes);
+            Textures.ReleaseAll();
+        }
+        finally { context.ReleaseCurrent(); }
+    }
+
+    [Fact]
+    public void Failed_attach_rolls_back_owned_textures_without_closing_the_hosts_backend()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var backend = new RollbackBackend(failFonts: true);
+        var path = Path.Combine(_folder, "startup.png");
+        using (var picture = new Image<Rgba32>(1, 1)) picture.SaveAsPng(path);
+        void LoadPicture()
+        {
+            Textures.Attach(backend);
+            Textures.TryGet(path, out _, out _);
+        }
+        app.Loaded += LoadPicture;
+
+        var failure = Assert.Throws<InvalidOperationException>(() => app.Attach(backend));
+        Assert.Equal("original font startup", failure.Message);
+        Assert.Equal([new IntPtr(5)], backend.Destroyed);
+        Assert.Empty(app.Setup.Context.Textures.Loaded);
+        Assert.Null(app.Setup.Context.Textures.Backend);
+        Assert.False(app.IsRunning);
+        Assert.Equal(0, backend.Closed);
+        app.Loaded -= LoadPicture;
+        var retry = new FakeBackend();
+        Assert.True(app.Attach(retry).IsRunning);
+        app.Dispose();
+        Assert.Equal(1, retry.Closes);
+    }
+
     public sealed class ReusedKeys
     {
         [Page("First")][Toggle(Hotkey = Key.F5)] public bool First;

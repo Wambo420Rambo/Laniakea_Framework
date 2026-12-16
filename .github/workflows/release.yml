@@ -12,8 +12,8 @@
 #      Workflow File:    release.yml
 #      Environment:      nuget
 #      Scopes:           Push new packages and package versions, pattern Laniakea*
-#   2. Optional: create the environment "nuget" (Settings > Environments) with
-#      yourself as required reviewer, so every publish waits for your click.
+#   2. Configure the environment "nuget" (Settings > Environments) with
+#      a required reviewer. The reviewer checks RELEASE-CHECKLIST.md before approval.
 # The publish job requests a one-hour API key with GitHub OIDC right before it
 # pushes; nothing long-lived is stored. The nuget.org username is public, so it
 # is set directly in the login step.
@@ -87,6 +87,14 @@ jobs:
           }
           Get-ChildItem packages
 
+      - name: Verify release gate contract
+        shell: pwsh
+        run: ./tests/release-gates-check.ps1
+
+      - name: Verify extracted Windows player ZIP and Bridge
+        shell: pwsh
+        run: ./tests/player-zip-bridge-smoke.ps1
+
       - name: Test release retry and mixed-payload safeguards
         shell: pwsh
         run: ./tests/release-package-check.ps1
@@ -133,7 +141,7 @@ jobs:
   publish:
     name: Publish to nuget.org and GitHub
     needs: [build, template]
-    if: github.ref_type == 'tag'   # a manual run only builds
+    if: github.event_name == 'push' && github.ref_type == 'tag'   # a manual run only builds, even if it targets a tag
     runs-on: ubuntu-latest
     environment: nuget
     permissions:

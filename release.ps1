@@ -82,6 +82,13 @@ Get-ChildItem $packages -Filter '*.nupkg' | ForEach-Object { Write-Host "  $($_.
 Get-ChildItem $packages -Filter '*.snupkg' | ForEach-Object { Write-Host "  $($_.Name)" }
 if (git status --porcelain) { throw 'Packing changed tracked files; the release commit is not what was packed.' }
 
+Step 'Verify the exact packed packages'
+$pwsh = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue
+if (!$pwsh) { throw 'PowerShell 7 (pwsh) is required to verify the packed packages before tagging.' }
+& $pwsh.Source -NoProfile -File "$root/tests/package-smoke.ps1" -PackageFeed $packages
+Check 'Exact package smoke'
+if (git status --porcelain) { throw 'Package verification changed tracked files; no tag was created.' }
+
 Step 'Tag'
 git tag -a "v$Version" -m "Laniakea UI $Version (local release)"; Check 'git tag'
 

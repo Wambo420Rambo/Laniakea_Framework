@@ -8,6 +8,7 @@ internal sealed class SearchResult(Page page, Section? section, Row? row, Lists.
     public Row? Row { get; } = row;
     public Lists.ListEntry? Item { get; } = item;
     public Row? List { get; } = list;
+    internal string? IndexedItemTitle { get; init; }
 
     internal bool SameTarget(SearchResult other) =>
         ReferenceEquals(Page, other.Page) && ReferenceEquals(Row, other.Row) &&
@@ -36,7 +37,7 @@ internal sealed class SearchResult(Page page, Section? section, Row? row, Lists.
     private string BuildLocation(Host.LaniakeaContext context)
     {
         var page = context.Tr(Page.Name);
-        if (Item is not null) return $"{page} · {Item.Title?.Get<string>() ?? Item.Fallback}";
+        if (Item is not null) return $"{page} · {IndexedItemTitle ?? Item.Fallback}";
         if (Row is null) return context.Tr(Page.Group ?? "Page");
         return Section is { Title.Length: > 0 } section ? $"{page} · {context.Tr(section.Title)}" : page;
     }
@@ -89,10 +90,11 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
                 _lists.Add((entry, source));
                 foreach (var item in source.ForSearch(row.Member))
                 {
-                    _items.Add((item, item.Title?.Get<string>()));
+                    var title = item.Title?.Get<string>();
+                    _items.Add((item, title));
                     foreach (var child in item.Rows)
                         if (child.Member is not null && child.Label.Length > 0)
-                            _entries.Add(new SearchResult(page, section, child, item, row));
+                            _entries.Add(new SearchResult(page, section, child, item, row) { IndexedItemTitle = title });
                 }
             }
         }
@@ -156,7 +158,7 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
     {
         var score = Match(app.Tr(entry.Title), query) * 2;
         if (score == 0 && entry.Item is { } item)
-            score = Match(item.Title?.Get<string>() ?? item.Fallback, query);
+            score = Match(entry.IndexedItemTitle ?? item.Fallback, query);
         if (score == 0 && entry.Section is { } section)
             score = Match(app.Tr(section.Title), query);
         if (score == 0 && entry.Row?.Description is { } description && query.Length >= 3)

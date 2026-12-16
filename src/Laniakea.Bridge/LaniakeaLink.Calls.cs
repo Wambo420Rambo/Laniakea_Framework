@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 
 namespace Laniakea.Bridge;
@@ -111,22 +112,27 @@ public sealed partial class LaniakeaLink
     }
 
     /// <summary>
-    /// Runs the callbacks that arrived since the last call, on this thread. Call
-    /// it every frame from the game's update loop. A callback that throws is
+    /// Runs a batch of at most 256 waiting callbacks on this thread. Each poll
+    /// starts at least one callback if work is queued, then yields once about
+    /// 4 ms have elapsed; a running callback is never preempted. Call every frame
+    /// from the game's update loop. A callback that throws is
     /// reported to <see cref="CallbackFailed"/> and never breaks the poll loop.
     /// A setting that changed several times since the last call is reported once,
     /// with its newest value. At most 10,000 callbacks wait between calls; past that
     /// log lines are dropped first, then the oldest button presses, then the oldest
     /// changes. If only connection and visibility transitions remain, the oldest
     /// transitions go first, keeping the latest state. The next call says how
-    /// many were dropped to <see cref="Log"/>.
+    /// many were dropped to <see cref="Log"/>. Pending (not already running) button and change callbacks from a disconnected menu are discarded.
     /// </summary>
     public void Poll()
     {
+        var started = Stopwatch.GetTimestamp();
         var dropped = Interlocked.Exchange(ref _droppedCallbacks, 0);
         if (dropped > 0)
             Deliver(Log, $"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses, changes and connection or visibility events) were dropped.");
-        while (NextCallback() is { } callback) RunCallback(callback);
+        for (var i = 0; i < 256 && (i == 0 || Stopwatch.GetTimestamp() - started < Stopwatch.Frequency / 250)
+             && NextCallback() is { } callback; i++)
+            RunCallback(callback);
     }
 
     // One callback; one that throws goes to CallbackFailed and never breaks the poll loop.

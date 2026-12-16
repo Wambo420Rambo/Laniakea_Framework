@@ -110,6 +110,33 @@ public sealed class ShareCodeTests : IDisposable
     }
 
     [Fact]
+    public void Versioned_clipboard_preview_and_apply_migrate_older_json_and_refuse_newer_json()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = "Versioned clipboard", SettingsVersion = 2,
+            OnMigrate = (document, from) =>
+            {
+                Assert.Equal(1, from);
+                var settings = document["settings"]!.AsObject();
+                settings["Fov"] = settings["OldFov"]!.DeepClone();
+                return document;
+            },
+        });
+
+        const string oldConfig = """{"version":1,"settings":{"OldFov":90}}""";
+        Assert.Equal(["Fov"], app.Config.Preview(oldConfig));
+        Assert.Equal(42, app.Settings.Fov);
+        Assert.True(app.Config.FromCode(oldConfig).Applied);
+        Assert.Equal(90, app.Settings.Fov);
+
+        const string newerConfig = """{"version":3,"settings":{"Fov":5}}""";
+        Assert.Empty(app.Config.Preview(newerConfig));
+        Assert.False(app.Config.FromCode(newerConfig).Applied);
+        Assert.Equal(90, app.Settings.Fov);
+    }
+
+    [Fact]
     public void A_huge_unpacked_code_is_refused()
     {
         var json = new JsonObject { ["Name"] = new string('a', 2 * 1024 * 1024) };

@@ -42,4 +42,10 @@ internal static class Rules
         "{0} doesn't pass [CallerLineNumber] and [CallerFilePath] to ControlAttribute, so its rows can appear out of order",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
         description: "Rows are ordered by the line and file the compiler fills in. A custom control attribute's constructor needs [CallerLineNumber] int line = 0, [CallerFilePath] string file = \"\" and passes both to the base constructor.");
+
+    public static readonly DiagnosticDescriptor SettingsRoot = new(
+        "LUI007", "Settings root cannot be generated for trimming or Native AOT",
+        "Laniakea cannot generate a description for settings root '{0}'; use a public or internal non-generic class (and public or internal containing types)",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
+        description: "Trimmed or Native AOT apps cannot use the reflection fallback for an unnameable or generic settings root. A non-generic class may still inherit from a closed generic base.");
 }

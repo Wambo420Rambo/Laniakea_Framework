@@ -133,12 +133,8 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject document || document["settings"] is not JsonObject)
-                return "That isn't a config.";
-            if (Migration.NewerSchema(document, Version) is { } problem) return problem;
-            document = Upgrade(document);
-            if (document["settings"] is not JsonObject settings)
-                return "That isn't a config.";
+            if (JsonNode.Parse(text) is not JsonObject document) return "That isn't a config.";
+            if (Migration.ReadConfigSettings(document, Version, Migrate, out var settings) is { } problem) return problem;
             var read = SettingsJson.Read(rows(), settings);
             changes?.CheckAndSettle(ChangeReason.Config);
             return read > 0 ? null : "Nothing in it matches these settings.";
@@ -148,9 +144,6 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
             return "That isn't a config.";
         }
     }
-
-    // A config from an older SettingsVersion goes through the developer's OnMigrate first.
-    private JsonObject Upgrade(JsonObject document) => Migration.Upgrade(document, Version, Migrate)!;
 
     private JsonObject Document() => new() { ["version"] = Version, ["settings"] = SettingsJson.Write(rows()) };
 

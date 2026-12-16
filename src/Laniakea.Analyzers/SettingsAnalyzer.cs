@@ -3,6 +3,8 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
+using Laniakea.Analyzers.Shapes;
 
 namespace Laniakea.Analyzers;
 
@@ -16,7 +18,7 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(Rules.Condition, Rules.OnChange, Rules.OptionsOf, Rules.ItemsFrom, Rules.TitleFrom, Rules.CallerInfo);
+        ImmutableArray.Create(Rules.Condition, Rules.OnChange, Rules.OptionsOf, Rules.ItemsFrom, Rules.TitleFrom, Rules.CallerInfo, Rules.SettingsRoot);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -30,7 +32,34 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
             var types = new LaniakeaTypes(start.Compilation, control);
             start.RegisterSymbolAction(symbol => Member(symbol, types), SymbolKind.Field, SymbolKind.Property, SymbolKind.Method);
             start.RegisterSymbolAction(symbol => CallerInfo.Check(symbol, types), SymbolKind.NamedType);
+            if (PublishWithoutFallback(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions)
+                && start.Compilation.GetTypeByMetadataName("Laniakea.LaniakeaMenu") is { } menu
+                && ShapeContext.For(start.Compilation) is { } shapes)
+                start.RegisterOperationAction(op => CheckSettingsRoot(op, menu, shapes), OperationKind.Invocation);
         });
+    }
+
+    private static bool PublishWithoutFallback(AnalyzerConfigOptions options) =>
+        Enabled(options, "PublishTrimmed") || Enabled(options, "PublishAot");
+
+    private static bool Enabled(AnalyzerConfigOptions options, string property) =>
+        options.TryGetValue("build_property." + property, out var value)
+        && string.Equals(value, "true", System.StringComparison.OrdinalIgnoreCase);
+
+    private static void CheckSettingsRoot(OperationAnalysisContext context, INamedTypeSymbol menu, ShapeContext shapes)
+    {
+        if (context.Operation is not IInvocationOperation { TargetMethod: { } method }
+            || method.Name is not ("Create" or "Run")
+            || !SymbolEqualityComparer.Default.Equals(method.ContainingType, menu)
+            || method.TypeArguments.Length != 1
+            || method.TypeArguments[0] is not INamedTypeSymbol root
+            || root.TypeKind != TypeKind.Class
+            || (!root.IsGenericType && (shapes.CanName(root)
+                || !SymbolEqualityComparer.Default.Equals(root.ContainingAssembly, shapes.Compilation.Assembly))))
+            return;
+
+        context.ReportDiagnostic(Diagnostic.Create(Rules.SettingsRoot, context.Operation.Syntax.GetLocation(),
+            root.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)));
     }
 
     private static void Member(SymbolAnalysisContext context, LaniakeaTypes types)

@@ -20,6 +20,8 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
 {
     /// <summary>The stable id new codes carry (the identity's, or one from the title).</summary>
     public string AppId { get; } = appId;
+    public int Version { get; init; } = 1;
+    public Func<JsonObject, int, JsonObject>? Migrate { get; init; }
 
     public string ToCode(bool includeKeys)
     {
@@ -41,11 +43,8 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         if (trimmed.Length > ShareCode.MaxCodeLength) return "That config is too long (over 64 KB).";
         try
         {
-            if (JsonNode.Parse(trimmed) is not JsonObject { } document || document["settings"] is not JsonObject found)
-                return "That isn't a config.";
-            document.Remove("settings");
-            settings = found;
-            return null;
+            if (JsonNode.Parse(trimmed) is not JsonObject document) return "That isn't a config.";
+            return Migration.ReadConfigSettings(document, Version, Migrate, out settings);
         }
         catch (JsonException)
         {

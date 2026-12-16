@@ -366,6 +366,7 @@ Laniakea.LaniakeaApp<TSettings>.Dispose() -> System.Void
 Laniakea.LaniakeaApp<TSettings>.EnableIf<TValue>(System.Linq.Expressions.Expression<System.Func<TSettings, TValue>> setting, System.Func<TSettings, System.Boolean> condition) -> System.Void
 Laniakea.LaniakeaApp<TSettings>.Error : System.Exception { get; }
 Laniakea.LaniakeaApp<TSettings>.IsRunning : System.Boolean { get; }
+Laniakea.LaniakeaApp<TSettings>.KeyboardNavigation : System.Boolean { get; set; }
 Laniakea.LaniakeaApp<TSettings>.Log : Laniakea.LaniakeaLog { get; }
 Laniakea.LaniakeaApp<TSettings>.NotificationCorner : Laniakea.ScreenCorner { get; set; }
 Laniakea.LaniakeaApp<TSettings>.OpenBridge(System.String name) -> Laniakea.LaniakeaBridge
@@ -446,6 +447,7 @@ Laniakea.LaniakeaOptions.FlipModelSwapChain : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.Fonts : Laniakea.FontFiles { get; init; }
 Laniakea.LaniakeaOptions.Glyphs : Laniakea.Glyphs { get; init; }
 Laniakea.LaniakeaOptions.Identity : Laniakea.RuntimeIdentity { get; init; }
+Laniakea.LaniakeaOptions.KeyboardNavigation : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.KeysOnlyWhenTargetFocused : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.LiveScale : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.LogFile : System.String { get; init; }

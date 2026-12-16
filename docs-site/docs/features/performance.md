@@ -142,6 +142,10 @@ To try this without publishing, put this in the app's project file:
 </ItemGroup>
 ```
 
+When you build with trimming or Native AOT, warning LUI007 points to direct
+menu calls whose settings root is generic or cannot be named by the generator.
+The warning does not cover every unsupported saved member type.
+
 What still needs the fallback:
 
 | Needs reflection | Instead |

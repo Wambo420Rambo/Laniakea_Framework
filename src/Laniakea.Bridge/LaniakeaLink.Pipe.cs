@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -63,6 +62,9 @@ public sealed partial class LaniakeaLink
         return process.Id;
     }
 
+    private const int StartupTimeoutMilliseconds = 10_000;
+    private enum StartupPhase { Hello, Settings, Ready }
+
     private void Talk(NamedPipeClientStream pipe)
     {
         var lines = new LineFramer();
@@ -80,14 +82,30 @@ public sealed partial class LaniakeaLink
         {
             // Bytes are framed into whole lines before decoding (UTF-8 safe); a line
             // over LineFramer.MaxLineBytes throws and the connection is dropped.
-            int read;
-            while (!_stop.IsCancellationRequested && (read = pipe.Read(buffer, 0, buffer.Length)) > 0)
+            using var startup = CancellationTokenSource.CreateLinkedTokenSource(talking.Token);
+            startup.CancelAfter(StartupTimeoutMilliseconds);
+            var phase = StartupPhase.Hello;
+            while (!_stop.IsCancellationRequested)
             {
+                int read;
+                try
+                {
+                    read = phase == StartupPhase.Ready
+                        ? pipe.Read(buffer, 0, buffer.Length)
+                        : pipe.ReadAsync(buffer, 0, buffer.Length, startup.Token).GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException) when (startup.IsCancellationRequested && !talking.IsCancellationRequested)
+                {
+                    _problem = "The menu did not finish bridge startup. Restart the menu and game.";
+                    Warn("startup-timeout", _problem);
+                    return;
+                }
+                if (read == 0) break;
                 lines.Append(buffer, read);
                 while (lines.TryTake(out var line))
                 {
                     Traffic("←", line);
-                    if (!Receive(Wire.Split(line))) return; // refused: drop the connection, try again later
+                    if (!Receive(Wire.Split(line), ref phase)) return; // refused: drop the connection, try again later
                 }
             }
         }
@@ -126,72 +144,5 @@ public sealed partial class LaniakeaLink
         {
             // Cancelled, or the pipe broke: the reader notices too.
         }
-    }
-
-    // One line from the menu. False: the menu speaks another protocol, so the connection is dropped.
-    private bool Receive(List<string> fields)
-    {
-        switch (fields.At(0))
-        {
-            case Wire.Hello:
-                if (!Wire.TryVersion(fields.At(1), out var menuVersion))
-                {
-                    _problem = "The menu didn't start the bridge correctly. Restart the menu and game.";
-                    Warn("bad-hello", "This link refused the menu: invalid bridge hello.");
-                    return false;
-                }
-                if (!Wire.MatchesVersion(menuVersion))
-                {
-                    _problem = Wire.VersionMismatchMessage;
-                    Warn("version:" + menuVersion, $"This link refused the menu: menu protocol {menuVersion}, game plugin expects protocol {Wire.Protocol}. " + _problem);
-                    return false;
-                }
-
-                // "ready" is what turns the features on.
-                _problem = null;
-                break;
-            case Wire.Ready:
-                int count;
-                lock (_gate)
-                {
-                    _warned.Clear();
-                    count = _values.Count;
-                }
-
-                _connected = true;
-                _saidWaiting = false;
-                Say($"Connected to the menu's bridge \"{_name}\" ({count} settings).");
-                _lastBeat = Environment.TickCount;
-                Queue(CallbackKind.Lifecycle, () => Deliver(MenuConnected));
-                if (_menuOpen) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, true));
-                break;
-            case Wire.Set:
-                var (name, value) = (fields.At(1), fields.At(2));
-                lock (_gate) _values[name] = value;
-                if (_connected) QueueChanged(name, value);
-                break;
-            case Wire.Press:
-                Action[] actions;
-                lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<Action>();
-                if (actions.Length == 0) Unhandled(fields.At(1));
-                foreach (var action in actions) QueuePress(action);
-                break;
-            case Wire.Menu:
-                var open = fields.At(1) == Wire.Open;
-                var changed = open != _menuOpen;
-                _menuOpen = open;
-                if (_connected && changed) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, open));
-                break;
-            case Wire.Refused:
-                var (refused, reason) = (fields.At(1), fields.At(2));
-                Warn("no:" + refused, $"Set(\"{refused}\"): the menu refused it: {reason}.");
-                break;
-            case Wire.Error:
-                _problem = fields.At(1);
-                Warn("refused:" + _problem, "The menu refused the connection: " + _problem);
-                return false;
-        }
-
-        return true;
     }
 }

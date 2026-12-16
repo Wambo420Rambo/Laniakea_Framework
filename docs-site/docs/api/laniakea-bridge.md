@@ -164,7 +164,10 @@ Runs `action` (inside `Poll`) when the menu's button
 
 #### `public void Poll()`
 
-Runs the callbacks that arrived since the last call, on this thread. Call
+Runs at most 256 queued callbacks on this thread. If work is queued, starts at
+least one callback, then yields once about 4 ms have elapsed. A running callback
+is never preempted. On disconnect, pending button and setting-change callbacks
+from that menu are discarded. Call
 it every frame from the game's update loop. A callback that throws is
 reported to `CallbackFailed` and never breaks the poll loop.
 A setting that changed several times since the last call is reported once,

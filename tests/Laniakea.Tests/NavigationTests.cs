@@ -13,12 +13,15 @@ public sealed class NavigationTests : IDisposable
     private readonly Host.LaniakeaContext _app = new();
     private readonly IntPtr _context = ImGui.CreateContext();
     private readonly Rect _box = new(25, 30, 200, 36);
-    private readonly Interaction _input = new(Key.Insert, Key.End);
+    private readonly Interaction _input;
     private static ImGuiIOPtr Io => ImGui.GetIO();
 
     public NavigationTests()
     {
+        _app.KeyboardNavigationRequested = true;
+        _app.CaptureKeyboardNavigation();
         _app.MakeCurrent();
+        _input = new Interaction(Key.Insert, Key.End, _app);
         ImGui.SetCurrentContext(_context);
         var io = Io;
         io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard | ImGuiConfigFlags.NavEnableGamepad;

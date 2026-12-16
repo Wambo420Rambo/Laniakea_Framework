@@ -70,7 +70,7 @@ internal sealed partial class MenuRuntime
             if (row.Member!.Get() is Bind bind)
             {
                 bind.Owner = Context;
-                bind.Tick(_keysLive && Context.IsKeyDown(bind.Key));
+                bind.Tick(_keysLive && Context.FrameKeyDown(bind.Key));
             }
     }
 
@@ -80,7 +80,7 @@ internal sealed partial class MenuRuntime
         foreach (var row in _hotkeyRows)
         {
             var hotkey = row.Hotkey!;
-            if (!hotkey.Pressed(_keysLive && hotkey.Accepts(hotkey.Key) && Context.IsKeyDown(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
+            if (!hotkey.Pressed(_keysLive && hotkey.Accepts(hotkey.Key) && Context.FrameKeyDown(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
 
             if (row.Control is ButtonControl)
             {
@@ -132,7 +132,7 @@ internal sealed partial class MenuRuntime
         if (_pages?.Configs is not { } list || list.Hotkeys.Count == 0 || Context.BindsPaused) return;
         foreach (var (name, key) in list.Hotkeys)
         {
-            var down = _keysLive && !_interaction.IsReserved(key) && Context.IsKeyDown(key);
+            var down = _keysLive && !_interaction.IsReserved(key) && Context.FrameKeyDown(key);
             if (down == list.KeysDown.GetValueOrDefault(name)) continue;
             list.KeysDown[name] = down;
             if (!down) continue;

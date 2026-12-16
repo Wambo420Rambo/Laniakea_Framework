@@ -160,6 +160,21 @@ internal sealed partial class LaniakeaContext
     /// <summary>Reads a key's state for binds: the global key state (Windows). Tests put a fake keyboard here.</summary>
     public Func<Key, bool> IsKeyDown = Input.Keyboard.IsDown;
 
+    // Render-thread only. The first GetAsyncKeyState read consumes a short tap;
+    // all consumers in this frame must observe that same sampled value.
+    private readonly byte[] _frameKeys = new byte[256];
+
+    internal void BeginKeyFrame() => Array.Clear(_frameKeys);
+
+    internal bool FrameKeyDown(Key key)
+    {
+        var index = (int)key;
+        if ((uint)index >= _frameKeys.Length) return IsKeyDown(key);
+        ref var state = ref _frameKeys[index];
+        if (state == 0) state = IsKeyDown(key) ? (byte)2 : (byte)1;
+        return state == 2;
+    }
+
     /// <summary>The app's <c>ButtonPressed</c>, raised before a button's method runs.</summary>
     public Action<ButtonPress>? ButtonPressed;
     internal LaniakeaBridge? Bridge { get; set; }

@@ -59,11 +59,15 @@ internal sealed partial class Dx11Device : IDisposable
     public Dx11Device(IntPtr window, int width, int height, DriverType driverType, bool flip = false)
     {
         Driver = driverType;
-        D3D11.D3D11CreateDevice(null, driverType, DeviceCreationFlags.None,
+        using var construction = new DeviceConstruction();
+        var result = D3D11.D3D11CreateDevice(null, driverType, DeviceCreationFlags.None,
             [FeatureLevel.Level_11_0, FeatureLevel.Level_10_1, FeatureLevel.Level_10_0],
-            out ID3D11Device device, out ID3D11DeviceContext context).CheckError();
-        Device = device;
-        Context = context;
+            out ID3D11Device device, out ID3D11DeviceContext context);
+        if (device is not null) construction.Own(device);
+        if (context is not null) construction.Own(context);
+        result.CheckError();
+        Device = device!;
+        Context = context!;
 
         using var dxgiDevice = Device.QueryInterface<IDXGIDevice>();
         using var adapter = dxgiDevice.GetParent<IDXGIAdapter>();
@@ -71,7 +75,10 @@ internal sealed partial class Dx11Device : IDisposable
         if (flip)
         {
             (_swapChain, _composition) = CreateComposition(dxgiDevice, factory, window, width, height);
+            construction.Own(_swapChain);
+            construction.Own(_composition);
             CreateTarget();
+            construction.Complete();
             return;
         }
 
@@ -85,8 +92,10 @@ internal sealed partial class Dx11Device : IDisposable
             SwapEffect = SwapEffect.Discard,
             BufferUsage = Usage.RenderTargetOutput,
         });
+        construction.Own(_swapChain);
         factory.MakeWindowAssociation(window, WindowAssociationFlags.IgnoreAll);
         CreateTarget();
+        construction.Complete();
     }
 
     public ID3D11Device Device { get; }

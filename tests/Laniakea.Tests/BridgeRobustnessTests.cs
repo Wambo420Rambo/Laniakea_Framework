@@ -512,8 +512,8 @@ public sealed class BridgeRobustnessTests : IDisposable
     }
 
     // F4: a game that doesn't Poll (a loading screen) while the menu connects, floods
-    // changes and goes away must still get MenuConnected and MenuLost, and each
-    // setting's newest value, even past the 10,000-callback limit.
+    // changes and goes away must still get MenuConnected and MenuLost. Poll in
+    // batches to observe the newest value before disconnect.
     [Fact]
     public void A_game_that_pauses_Poll_still_gets_the_lifecycle_and_the_newest_values()
     {
@@ -548,12 +548,19 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.True(steady >= 40, "the game never settled on the menu's last value");
 
+        // While connected, bounded polls still deliver the latest coalesced value.
+        for (var i = 0; i < 50 && !events.Contains("Fov=555"); i++) link.Poll();
+
         app.Dispose(); // the menu goes: MenuLost
         deadline = Environment.TickCount64 + 10_000;
         while (link.Connected && Environment.TickCount64 < deadline) Thread.Sleep(5);
         Assert.False(link.Connected);
 
-        link.Poll();
+        while (!events.Contains("lost") && Environment.TickCount64 < deadline)
+        {
+            link.Poll();
+            Thread.Sleep(5);
+        }
 
         Assert.Equal("connected", events.First(e => e is "connected" or "lost"));
         Assert.Equal("lost", events.Last(e => e is "connected" or "lost"));
@@ -597,7 +604,7 @@ public sealed class BridgeRobustnessTests : IDisposable
             Assert.DoesNotContain(bridge.Name, bridge.DiagnosticSummary);
             Assert.Contains("Dropped actions", bridge.DiagnosticSummary);
         }
-        Until(() => !bridge.Connected, frame);
+        Until(() => !bridge.Connected && events.Contains("down"), frame);
         Assert.Equal(["up", "down"], events);
         Assert.Equal("Disconnected", bridge.Status);
     }

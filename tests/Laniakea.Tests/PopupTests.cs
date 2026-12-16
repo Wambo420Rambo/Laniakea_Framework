@@ -13,11 +13,16 @@ public sealed class PopupTests : IDisposable
     public enum Many { None = 0, A = 1, B = 2, C = 4, D = 8, E = 16, F = 32 }
 
     private readonly IntPtr _context;
-    private readonly Interaction _interaction = new(Key.Insert, Key.End);
+    private readonly Host.LaniakeaContext _app = new();
+    private readonly Interaction _interaction;
     private readonly Theme _theme = new();
 
     public PopupTests()
     {
+        _app.KeyboardNavigationRequested = true;
+        _app.CaptureKeyboardNavigation();
+        _app.MakeCurrent();
+        _interaction = new Interaction(Key.Insert, Key.End, _app);
         _context = ImGui.CreateContext();
         ImGui.SetCurrentContext(_context);
         var io = ImGui.GetIO();
@@ -27,7 +32,11 @@ public sealed class PopupTests : IDisposable
         Fonts.UseBuiltIn();
     }
 
-    public void Dispose() => ImGui.DestroyContext(_context);
+    public void Dispose()
+    {
+        _app.ReleaseCurrent();
+        ImGui.DestroyContext(_context);
+    }
 
     private void Frame(Action draw)
     {

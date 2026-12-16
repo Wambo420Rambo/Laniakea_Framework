@@ -1,0 +1,133 @@
+using System.IO.Pipes;
+using Laniakea.Bridge;
+
+namespace Laniakea.Tests;
+
+public class BridgeGameTickTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Game_tick_does_not_run_an_entire_backlog_or_work_from_lost_menu(bool disconnect)
+    {
+        var name = $"GameTick-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        var writer = new StreamWriter(server, leaveOpen: true);
+        var presses = 0;
+        var lost = 0;
+        using var handler = link.On("CenterPlayer", () => presses++);
+        link.MenuLost += () => lost++;
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+        for (var i = 0; i < 2048; i++) await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
+        await writer.FlushAsync(token);
+        Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
+
+        if (disconnect)
+        {
+            server.Dispose();
+            Assert.True(SpinWait.SpinUntil(() => !link.Connected, TimeSpan.FromSeconds(5)));
+            Assert.True(SpinWait.SpinUntil(() => { link.Poll(); return lost == 1; }, TimeSpan.FromSeconds(5)));
+            Assert.Equal(0, presses);
+        }
+        else
+        {
+            link.Poll();
+            Assert.InRange(presses, 1, 256);
+            for (var i = 0; i < 32 && presses < 2048; i++) link.Poll();
+            Assert.Equal(2048, presses);
+        }
+    }
+
+    [Fact]
+    public async Task Game_tick_yields_after_a_slow_handler_without_preempting_it()
+    {
+        var name = $"SlowHandler-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        var writer = new StreamWriter(server, leaveOpen: true);
+        var connected = false;
+        link.MenuConnected += () => connected = true;
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+        await writer.FlushAsync(token);
+        Assert.True(SpinWait.SpinUntil(() => { link.Poll(); return connected; }, TimeSpan.FromSeconds(5)));
+        var calls = 0;
+        using var handler = link.On("CenterPlayer", () =>
+        {
+            if (++calls != 1) return;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 12) Thread.SpinWait(32);
+        });
+        await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
+        await writer.FlushAsync(token);
+        Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
+        link.Poll();
+        Assert.Equal(1, calls);
+        link.Poll();
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task An_early_press_during_initial_settings_is_discarded_without_losing_the_menu()
+    {
+        var name = $"InitialSettings-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        var writer = new StreamWriter(server, leaveOpen: true);
+        var received = 0;
+        using var handler = link.On("CenterPlayer", () => received++);
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "SpawnSpeed", "160"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Ready));
+        await writer.WriteLineAsync(Wire.Line(Wire.Press, "CenterPlayer"));
+        await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
+        await writer.FlushAsync(token);
+        Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
+        Assert.True(link.Connected);
+        Assert.Equal(160, link.Get("SpawnSpeed", 0));
+        link.Poll();
+        Assert.Equal(1, received);
+    }
+
+    [Fact]
+    public async Task Incomplete_startup_returns_to_waiting_for_a_menu()
+    {
+        var name = $"Startup-{Guid.NewGuid():N}";
+        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var link = LaniakeaLink.Connect(name);
+        var token = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+        using var reader = new StreamReader(server, leaveOpen: true);
+        Assert.StartsWith("hello", await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token));
+        var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
+        // The menu starts normally but never finishes loading its settings.
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        while (link.Problem is null && timer.Elapsed < TimeSpan.FromSeconds(13))
+            await Task.Delay(50, token);
+        Assert.False(link.Connected);
+        Assert.Contains("startup", link.Problem);
+    }
+}

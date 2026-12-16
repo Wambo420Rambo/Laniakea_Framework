@@ -38,11 +38,11 @@ public sealed partial class LaniakeaApp<TSettings>
     public LaniakeaFrame Attach(ILaniakeaBackend backend)
     {
         ArgumentNullException.ThrowIfNull(backend);
-        Begin();
+        Begin(attached: true);
         _errors.Attached = true;
+        MenuRuntime? runtime = null;
         try
         {
-            MenuRuntime? runtime = null;
             var closing = new ClosingBackend(backend, () => runtime?.Shutdown(), () =>
             {
                 Error ??= runtime?.Error;
@@ -57,15 +57,31 @@ public sealed partial class LaniakeaApp<TSettings>
         }
         catch
         {
-            Abandon();
+            try
+            {
+                if (runtime is not null) runtime.Shutdown();
+                else Rendering.Textures.ReleaseAll();
+            }
+            catch (Exception rollbackError)
+            {
+                // Preserve startup as the primary error, even if the host also
+                // throws while freeing one of the resources.
+                Log.Error("Attach rollback could not release all resources", rollbackError);
+            }
+            finally
+            {
+                // The caller still owns its backend. Never call Close or
+                // signal a completed app lifetime for a failed Attach.
+                Abandon();
+            }
             throw;
         }
     }
 
     // Start and Attach: one running menu per process and per title; settings read before the first frame.
-    private void Begin()
+    private void Begin(bool attached = false)
     {
-        _life.Begin();
+        _life.Begin(attached);
         _life.Thread = Thread.CurrentThread; // Loaded can dispose without waiting on its own startup.
         try
         {
@@ -155,7 +171,7 @@ public sealed partial class LaniakeaApp<TSettings>
             return;
         }
         // Only the host can supply another frame for an attached backend.
-        if (!onMenuThread && backend is ClosingBackend && IsRunning)
+        if (!onMenuThread && _life.IsAttached)
             throw new InvalidOperationException(
                 "Dispose an attached menu on its host render thread, or call Stop and keep drawing until Closed completes.");
 

@@ -44,7 +44,10 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var type = settings.GetType();
         Func<object>? createDefaults = Shapes.CanCreate(type) ? () => Shapes.Create(type) : null;
         var changes = new ChangeTracker(user.AllRows, createDefaults);
-        var sharing = new ConfigSharing(() => user.AllRows, options.AppId, changes);
+        var sharing = new ConfigSharing(() => user.AllRows, options.AppId, changes)
+        {
+            Version = options.SettingsVersion, Migrate = options.OnMigrate,
+        };
         if (!options.ConfigsPage && !options.ShowsThemePage)
         {
             var plain = new MenuSetup(user, null, skin, changes) { CreateDefaults = createDefaults, Sharing = sharing };

@@ -12,9 +12,10 @@ public sealed class KeyWatcher(Key key)
     private bool _wasDown = Keyboard.IsDown(key);
 
     /// <summary>Call once per frame. True only on the frame the key goes down.</summary>
-    public bool Pressed()
+    public bool Pressed() => Pressed(Keyboard.IsDown(key));
+
+    internal bool Pressed(bool down)
     {
-        var down = Keyboard.IsDown(key);
         var pressed = down && !_wasDown;
         _wasDown = down;
         return pressed;

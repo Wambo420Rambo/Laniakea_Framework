@@ -7,15 +7,15 @@ import BridgeExamples from '@site/src/components/BridgeExamples';
 
 export default function ShowcasePage() {
   return (
-    <Layout title="Showcase" description="A working copy of a Laniakea UI menu with every control, icon and built-in page.">
+    <Layout title="Showcase" description="An interactive browser preview of Laniakea UI controls and layouts.">
       <main className="container margin-vert--lg showcase-page">
         <h1>Showcase</h1>
         <p>
-          This is a working copy of a Laniakea UI menu, drawn in the browser with the
-          same colours and sizes. Every control, icon and built-in page is in it.
+          Try this browser preview of a Laniakea UI menu. It illustrates the
+          controls, icons and built-in pages, but does not reproduce native search behavior.
           Click through the sidebar, press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search,
-          <kbd>Insert</kbd> to hide and show the menu, and <kbd>F1</kbd> to flip ESP.
-          Below the menu is the C# that builds the page you have open.
+          <kbd>Insert</kbd> to hide and show the menu, and <kbd>F1</kbd> to toggle Enabled.
+          Below the menu are C# examples for the page you have open.
         </p>
         <p>
           Try the sample menus in{' '}

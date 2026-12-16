@@ -88,54 +88,6 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         return excluded;
     }
 
-    /// <summary>Gives <see cref="OverlayLoop"/> the real window, device and ImGui context.</summary>
-    private sealed class LoopHost(LaniakeaOverlay overlay) : IOverlayLoopHost
-    {
-        private readonly GamepadInput _gamepad = new();
-        public bool Closing => overlay._closing;
-
-        public void PumpMessages()
-        {
-            ImGui.SetCurrentContext(overlay._imgui);
-            var keyboardNavigation = overlay.Runtime.Context.CaptureKeyboardNavigation();
-            var io = ImGui.GetIO();
-            io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
-            overlay._input!.SetKeyboardNavigation(keyboardNavigation, io);
-            overlay._window!.RememberForeground();
-            overlay._window.PumpMessages();
-        }
-
-        public void RecoverDevice()
-        {
-            if (overlay._deviceLost) overlay.Recover();
-        }
-
-        public void ApplyFonts() => overlay.ApplyFonts();
-
-        public bool Follow() => overlay.Follow();
-
-        public void BeginFrame(float deltaSeconds)
-        {
-            ImGui.SetCurrentContext(overlay._imgui);
-            overlay._window!.SetClickable(overlay._input!.Update());
-            _gamepad.Update(overlay.Runtime.MenuVisible && Native.GetForegroundWindow() == overlay._window.Handle);
-            ImGui.GetIO().DeltaTime = deltaSeconds;
-            ImGui.NewFrame();
-        }
-
-        public void RenderFrame()
-        {
-            overlay.Runtime.Frame(keyboardPolicyCaptured: true);
-            ImGui.Render();
-        }
-
-        public bool IsFrameEmpty => ImGui.GetDrawData().TotalVtxCount == 0;
-
-        public bool DrawFrame() => overlay.Draw(ImGui.GetDrawData());
-
-        public void Idle() => Thread.Sleep(OverlayLoop.IdleSleepMilliseconds);
-    }
-
     // Sits the window on the target's picture; false while there is none (minimized, not running).
     private bool Follow()
     {
