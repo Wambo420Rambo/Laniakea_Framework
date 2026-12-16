@@ -1,4 +1,5 @@
 using ImGuiNET;
+using Laniakea.Host;
 
 namespace Laniakea.Overlay;
 
@@ -17,7 +18,8 @@ internal sealed partial class LaniakeaOverlay
             var io = ImGui.GetIO();
             io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
             overlay._input!.SetKeyboardNavigation(keyboardNavigation, io);
-            overlay._window!.RememberForeground();
+            overlay._window!.SetNativeDialogOpen(PictureDialog.IsOpen);
+            overlay._window.RememberForeground();
             overlay._window.PumpMessages();
         }
 
@@ -30,8 +32,9 @@ internal sealed partial class LaniakeaOverlay
         public void BeginFrame(float deltaSeconds)
         {
             ImGui.SetCurrentContext(overlay._imgui);
-            overlay._window!.SetClickable(overlay._input!.Update());
-            _gamepad.Update(overlay.Runtime.MenuVisible && Native.GetForegroundWindow() == overlay._window.Handle);
+            var dialogOpen = overlay._window!.NativeDialogOpen;
+            overlay._window.SetClickable(!dialogOpen && overlay._input!.Update());
+            _gamepad.Update(!dialogOpen && overlay.Runtime.MenuVisible && Native.GetForegroundWindow() == overlay._window.Handle);
             ImGui.GetIO().DeltaTime = deltaSeconds;
             ImGui.NewFrame();
         }

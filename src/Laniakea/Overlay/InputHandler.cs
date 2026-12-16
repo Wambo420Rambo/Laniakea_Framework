@@ -43,6 +43,13 @@ internal sealed class InputHandler(IntPtr window, bool keyboardNavigation = fals
         return _mouse.Active || io.WantCaptureMouse;
     }
 
+    internal void SuspendForDialog()
+    {
+        var io = ImGui.GetIO();
+        _mouse.Cancel(io.AddMouseButtonEvent);
+        io.AddFocusEvent(false);
+    }
+
     /// <summary>True if the message was handled and Windows' default handling should be skipped.</summary>
     public bool Handle(uint message, UIntPtr wParam, IntPtr lParam)
     {

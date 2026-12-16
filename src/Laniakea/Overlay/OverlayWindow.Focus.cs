@@ -17,7 +17,7 @@ internal sealed partial class OverlayWindow
     /// </summary>
     public void RememberForeground()
     {
-        if (Handle == IntPtr.Zero) return;
+        if (_nativeDialogOpen || Handle == IntPtr.Zero) return;
         var front = GetForegroundWindow();
         if (front != IntPtr.Zero && front != Handle) _lastForeignForeground = front;
     }
@@ -28,7 +28,7 @@ internal sealed partial class OverlayWindow
     /// </summary>
     public void RestoreFocus()
     {
-        if (Handle == IntPtr.Zero || GetForegroundWindow() != Handle) return;
+        if (_nativeDialogOpen || Handle == IntPtr.Zero || GetForegroundWindow() != Handle) return;
         if (_lastForeignForeground == IntPtr.Zero || _lastForeignForeground == Handle
             || !IsWindow(_lastForeignForeground)) return;
         SetForegroundWindow(_lastForeignForeground);

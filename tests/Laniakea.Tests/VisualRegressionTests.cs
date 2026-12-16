@@ -47,6 +47,8 @@ internal sealed class WarpCanvas : ILaniakeaBackend, IDisposable
         _renderer = new Dx11Renderer(_device, _context);
     }
 
+    internal void UnbindRenderTarget() => _context.UnsetRenderTargets();
+
     public int Width { get; }
 
     public int Height { get; }
@@ -83,7 +85,7 @@ internal sealed class WarpCanvas : ILaniakeaBackend, IDisposable
     {
         _context.OMSetRenderTargets(_view);
         _context.ClearRenderTargetView(_view, new Color4(background.X, background.Y, background.Z, background.W));
-        _renderer.Render(ImGui.GetDrawData());
+        _renderer.Render(ImGui.GetDrawData(), _view);
         _context.CopyResource(_readback, _target);
 
         var pixels = new byte[Width * Height * 4];

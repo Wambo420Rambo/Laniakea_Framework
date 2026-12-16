@@ -62,13 +62,13 @@ internal sealed unsafe class Dx11Renderer : IDisposable
     }
 
     /// <summary>Draws this frame's ImGui draw data onto the bound render target.</summary>
-    public void Render(ImDrawDataPtr data)
+    public void Render(ImDrawDataPtr data, ID3D11RenderTargetView? output)
     {
         if (data.DisplaySize.X <= 0f || data.DisplaySize.Y <= 0f || data.TotalVtxCount == 0) return;
         EnsureBuffers(data.TotalVtxCount, data.TotalIdxCount);
         Upload(data);
         WriteProjection(data);
-        SetupRenderState(data);
+        SetupRenderState(data, output);
 
         var clip = data.DisplayPos;
         var indexOffset = 0;
@@ -84,7 +84,7 @@ internal sealed unsafe class Dx11Renderer : IDisposable
                 {
                     // ImGui's own "reset the render state" marker, or a callback a developer added with
                     // ImDrawList.AddCallback: it runs here, in order, and may change any state (F10).
-                    if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data);
+                    if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data, output);
                     else ((delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)command.UserCallback)(
                         commands.NativePtr, (ImDrawCmd*)commands.CmdBuffer.Data + i);
                     bound = IntPtr.Zero; // the callback may have bound another texture
@@ -117,8 +117,10 @@ internal sealed unsafe class Dx11Renderer : IDisposable
     internal static readonly IntPtr ResetRenderStateCallback = -8;
 
     // Viewport, buffers, shaders, blend, rasterizer and sampler: what every ImGui draw expects.
-    private void SetupRenderState(ImDrawDataPtr data)
+    private void SetupRenderState(ImDrawDataPtr data, ID3D11RenderTargetView? output)
     {
+        // A draw callback may rebind or unbind the output merger before the reset marker.
+        if (output is not null) _context.OMSetRenderTargets(output);
         _context.RSSetViewport(new Viewport(0f, 0f, data.DisplaySize.X, data.DisplaySize.Y, 0f, 1f));
         _context.IASetVertexBuffer(0, _vertices!, sizeof(ImDrawVert));
         _context.IASetIndexBuffer(_indices, Format.R16_UInt, 0);

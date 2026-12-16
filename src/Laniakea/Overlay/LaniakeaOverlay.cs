@@ -66,6 +66,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
         _input = new InputHandler(_window.Handle, keyboardNavigation);
         _window.Input = _input;
+        Runtime.Context.Dialog.Opening = () => _window?.SetNativeDialogOpen(true);
 
         try
         {
@@ -84,6 +85,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         }
         finally
         {
+            Runtime.Context.Dialog.Opening = null;
             Runtime.Shutdown(); // drop our cache and free its pictures before disposing the device
         }
     }

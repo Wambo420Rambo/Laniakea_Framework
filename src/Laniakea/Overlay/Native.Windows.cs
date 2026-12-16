@@ -8,9 +8,10 @@ internal static partial class Native
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
     public const uint WM_DPICHANGED = 0x02E0;
-    public const uint SWP_NOACTIVATE = 0x0010, SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOACTIVATE = 0x0010, SWP_NOZORDER = 0x0004, SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001;
     public const uint GW_OWNER = 4;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
     public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new(-4);
 
     [StructLayout(LayoutKind.Sequential)]

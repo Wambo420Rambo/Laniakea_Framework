@@ -18,7 +18,7 @@ internal sealed partial class LaniakeaOverlay
         try
         {
             _device!.Begin();
-            _renderer!.Render(data);
+            _renderer!.Render(data, _device.BackBuffer);
             _device.Present(vsync: true);
             _recovery.Presented();
             return true;

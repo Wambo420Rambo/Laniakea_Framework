@@ -31,7 +31,7 @@ internal sealed partial class OverlayWindow
 
     private IntPtr OnMessage(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam)
     {
-        if (Input?.Handle(message, wParam, lParam) == true) return IntPtr.Zero;
+        if (!_nativeDialogOpen && Input?.Handle(message, wParam, lParam) == true) return IntPtr.Zero;
         switch (message)
         {
             case WM_SIZE:
@@ -48,7 +48,7 @@ internal sealed partial class OverlayWindow
                 // Moved to a monitor with another scale: take the size Windows suggests.
                 var suggested = Marshal.PtrToStructure<NativeRect>(lParam);
                 SetWindowPos(window, HWND_TOPMOST, suggested.Left, suggested.Top, suggested.Right - suggested.Left,
-                    suggested.Bottom - suggested.Top, SWP_NOACTIVATE);
+                    suggested.Bottom - suggested.Top, PlacementFlags);
                 return IntPtr.Zero;
             case WM_DESTROY:
                 Handle = IntPtr.Zero;

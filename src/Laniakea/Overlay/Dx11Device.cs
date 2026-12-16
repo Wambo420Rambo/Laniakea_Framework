@@ -109,6 +109,7 @@ internal sealed partial class Dx11Device : IDisposable
     /// <summary>True once the GPU dropped the device (driver update or reset, GPU hang): it must be remade.</summary>
     public bool Lost => Device.DeviceRemovedReason.Failure;
     public ID3D11DeviceContext Context { get; }
+    internal ID3D11RenderTargetView? BackBuffer => _target;
 
     /// <summary>Matches the back buffer to the window's new size.</summary>
     public void Resize(int width, int height)
