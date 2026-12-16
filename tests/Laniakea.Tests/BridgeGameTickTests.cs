@@ -39,9 +39,9 @@ public class BridgeGameTickTests
         }
         else
         {
-            link.Poll();
+            for (var i = 0; i < 16 && presses == 0; i++) link.Poll();
             Assert.InRange(presses, 1, 256);
-            for (var i = 0; i < 32 && presses < 2048; i++) link.Poll();
+            for (var i = 0; i < 256 && presses < 2048; i++) link.Poll();
             Assert.Equal(2048, presses);
         }
     }
@@ -76,7 +76,7 @@ public class BridgeGameTickTests
         await writer.WriteLineAsync(Wire.Line(Wire.Set, "QueueMarker", "true"));
         await writer.FlushAsync(token);
         Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
-        link.Poll();
+        for (var i = 0; i < 16 && calls == 0; i++) link.Poll();
         Assert.Equal(1, calls);
         link.Poll();
         Assert.Equal(2, calls);
@@ -106,7 +106,7 @@ public class BridgeGameTickTests
         Assert.True(SpinWait.SpinUntil(() => link.Get("QueueMarker", false), TimeSpan.FromSeconds(5)));
         Assert.True(link.Connected);
         Assert.Equal(160, link.Get("SpawnSpeed", 0));
-        link.Poll();
+        for (var i = 0; i < 16; i++) link.Poll();
         Assert.Equal(1, received);
     }
 

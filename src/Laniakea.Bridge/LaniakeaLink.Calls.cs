@@ -122,7 +122,7 @@ public sealed partial class LaniakeaLink
     /// log lines are dropped first, then the oldest button presses, then the oldest
     /// changes. If only connection and visibility transitions remain, the oldest
     /// transitions go first, keeping the latest state. The next call says how
-    /// many were dropped to <see cref="Log"/>. Pending (not already running) button and change callbacks from a disconnected menu are discarded.
+    /// many were dropped to <see cref="Log"/>. Pending (not already dequeued) button and change callbacks from a disconnected menu are discarded.
     /// </summary>
     public void Poll()
     {
