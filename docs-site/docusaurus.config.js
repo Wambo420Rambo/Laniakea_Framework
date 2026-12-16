@@ -4,7 +4,7 @@ const laniakeaCode = require('./src/prism/laniakeaThemes');
 /** The Laniakea UI version these docs describe. Keep in step with Directory.Build.props. */
 const laniakeaVersion = '1.3.1';
 const stableVersion = require('node:fs').readFileSync(require('node:path').join(__dirname, 'stable-version.txt'), 'utf8').trim();
-const versionLabel = stableVersion === laniakeaVersion ? 'v' + stableVersion : 'NuGet ' + stableVersion + ' · Preview ' + laniakeaVersion;
+const versionLabel = stableVersion === laniakeaVersion ? 'v' + stableVersion : 'NuGet ' + stableVersion + ' · Docs v' + laniakeaVersion;
 
 /** The official repository. Keep in step with RepositoryUrl in Directory.Build.props. */
 const repositoryUrl = 'https://github.com/Wambo420Rambo/Laniakea_Framework';

@@ -82,7 +82,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `Load` | The settings file at start-up. |
 | `Reset` | Reset, or a right-click on a row's label. |
 | `Config` | A config that was loaded or imported. |
-| `Undo` | Ctrl+Z. Undo covers user changes and resets, plus config loads and imports in the 1.3.1 preview. See [Search, undo and reset](./search-undo-reset.md). |
+| `Undo` | Ctrl+Z. Undo covers user changes and resets, plus config loads and imports in 1.3.1. See [Search, undo and reset](./search-undo-reset.md). |
 | `Game` | The game, through the bridge (`link.Set`). See [Laniakea.Bridge](../bridge/overview.mdx#changing-settings-from-the-game). Not undone by Ctrl+Z. |
 
 A change that an `OnChange` method makes in reaction to another change gets
@@ -178,7 +178,7 @@ keep your code safe:
   and collections. Treat the shared result as read-only. The class needs a
   public parameterless constructor. For a live change inside a handler, use
   the event value.
-- In the 1.3.1 preview a running app with snapshot support publishes `Version`
+- In 1.3.1 a running app with snapshot support publishes `Version`
   with the completed frame. Read `Version` first, then `Snapshot()`. If a
   newer frame arrives between those calls, the next version check can cause
   an extra read. The current frame's pending changes appear at its end.

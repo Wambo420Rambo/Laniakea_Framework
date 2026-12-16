@@ -40,7 +40,7 @@ A `Set` that arrives after the final save waits for it, then is applied and
 saved on its own thread. The second app in the same process can start once
 `Closed` has completed.
 
-In the 1.3.1 preview, an exception in one event listener is reported and later
+In 1.3.1, an exception in one event listener is reported and later
 listeners still run. A failing button listener suppresses the local button
 method. A failing `EnableIf` condition disables its row. Avoid self-posting
 callbacks on shutdown. After 100 rounds the app reports and discards the

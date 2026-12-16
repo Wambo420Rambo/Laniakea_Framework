@@ -16,7 +16,7 @@ Use Node.js 22 (the same version as CI). `laniakeaVersion` in
 Publishing a release tag alone does not update the site's stable badge. Once
 the new packages are available on NuGet:
 
-1. Update `stable-version.txt` and check the package pins and preview labels
+1. Update `stable-version.txt` and check the package pins and version labels
    in Installation, Your first menu, and the rest of the site.
 2. Run `./tests/package-smoke.ps1 -PublicFeed` from the repository root and
    `npm run build` from `docs-site/`.

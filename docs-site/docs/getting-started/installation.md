@@ -26,9 +26,8 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
 The walkthrough below pins the published stable release, **1.3.0**. Use matching
-versions on both sides. The **1.3.1 preview** is a separate build from this
-checkout; it is not the package installed by the stable commands. To try it,
-follow [Try the preview](#try-the-preview-from-source). Preview-only APIs include
+versions on both sides. This checkout targets the **1.3.1 release**. To build it yourself, use this
+checkout and follow [Build from source](#build-131-from-source). APIs introduced in 1.3.1 include
 live language, notification corner and keyboard navigation setters.
 :::
 
@@ -50,7 +49,7 @@ cd MyMod
 You get a working overlay menu, a settings class, and a HUD panel. The project
 name becomes the namespace; open `Program.cs` to change the title of your menu.
 
-With the **1.3.1 preview template**, use **Settings → Input → Keyboard navigation**
+With the **1.3.1 template**, use **Settings → Input → Keyboard navigation**
 to turn general arrow-key and Tab navigation on or off while the menu is open.
 It starts off and remembers your choice with the generated app's default
 `AutoSave` configuration. Search, text entry, key capture and gamepad controls
@@ -90,7 +89,7 @@ template affects new projects only; it does not update package references in
 projects you already created. See the [releases](https://github.com/Wambo420Rambo/Laniakea_Framework/releases)
 for the available versions and changelogs.
 
-## Try the preview from source
+## Build 1.3.1 from source
 
 In PowerShell at the repository root, use the SDK pinned by `global.json`. Pack
 from one checkout into an empty feed so older local build outputs cannot mix in:
@@ -102,11 +101,11 @@ foreach ($project in @('src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniake
     if ($LASTEXITCODE -ne 0) { throw "Pack failed: $project" }
 }
 dotnet new install (Join-Path $feed 'Laniakea.Templates.1.3.1.nupkg')
-if ($LASTEXITCODE -ne 0) { throw 'Preview template installation failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'Source-built template installation failed.' }
 ```
 
 Outside the checkout, generate a fresh app with
-`dotnet new laniakea -n MyPreview --LaniakeaVersion 1.3.1`. Add the
+`dotnet new laniakea -n MySourceBuild --LaniakeaVersion 1.3.1`. Add the
 `nuget.config` shown below next to its project file, using the value of
 `$feed` for the package folder. Keep nuget.org or your normal dependency
 mirror enabled. If another enabled feed already offers 1.3.1, map the exact
@@ -155,7 +154,7 @@ enabled unless you have pre-staged the dependencies for an offline build.
 ```
 
 Run `dotnet run -c Release`. If another feed also contains this exact version,
-use [the source and cache precautions above](#try-the-preview-from-source).
+use [the source and cache precautions above](#build-131-from-source).
 
 ## When restore fails
 

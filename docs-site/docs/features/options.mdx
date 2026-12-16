@@ -81,7 +81,7 @@ is saved and wins, and "Reset theme" goes back to them.
 |---|---|---|---|
 | `UiScale` | `int` | `100` | The menu's size in percent, 50–200. The menu already grows with the screen's resolution and Windows' scaling. The Theme page's slider offers 80–150 %. |
 | `Notifications` | `bool` | `true` | `false`: only errors show. |
-| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). In the 1.3.1 preview, `menu.NotificationCorner` changes it while the menu runs. |
+| `NotificationCorner` | `ScreenCorner` | `BottomRight` | `TopLeft`, `TopRight`, `BottomLeft`, `BottomRight`, or `Custom` (the user drags the box while the menu is open). In 1.3.1, `menu.NotificationCorner` changes it while the menu runs. |
 | `NotificationSeconds` | `float` | `3.5` | How long each notification stays, 0.5–60. |
 | `Watermark` | `bool` | `false` | A small bar with the title, FPS and time. |
 
@@ -176,10 +176,10 @@ var options = new LaniakeaOptions
 
 - Each text is asked for once and remembered (up to 4096 texts, then the
   memory starts again), so a dictionary lookup is enough.
-- Keep translations short. In the 1.3.1 preview a page with one column uses
+- Keep translations short. In 1.3.1 a page with one column uses
   the available width. Long labels can be shortened visually. Hover for the
   full label, or find it with Ctrl+K. The options cog keeps its own space.
-- An exception falls back to the original text. The 1.3.1 preview logs the
+- An exception falls back to the original text. Laniakea 1.3.1 logs the
   first exception per translator.
 - Not translated: text you draw on the game (`draw.Text`, `Painter.TextAt`), text in a
   text box while it is typed, and Windows message boxes.
@@ -189,7 +189,7 @@ var options = new LaniakeaOptions
 
 ### Switching the language while the menu runs
 
-**Requires the 1.3.1 preview or later.** On NuGet 1.3.0, set `LaniakeaOptions.Translate`
+**Requires 1.3.1 or later.** On NuGet 1.3.0, set `LaniakeaOptions.Translate`
 at startup and recreate the menu to change the language.
 
 Set `menu.Translate` from any thread. The menu draws the new language from the
@@ -199,12 +199,12 @@ next frame, without a restart, and forgets the old translations:
 menu.Watch(s => s.Language, lang => menu.Translate = text => Lang.Translate(lang, text));
 ```
 
-For German dates and decimal separators in the preview, include
+For German dates and decimal separators in 1.3.1, include
 `["@culture"] = "de-DE"` in the dictionary. This affects the menu's calendar
 and number display. It leaves the host culture and saved data formats alone.
 A missing or invalid culture falls back to invariant formatting.
 
-The **1.3.1 preview template** includes this pattern as an option.
+The **1.3.1 template** includes this pattern as an option.
 After installing that template, run `dotnet new laniakea -n MyMenu --languageSwitch`.
 It adds an English/German selector and a starter dictionary for the sample.
 Add translations for your own labels and any additional pages you enable.

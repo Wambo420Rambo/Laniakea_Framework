@@ -63,7 +63,7 @@ dotnet add package Laniakea --version 1.3.0
 dotnet add package Laniakea.Bridge --version 1.3.0   # game side only
 ```
 
-The code in this branch may be newer than the stable packages. See [installation and preview builds](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) before mixing source and package examples.
+The code in this branch may be newer than the stable packages. See [installation and source builds](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) before mixing source and package examples.
 
 ## Quick start
 
