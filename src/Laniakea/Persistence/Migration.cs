@@ -22,8 +22,13 @@ internal static class Migration
         out JsonObject settings)
     {
         settings = [];
-        if (document["settings"] is not JsonObject) return "That isn't a config.";
+        // A custom migration can reshape a whole older document. Require an
+        // explicit supported legacy version before handing it a foreign shape;
+        // versionless/pasted JSON still needs the normal settings envelope.
+        var reshapingLegacy = migrate is not null && document["version"] is JsonValue value &&
+            value.TryGetValue<int>(out var from) && from > 0 && from < version;
         if (NewerSchema(document, version) is { } problem) return problem;
+        if (document["settings"] is not JsonObject && !reshapingLegacy) return "That isn't a config.";
         if (Upgrade(document, version, migrate)?["settings"] is not JsonObject upgraded) return "That isn't a config.";
         settings = upgraded;
         return null;
