@@ -19,6 +19,8 @@ public sealed class OverlayLoopTests
         public int Pumps, Recoveries, Fonts, Follows, Begins, Renders, Draws, Idles;
         public int Devices = 1; // the first device; RecoverDevice makes a new one after a loss
         public bool DeviceLost { get; set; }
+        public bool LoseDeviceInFollow { get; set; }
+        public bool LoseDeviceInFonts { get; set; }
         public int FailDraws { get; set; } = -1; // the first N draws fail, then drawing works again
         public readonly List<float> Deltas = [];
 
@@ -34,16 +36,25 @@ public sealed class OverlayLoopTests
             }
         }
 
-        public void ApplyFonts() => Fonts++;
+        public bool ApplyFonts()
+        {
+            Fonts++;
+            Assert.False(DeviceLost);
+            if (!LoseDeviceInFonts || Fonts != 1) return true;
+            DeviceLost = true;
+            return false;
+        }
 
         public bool Follow()
         {
             Follows++;
+            if (LoseDeviceInFollow && Follows == 1) DeviceLost = true;
             return Showing;
         }
 
         public void BeginFrame(float deltaSeconds)
         {
+            Assert.False(DeviceLost);
             Begins++;
             Deltas.Add(deltaSeconds);
         }
@@ -132,6 +143,33 @@ public sealed class OverlayLoopTests
         Assert.Equal(2, host.Devices); // one failure, one remake
         Assert.Equal(3, loop.Draws); // the three frames after the failed one
         Assert.False(host.DeviceLost);
+    }
+
+    [Fact]
+    public void A_resize_during_follow_recovers_before_the_same_frame_begins()
+    {
+        var host = new FakeHost { LoseDeviceInFollow = true };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(1);
+
+        Assert.Equal(2, host.Devices);
+        Assert.Equal(1, loop.Draws);
+    }
+
+    [Fact]
+    public void A_failed_font_upload_skips_the_frame_and_retries_after_recovery()
+    {
+        var host = new FakeHost { LoseDeviceInFonts = true };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(1);
+
+        Assert.Equal(2, host.Pumps);
+        Assert.Equal(2, host.Devices);
+        Assert.Equal(2, host.Fonts);
+        Assert.Equal(1, host.Begins);
+        Assert.Equal(1, loop.Draws);
     }
 
     [Fact]

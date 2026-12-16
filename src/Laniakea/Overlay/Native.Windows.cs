@@ -19,15 +19,17 @@ internal static partial class Native
         public int Left, Top, Right, Bottom;
     }
 
-    /// <summary>Per-monitor DPI (real pixels on every monitor), or the older system-wide call before Windows 10 1703.</summary>
-    public static void MakeDpiAware()
+    // The overlay owns a render thread, not the process. Do not change the DPI default
+    // of the app that loaded us, and do not depend on that app's default DPI mode.
+    public static IntPtr UsePerMonitorDpi()
     {
-        if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) SetProcessDPIAware();
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393)) return IntPtr.Zero;
+        var previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        return previous != IntPtr.Zero ? previous : SetThreadDpiAwarenessContext(new IntPtr(-3)); // per-monitor v1
     }
 
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool SetProcessDpiAwarenessContext(IntPtr context);
+    public static partial IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
     /// <summary>Calls <paramref name="callback"/> for each top-level window (return 1 to go on) with <paramref name="param"/>.</summary>
     [LibraryImport("user32.dll")]

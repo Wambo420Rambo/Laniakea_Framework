@@ -39,7 +39,16 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
     /// <summary>Opens the window and runs frames on this thread until the overlay is closed.</summary>
     public void Run()
     {
-        Native.MakeDpiAware();
+        var previousDpi = Native.UsePerMonitorDpi();
+        try { RunOnRenderThread(); }
+        finally
+        {
+            if (previousDpi != IntPtr.Zero) Native.SetThreadDpiAwarenessContext(previousDpi);
+        }
+    }
+
+    private void RunOnRenderThread()
+    {
         _window = new OverlayWindow(_options.Title, _options.EffectiveIdentity.WindowClassPrefix, _options.ShowInTaskbar, _options.FlipModelSwapChain);
         _window.Destroyed += () => _closing = true;
         _window.Faulted = error => Faults.Report(Runtime.Context.Faults, "Overlay window", error);
@@ -55,23 +64,28 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
         io.DisplaySize = new(_window.Width, _window.Height);
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
-        _renderer.UploadFonts(); // ImGui's own font until Laniakea UI's are in
         _input = new InputHandler(_window.Handle, keyboardNavigation);
         _window.Input = _input;
 
-        Runtime.Start();
-        Runtime.WatchFullscreen(Host.FullscreenWatch.WindowsSaysFullscreen);
-        _window.Following = Runtime.Target is not null;
-        // StartHidden must never take the keyboard, with or without a target.
-        // Only a menu that starts open may activate the overlay.
-        ShowOverlayWindow(_window, activate: Runtime.MenuVisible, _options.ExcludeFromCapture);
-        Runtime.VisibilityChanged += visible =>
+        try
         {
-            if (!visible) _window?.RestoreFocus(); // closing the menu gives the keyboard back, also without a target
-        };
-        Follow();
-        new OverlayLoop(new LoopHost(this), new StopwatchClock()).Run();
-        Runtime.Shutdown(); // free our pictures while the device still works
+            Runtime.Start();
+            Runtime.WatchFullscreen(Host.FullscreenWatch.WindowsSaysFullscreen);
+            _window.Following = Runtime.Target is not null;
+            // StartHidden must never take the keyboard, with or without a target.
+            // Only a menu that starts open may activate the overlay.
+            ShowOverlayWindow(_window, activate: Runtime.MenuVisible, _options.ExcludeFromCapture);
+            Runtime.VisibilityChanged += visible =>
+            {
+                if (!visible) _window?.RestoreFocus(); // closing the menu gives the keyboard back, also without a target
+            };
+            Follow();
+            new OverlayLoop(new LoopHost(this), new StopwatchClock()).Run();
+        }
+        finally
+        {
+            Runtime.Shutdown(); // drop our cache and free its pictures before disposing the device
+        }
     }
 
     /// <summary>
@@ -111,15 +125,24 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         return true;
     }
 
-    private unsafe void ApplyFonts()
+    private unsafe bool ApplyFonts()
     {
-        if (_pendingFonts is not { } addFonts) return;
+        if (_pendingFonts is not { } addFonts) return true;
         _pendingFonts = null;
         var io = ImGui.GetIO();
         io.Fonts.Clear();
         io.NativePtr->FontDefault = null;
         addFonts();
-        _renderer!.UploadFonts();
+        try
+        {
+            _renderer!.UploadFonts();
+            return true;
+        }
+        catch (SharpGen.Runtime.SharpGenException error) when (_device!.Lost)
+        {
+            _deviceFailure = error;
+            return false; // no ImGui frame until the replacement atlas reaches the replacement device
+        }
     }
 
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) => _renderer!.CreateTexture(rgba, width, height);
@@ -144,17 +167,22 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
     public void Dispose()
     {
         _closing = true;
-        _renderer?.Dispose();
-        _renderer = null;
-        if (_imgui != IntPtr.Zero)
+        if (_window is { } window) window.Input = null;
+        try
         {
-            ImGui.DestroyContext(_imgui);
-            _imgui = IntPtr.Zero;
+            try { DisposeGraphics(); }
+            finally
+            {
+                var imgui = _imgui;
+                _imgui = IntPtr.Zero;
+                if (imgui != IntPtr.Zero) ImGui.DestroyContext(imgui);
+            }
         }
-
-        _device?.Dispose();
-        _device = null;
-        _window?.Dispose();
-        _window = null;
+        finally
+        {
+            var windowToDestroy = _window;
+            _window = null;
+            windowToDestroy?.Dispose();
+        }
     }
 }

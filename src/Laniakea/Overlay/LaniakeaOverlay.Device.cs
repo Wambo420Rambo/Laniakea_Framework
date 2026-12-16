@@ -9,7 +9,7 @@ namespace Laniakea.Overlay;
 internal sealed partial class LaniakeaOverlay
 {
     private const int MaxRecoveriesInARow = 3;
-    private bool _deviceLost;
+    private Exception? _deviceFailure;
     private int _recoveries;
 
     // Draws and presents; true if the frame reached the screen.
@@ -23,25 +23,27 @@ internal sealed partial class LaniakeaOverlay
             _recoveries = 0;
             return true;
         }
-        catch (SharpGenException) when (_device!.Lost && _recoveries < MaxRecoveriesInARow)
+        catch (SharpGenException error) when (_device!.Lost)
         {
-            _deviceLost = true; // remade before the next frame
+            _deviceFailure = error; // remade before the next frame
             return false;
         }
     }
 
     private void ResizeDevice(int width, int height)
     {
+        if (_deviceFailure is not null) return; // the replacement uses the latest window size
         try
         {
             _device?.Resize(width, height);
         }
-        catch (Exception error) when (_device is not null && _recoveries < MaxRecoveriesInARow)
+        catch (Exception error) when (_device is not null)
         {
             // A lost device, or a resize that failed another way: either way the device is remade
             // before the next frame. Only the unexpected kind is worth an error report.
-            if (error is not SharpGenException || !_device.Lost) Faults.Report(Runtime.Context.Faults, "Overlay resize", error);
-            _deviceLost = true;
+            _deviceFailure = error;
+            if (error is not OutOfMemoryException && (error is not SharpGenException || !_device.Lost))
+                Faults.Report(Runtime.Context.Faults, "Overlay resize", error);
         }
     }
 
@@ -53,17 +55,30 @@ internal sealed partial class LaniakeaOverlay
     // A new device and renderer for the same window. Pictures load again on their next use; the fonts are rebuilt.
     private void Recover()
     {
-        _deviceLost = false;
+        if (_deviceFailure is not { } failure) return;
+        // Raise the original failure here, outside the Win32 callback that must swallow exceptions.
+        if (failure is OutOfMemoryException || _recoveries >= MaxRecoveriesInARow)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+        _deviceFailure = null;
         _recoveries++;
         Runtime.Context.MakeCurrent();
         Textures.ReleaseAll();
-        _renderer?.Dispose();
-        _device?.Dispose();
+        DisposeGraphics();
 
         _device = MakeDevice();
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
         Textures.Attach(this);
         Runtime.ReloadFonts();
-        Notifications.Show("The graphics driver reset; the overlay was restarted.", NoticeKind.Info);
+        Notifications.Show("The overlay graphics were reinitialized.", NoticeKind.Info);
+    }
+
+    private void DisposeGraphics()
+    {
+        var renderer = _renderer;
+        var device = _device;
+        _renderer = null;
+        _device = null;
+        try { renderer?.Dispose(); }
+        finally { device?.Dispose(); }
     }
 }
