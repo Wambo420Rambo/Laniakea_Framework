@@ -7,6 +7,9 @@ namespace Laniakea.Host;
 internal sealed partial class MenuRuntime
 {
     private bool _keysLive = true;
+    private bool _targetKeysWereAllowed = true;
+    private bool _pickerWasOpen;
+    private bool _pickerSuspendsKeys;
 
     /// <summary>Whether keys reach the menu now (the target or the menu is in front). For tests.</summary>
     internal bool KeysLive => _keysLive;
@@ -81,14 +84,22 @@ internal sealed partial class MenuRuntime
     private void UpdateTarget()
     {
         _fullscreen?.Update(Environment.TickCount64, Target is null || Target.InFront);
-        if (Target is not { } target) return;
-        target.Update(Environment.TickCount64);
-        if (target.KeysAllowed && !_keysLive)
+        Target?.Update(Environment.TickCount64);
+        var targetKeysAllowed = Target?.KeysAllowed ?? true;
+        var pickerOpen = PictureDialog.IsOpen;
+        var pickerJustClosed = _pickerWasOpen && !pickerOpen;
+
+        if (pickerJustClosed || (targetKeysAllowed && !_targetKeysWereAllowed && !pickerOpen))
         {
-            Input.Keyboard.ForgetTaps(); // presses while the game was in the back don't count
+            Input.Keyboard.ForgetTaps();
             Context.BeginKeyFrame();
         }
-        _keysLive = target.KeysAllowed;
+        // On the first frame back, sample held keys without firing. A key
+        // pressed just before the dialog closed is not a new game/menu press.
+        _pickerSuspendsKeys = pickerOpen || pickerJustClosed;
+        _pickerWasOpen = pickerOpen;
+        _targetKeysWereAllowed = targetKeysAllowed;
+        _keysLive = targetKeysAllowed && !_pickerSuspendsKeys;
         Context.KeysAllowed = _keysLive; // Hold binds read the key state themselves, from any thread
     }
 

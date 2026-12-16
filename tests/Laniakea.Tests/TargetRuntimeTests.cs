@@ -13,6 +13,7 @@ public sealed class TargetRuntimeTests : IDisposable
     private sealed class Sample
     {
         [Toggle] public bool On;
+        [Toggle(Hotkey = Key.F1)] public bool HotkeyValue;
         [Keybind] public Bind Aim = new(Key.Mouse5, BindMode.Hold);
         [Keybind] public Bind Esp = new(Key.F2, BindMode.Toggle);
         [Keybind] public Bind Always = new(Key.F3, BindMode.Always);
@@ -73,6 +74,83 @@ public sealed class TargetRuntimeTests : IDisposable
     private static MenuRuntime Runtime(LaniakeaApp<Sample> app) => app.Runtime!;
 
     private static bool KeysLive(MenuRuntime runtime) => runtime.KeysLive;
+
+    [Fact]
+    public void An_open_picker_freezes_regular_keys_and_does_not_replay_held_shortcuts()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new()
+        {
+            AutoSave = false, ConfigsFolder = _folder, ConfigsPage = true,
+            BindsWhileMenuOpen = true, SingleInstance = false,
+        });
+        var context = app.Setup.Context;
+        context.IsKeyDown = _down.Contains;
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        var configs = app.Setup.Pages!.Configs!;
+        app.Settings.On = true;
+        Assert.Null(configs.Store.Save("saved"));
+        app.Settings.On = false;
+        configs.Hotkeys["saved"] = Key.F5;
+        var open = Runtime(app).MenuVisible;
+        Action? finishPicker = null;
+        PictureDialog.Open(context.Dialog, "test picker", run => finishPicker = run, () => null);
+
+        _down.UnionWith([Key.Insert, Key.F1, Key.F2, Key.Mouse5]);
+        Frame(frame);
+        Assert.False(context.KeysAllowed);
+        Assert.False(app.Settings.Aim.IsActive);
+        Assert.False(app.Settings.Esp.IsActive);
+        Assert.False(app.Settings.HotkeyValue);
+        Assert.False(app.Settings.On);
+        Assert.Equal(open, Runtime(app).MenuVisible);
+
+        _down.Add(Key.F5); // pressed after the last open-picker frame
+        Assert.IsType<Action>(finishPicker)();
+        Frame(frame);
+        Frame(frame);
+        Assert.True(context.KeysAllowed);
+        Assert.False(app.Settings.Esp.IsActive);
+        Assert.False(app.Settings.HotkeyValue);
+        Assert.False(app.Settings.On);
+        Assert.Equal(open, Runtime(app).MenuVisible);
+
+        _down.Clear();
+        Frame(frame);
+        _down.Add(Key.F1);
+        _down.Add(Key.F2);
+        _down.Add(Key.Mouse5);
+        Frame(frame);
+        Assert.True(app.Settings.HotkeyValue);
+        Assert.True(app.Settings.Esp.IsActive);
+        Assert.True(app.Settings.Aim.IsActive);
+
+        _down.Clear();
+        Frame(frame);
+        _down.Add(Key.F5);
+        _down.Add(Key.Insert);
+        Frame(frame);
+        Assert.True(app.Settings.On);
+        Assert.NotEqual(open, Runtime(app).MenuVisible);
+    }
+
+    [Fact]
+    public void Panic_remains_intentionally_global_during_a_picker()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new() { AutoSave = false, PanicKey = Key.F12, SingleInstance = false });
+        var context = app.Setup.Context;
+        context.IsKeyDown = _down.Contains;
+        var backend = new FakeBackend();
+        var frame = app.Attach(backend);
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        PictureDialog.Open(context.Dialog, "test picker", _ => { }, () => null);
+
+        _down.Add(Key.F12);
+        Frame(frame);
+        Assert.Equal(1, backend.Closes);
+    }
 
     [Fact]
     public void Found_and_lost_reach_the_app()

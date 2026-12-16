@@ -23,7 +23,7 @@ internal sealed partial class MenuRuntime
             }
         }
 
-        if (!_options.Has(MenuParts.Undo) || !Menu.Visible || _interaction.Typing || _interaction.Capturing) return;
+        if (_pickerSuspendsKeys || !_options.Has(MenuParts.Undo) || !Menu.Visible || _interaction.Typing || _interaction.Capturing) return;
         var io = ImGui.GetIO();
         if (!io.KeyCtrl) return;
         var z = ImGui.IsKeyPressed(ImGuiKey.Z, false);

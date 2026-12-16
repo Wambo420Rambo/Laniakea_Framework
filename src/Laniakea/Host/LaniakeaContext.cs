@@ -151,9 +151,8 @@ internal sealed partial class LaniakeaContext
     public volatile bool BindsPaused;
 
     /// <summary>
-    /// False while keys must not reach the app: a <c>Target</c> is set,
-    /// <c>KeysOnlyWhenTargetFocused</c> is on, and neither the game nor the
-    /// menu is in front. Hold binds read it. Read from any thread.
+    /// False while a native picture picker suspends keys, or the configured
+    /// target focus gate disallows them. Hold binds read it from any thread.
     /// </summary>
     public volatile bool KeysAllowed = true;
 
