@@ -4,11 +4,11 @@ namespace Laniakea.Persistence;
 // A durable marker separates an incomplete copy from an intentional later deletion.
 internal static partial class DataFolder
 {
-    public static void MigratePerUser(string title, RuntimeIdentity identity)
+    public static void MigratePerUser(string title, RuntimeIdentity identity, bool requireComplete = false)
     {
         var target = PerUser(title, identity);
         foreach (var source in LegacyPerUserFolders(title, target))
-            CopyOnce(source, target, allowEmptyDirectory: true);
+            CopyOnce(source, target, allowEmptyDirectory: true, requireComplete);
     }
 
     internal static IEnumerable<string> LegacyPerUserFolders(string title, string target)
@@ -20,7 +20,7 @@ internal static partial class DataFolder
         if (!string.Equals(target, folder, StringComparison.OrdinalIgnoreCase)) yield return folder;
     }
 
-    private static void CopyOnce(string from, string to, bool allowEmptyDirectory = false)
+    private static void CopyOnce(string from, string to, bool allowEmptyDirectory = false, bool requireComplete = false)
     {
         from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
         to = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to));
@@ -30,13 +30,17 @@ internal static partial class DataFolder
         var marker = to + ".laniakea-migration";
         try
         {
-            var isDirectory = Directory.Exists(from);
-            if (!isDirectory && !File.Exists(from)) return;
-            if (File.Exists(marker))
+            var pending = File.Exists(marker);
+            if (pending && File.ReadAllText(marker) != "pending") return;
+            var attributes = SourceAttributes(from);
+            if (attributes is null)
             {
-                if (File.ReadAllText(marker) != "pending") return;
+                if (pending && requireComplete) throw new IOException("The previous data location is unavailable.");
+                return;
             }
-            else
+
+            var isDirectory = (attributes.Value & FileAttributes.Directory) != 0;
+            if (!pending)
             {
                 var occupied = File.Exists(to) || (Directory.Exists(to) &&
                     (!allowEmptyDirectory || Directory.EnumerateFileSystemEntries(to).Any()));
@@ -50,8 +54,18 @@ internal static partial class DataFolder
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // A pending marker allows the next start to fill in the missing pieces.
+            // Loading defaults at the new path would let autosave supersede the
+            // old data before a retry. Abort this startup instead.
+            if (requireComplete)
+                throw new IOException($"Couldn't finish moving data from {from} to {to}. The old data was kept; retry after resolving the file error.", error);
+            // Optional folders can still fill missing pieces on the next start.
         }
+    }
+
+    private static FileAttributes? SourceAttributes(string source)
+    {
+        try { return File.GetAttributes(source); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     private static void CopyTree(string from, string to)

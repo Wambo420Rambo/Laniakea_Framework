@@ -17,13 +17,13 @@ internal static partial class DataFolder
         return target;
     }
 
-    private static string ResolveRoot(string path, string exeFolder, string root, bool shipped, string shippedManifestName)
+    private static string ResolveRoot(string path, string exeFolder, string root, bool shipped, string shippedManifestName, bool requireComplete)
     {
         var target = CombineRoot(root, path);
         Directory.CreateDirectory(root);
         var source = Path.Combine(exeFolder, path);
         if (shipped) ShippedFiles.Sync(source, target, shippedManifestName);
-        else CopyOnce(source, target);
+        else CopyOnce(source, target, requireComplete: requireComplete);
         return target;
     }
 }

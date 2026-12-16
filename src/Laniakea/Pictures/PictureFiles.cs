@@ -46,15 +46,20 @@ internal static class PictureFiles
             || text.Contains("://", StringComparison.Ordinal);
     }
 
-    internal static string? KeepProfile(string source)
+    internal static string? KeepProfile(string source) => KeepSnapshot(source, Avatar);
+
+    internal static string? KeepSnapshot(string source, string baseName)
     {
         if (IsRemote(source)) return null;
-        return Host.LaniakeaContext.Current.StorePickedPictures ? StoreProfile(source, Folder, Avatar) : source;
+        return Host.LaniakeaContext.Current.StorePickedPictures ? StoreSnapshot(source, Folder, baseName) : source;
     }
 
     // Settings, Undo and saved configs may all refer to older copies. Never
     // mutate or remove a previously published asset; identical picks reuse it.
-    internal static string? StoreProfile(string source, string folder, string baseName)
+    internal static string? StoreProfile(string source, string folder, string baseName) =>
+        StoreSnapshot(source, folder, baseName);
+
+    internal static string? StoreSnapshot(string source, string folder, string baseName)
     {
         try
         {

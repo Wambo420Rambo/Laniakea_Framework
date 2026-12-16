@@ -67,7 +67,7 @@ public static partial class Clipboard
     }
 
     /// <summary>The clipboard's text, or empty if it holds none.</summary>
-    public static string GetText()
+    public static unsafe string GetText()
     {
         if (!OperatingSystem.IsWindows()) return ImGui.GetClipboardText() ?? "";
         if (!OpenClipboard(IntPtr.Zero)) return "";
@@ -75,10 +75,16 @@ public static partial class Clipboard
         {
             var data = GetClipboardData(CF_UNICODETEXT);
             if (data == IntPtr.Zero) return "";
+            var size = GlobalSize(data);
+            if (size < sizeof(char)) return "";
             var source = GlobalLock(data);
+            if (source == IntPtr.Zero) return "";
             try
             {
-                return Marshal.PtrToStringUni(source) ?? "";
+                // GlobalSize can be larger than the text. Read at most the
+                // allocation and our text limit, never past either boundary.
+                var chars = (int)Math.Min(size / sizeof(char), (nuint)MaxReadCharacters + 1);
+                return DecodeText(new ReadOnlySpan<char>((void*)source, chars));
             }
             finally
             {
@@ -91,6 +97,14 @@ public static partial class Clipboard
         }
     }
 
+    private const int MaxReadCharacters = 16 * 1024 * 1024;
+
+    internal static string DecodeText(ReadOnlySpan<char> buffer)
+    {
+        var end = buffer[..Math.Min(buffer.Length, MaxReadCharacters + 1)].IndexOf('\0');
+        return end < 0 ? "" : new string(buffer[..end]);
+    }
+
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
 
@@ -100,6 +114,7 @@ public static partial class Clipboard
     [LibraryImport("user32.dll")] private static partial IntPtr GetClipboardData(uint format);
     [LibraryImport("user32.dll")] private static partial IntPtr SetClipboardData(uint format, IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [LibraryImport("kernel32.dll")] private static partial nuint GlobalSize(IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalLock(IntPtr memory);
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GlobalUnlock(IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalFree(IntPtr memory);

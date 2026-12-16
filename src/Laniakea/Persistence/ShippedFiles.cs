@@ -18,6 +18,13 @@ internal static class ShippedFiles
 
     public static void Sync(string from, string to, string manifestName)
     {
+        Sync(from, to, manifestName, (path, stream) => BackgroundWriter.CopyFile(path, stream, overwrite: true),
+            BackgroundWriter.WriteFile);
+    }
+
+    internal static void Sync(string from, string to, string manifestName, Action<string, Stream> publishAsset,
+        Action<string, string> publishManifest)
+    {
         try
         {
             if (!Directory.Exists(from)) return;
@@ -29,7 +36,8 @@ internal static class ShippedFiles
             {
                 var name = Path.GetFileName(source);
                 var target = Path.Combine(to, name);
-                var shippedHash = Hash(source);
+                using var input = File.OpenRead(source);
+                var shippedHash = Convert.ToHexString(SHA256.HashData(input));
                 if (File.Exists(target))
                 {
                     var current = Hash(target);
@@ -43,11 +51,12 @@ internal static class ShippedFiles
                     if (!copied.TryGetValue(name, out var last) || last != current) continue;
                 }
 
-                File.Copy(source, target, overwrite: true);
+                input.Position = 0;
+                publishAsset(target, input);
                 changed |= Note(copied, name, shippedHash);
             }
 
-            if (changed) File.WriteAllLines(manifestPath, copied.Select(pair => pair.Key + "\t" + pair.Value));
+            if (changed) publishManifest(manifestPath, string.Join("\n", copied.Select(pair => pair.Key + "\t" + pair.Value)) + "\n");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

@@ -14,7 +14,13 @@ internal sealed partial class BackgroundWriter
     internal static void WriteFile(string path, string text, Action? beforeMove) =>
         WriteFile(path, System.Text.Encoding.UTF8.GetBytes(text), overwrite: true, beforeMove);
 
-    internal static void WriteFile(string path, ReadOnlySpan<byte> bytes, bool overwrite, Action? beforeMove = null)
+    internal static void WriteFile(string path, ReadOnlySpan<byte> bytes, bool overwrite, Action? beforeMove = null) =>
+        PublishFile(path, bytes, null, overwrite, beforeMove);
+
+    internal static void CopyFile(string path, Stream source, bool overwrite, Action? beforeMove = null) =>
+        PublishFile(path, default, source, overwrite, beforeMove);
+
+    private static void PublishFile(string path, ReadOnlySpan<byte> bytes, Stream? source, bool overwrite, Action? beforeMove)
     {
         var temporary = TemporaryPath(path);
         try
@@ -23,7 +29,8 @@ internal sealed partial class BackgroundWriter
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder); // a SettingsFile in a sub-folder would otherwise fail the write
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             {
-                stream.Write(bytes);
+                if (source is null) stream.Write(bytes);
+                else source.CopyTo(stream);
                 stream.Flush(flushToDisk: true);
             }
 
