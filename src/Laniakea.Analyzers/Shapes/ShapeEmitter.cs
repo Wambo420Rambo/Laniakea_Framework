@@ -55,7 +55,7 @@ internal static class ShapeEmitter
                 }
 
                 members.Add(code);
-                if (member is IPropertySymbol selectedProperty && !data)
+                if (member is IPropertySymbol selectedProperty)
                     members.AddRange(SelectorAliases.Emit(laniakea, type, chain, selectedProperty));
                 if ((data && json) || (hasLaniakea && member is IFieldSymbol or IPropertySymbol))
                     found.Add(member is IFieldSymbol f ? f.Type : ((IPropertySymbol)member).Type);
