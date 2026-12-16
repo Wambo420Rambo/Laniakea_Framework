@@ -149,7 +149,11 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
             job.Done?.TrySetResult(written);
             lock (_gate)
             {
-                if (_jobs.Count == 0) CompleteFlushes();
+                if (_jobs.Count != 0) continue;
+                // Publish idle before waking a caller that checks the save status.
+                _worker = null;
+                CompleteFlushes();
+                return;
             }
         }
     }
