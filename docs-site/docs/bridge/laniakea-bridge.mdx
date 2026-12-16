@@ -5,14 +5,14 @@ description: The menu side of the bridge, returned by menu.OpenBridge. Connectio
 
 # `LaniakeaBridge`
 
-The menu side of one bridge. `menu.OpenBridge("MyGame")` starts listening; the
-game's `LaniakeaLink.Connect("MyGame")` connects to it. Use it to see whether
+The menu side of one bridge. `menu.OpenBridge("Sample")` starts listening; the
+game's `LaniakeaLink.Connect("Sample")` connects to it. Use it to see whether
 the game is there and to read the values it publishes:
 
 ```csharp
-var bridge = menu.OpenBridge("MyGame");
-bridge.GameConnected += () => menu.Log.Info("Game connected.");
-var enemies = bridge.Value("Enemies", 0);   // safe from any thread
+var bridge = menu.OpenBridge("Sample");
+// Optional: if the plugin publishes a confirmation, read it back in the menu.
+bool applied = bridge.Value("LogTestApplied", false);
 ```
 
 | Member | Type | Meaning |
@@ -41,7 +41,7 @@ project, make Debug a console app:
 Then print the log there:
 
 ```csharp title="Program.cs"
-var bridge = menu.OpenBridge("MyGame");
+var bridge = menu.OpenBridge("Sample");
 #if DEBUG
 bridge.LogTraffic = true;
 menu.Log.Written += entry => Console.WriteLine(entry.Line);   // any thread

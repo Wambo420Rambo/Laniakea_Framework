@@ -1,21 +1,19 @@
 ---
 title: Installation
-description: Install Laniakea UI from nuget.org, create a project with dotnet new laniakea, and build it. The GitHub release zip is the offline alternative.
+description: Install Laniakea UI from nuget.org, create a project with dotnet new laniakea, and build it. The GitHub release zip supplies a local feed for the three Laniakea packages.
 ---
 
 # Installation
-
-Laniakea UI is on [nuget.org](https://www.nuget.org/packages/Laniakea). You
-need no download, no `nuget.config` and no local package source. Three
-commands — install the template, create a project, run it — are explained in
-the steps below.
 
 ## What you need
 
 - **.NET 10 SDK** to build. ([download](https://dotnet.microsoft.com/download/dotnet/10.0))
 - **.NET 10 Runtime** to run a framework-dependent build, or publish
   self-contained (see [Shipping a mod](../features/shipping.mdx)).
-- **Windows 10/11, 64-bit.** Laniakea UI draws with Direct3D 11.
+- **Windows x64 with Direct3D 11.** Use a Windows release that
+  [.NET 10 supports](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions).
+  Windows 11 is the baseline; supported Windows 10 editions are limited to
+  the LTSC/Enterprise releases listed by Microsoft.
 
 ## The packages
 
@@ -25,19 +23,20 @@ the steps below.
 | [`Laniakea.Bridge`](https://www.nuget.org/packages/Laniakea.Bridge) | The game side of the bridge (`netstandard2.0`, no dependencies) | A mod or plugin inside the game, optional |
 | [`Laniakea.Templates`](https://www.nuget.org/packages/Laniakea.Templates) | The `dotnet new laniakea` template | Starting a new project |
 
-All three always have the same version.
-
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The verified NuGet version is **1.3.0**. Use matching versions on both sides.
-This checkout also documents preview features. The live language and
-notification-corner setters require a build from 1.3.1 or later.
+The walkthrough below pins the published stable release, **1.3.0**. Use matching
+versions on both sides. The **1.3.1 preview** is a separate build from this
+checkout; it is not the package installed by the stable commands. To try it,
+build the framework and template from the same checkout and use those local
+packages together. The preview-only APIs include live language, notification
+corner and keyboard navigation setters.
 :::
 
 ## 1. Install the template
 
 ```bash
-dotnet new install Laniakea.Templates
+dotnet new install Laniakea.Templates@1.3.0
 ```
 
 This adds the `laniakea` template. Check it with `dotnet new laniakea --help`.
@@ -49,9 +48,15 @@ dotnet new laniakea -n MyMod
 cd MyMod
 ```
 
-You get a working overlay menu: one settings class, one page and one HUD panel.
-The project name becomes the namespace; open `Program.cs` and change
-`Title = "Overlay"` to your menu's name.
+You get a working overlay menu, a settings class, and a HUD panel. The project
+name becomes the namespace; open `Program.cs` to change the title of your menu.
+
+With the **1.3.1 preview template**, use **Settings → Input → Keyboard navigation**
+to turn general arrow-key and Tab navigation on or off while the menu is open.
+It starts off and remembers your choice with the generated app's default
+`AutoSave` configuration. Search, text entry, key capture and gamepad controls
+still work when it is off. The switch is local to the menu; it is not sent to
+the game through Bridge.
 
 ## 3. Build and run
 
@@ -68,35 +73,30 @@ overlay window; press **Insert** (the default
 The menu app must target `net10.0-windows`:
 
 ```bash
-dotnet add package Laniakea
+dotnet add package Laniakea --version 1.3.0
 ```
 
 For the game side of a [bridge](../bridge/overview.mdx), in your mod or plugin
 project (any target that runs `netstandard2.0`):
 
 ```bash
-dotnet add package Laniakea.Bridge
+dotnet add package Laniakea.Bridge --version 1.3.0
 ```
 
 ## Updating
 
-Raise the version of every Laniakea package together, so the menu and the
-bridge speak the same version:
-
-```bash
-dotnet add package Laniakea
-dotnet add package Laniakea.Bridge      # in the plugin project
-dotnet new update                                    # the template, for new projects
-```
-
-`dotnet add package` without a version takes the newest one. What changed is
-in the changelog of each release.
+Choose one released version and update every Laniakea package to it. In
+particular, rebuild and ship the menu and plugin together. Installing a newer
+template affects new projects only; it does not update package references in
+projects you already created. See the [releases](https://github.com/Wambo420Rambo/Laniakea_Framework/releases)
+for the available versions and changelogs.
 
 ## Without nuget.org
 
-On a machine that can't reach nuget.org, use the GitHub release instead. Each
-release has a zip, `Laniakea-<version>.zip`, with a `packages` folder holding
-`Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` as `.nupkg` files.
+The GitHub release ZIP is a local feed for the three Laniakea packages, not a fully
+offline installer. It includes `Laniakea`, `Laniakea.Bridge` and
+`Laniakea.Templates` as `.nupkg` files in the `packages` folder. For an offline
+build, pre-stage the SDK and the restore dependencies in a local feed or cache.
 
 1. Unzip it and install the template from the file:
 

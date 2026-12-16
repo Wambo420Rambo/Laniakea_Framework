@@ -278,8 +278,10 @@ public sealed class BridgeRobustnessTests : IDisposable
 
     // ---- Game side --------------------------------------------------------
 
-    [Fact]
-    public async Task The_game_side_refuses_a_menu_with_another_protocol()
+    [Theory]
+    [InlineData("2")]
+    [InlineData("99")]
+    public async Task The_game_side_refuses_a_menu_with_another_protocol(string offered)
     {
         using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -295,7 +297,7 @@ public sealed class BridgeRobustnessTests : IDisposable
         Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
         // The refusal comes on hello; no "ready" after it. On Windows the link has
         // already hung up then, and writing it would throw "Pipe is broken".
-        await writer.WriteLineAsync("hello\t99");
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, offered));
 
         // The link hangs up instead of turning the features on.
         try
@@ -309,8 +311,8 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         link.Poll();
         Assert.False(link.Connected);
-        Assert.Contains("protocol 99", link.Problem);
-        Assert.Contains(logged, line => line.Contains("refused the menu"));
+        Assert.Equal("The game plugin and menu don't match. Install both from the same mod release.", link.Problem);
+        Assert.Contains(logged, line => line.Contains($"menu protocol {offered}, game plugin expects protocol {Wire.Protocol}"));
     }
 
     [Fact]
@@ -327,7 +329,7 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         var reader = new StreamReader(server, new UTF8Encoding(false));
         Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
-        var junk = Encoding.UTF8.GetBytes("hello\t2\nset\tBig\t" + new string('x', LineFramer.MaxLineBytes + 10));
+        var junk = Encoding.UTF8.GetBytes("hello\t3\nset\tBig\t" + new string('x', LineFramer.MaxLineBytes + 10));
         try
         {
             await server.WriteAsync(junk, cancellation);
@@ -577,7 +579,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     });
 
     [Fact]
-    public void Connection_status_survives_faulty_subscribers_and_shows_the_negotiated_protocol()
+    public void Connection_status_survives_faulty_subscribers_and_reserves_the_protocol_for_technical_details()
     {
         var (app, frame, bridge) = Menu();
         var events = new List<string>();
@@ -590,7 +592,10 @@ public sealed class BridgeRobustnessTests : IDisposable
         using (var game = RawGame())
         {
             Until(() => bridge.Connected, frame);
-            Assert.Contains("Protocol 2", bridge.Diagnostics);
+            Assert.Equal("Connected", bridge.Status);
+            Assert.Contains($"Local protocol {Wire.Protocol}", bridge.DiagnosticSummary);
+            Assert.DoesNotContain(bridge.Name, bridge.DiagnosticSummary);
+            Assert.Contains("Dropped actions", bridge.DiagnosticSummary);
         }
         Until(() => !bridge.Connected, frame);
         Assert.Equal(["up", "down"], events);
@@ -617,7 +622,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     }
 
     // A game that speaks the protocol by hand: says hello, then leaves the pipe to the test.
-    private NamedPipeClientStream RawGame(string protocol = "2")
+    private NamedPipeClientStream RawGame(string protocol = "3")
     {
         var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
         pipe.Connect(5000);

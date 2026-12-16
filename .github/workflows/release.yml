@@ -60,10 +60,6 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version"
 
-      - name: Verify template, starter examples and publish contents
-        shell: pwsh
-        run: ./tests/package-smoke.ps1
-
       - name: Build
         run: dotnet build Laniakea.slnx -c Release
 
@@ -91,7 +87,15 @@ jobs:
           }
           Get-ChildItem packages
 
-      - name: Release zip (the offline alternative to nuget.org)
+      - name: Test release retry and mixed-payload safeguards
+        shell: pwsh
+        run: ./tests/release-package-check.ps1
+
+      - name: Verify the exact release packages, template and Bridge pair
+        shell: pwsh
+        run: ./tests/package-smoke.ps1 -PackageFeed ./packages
+
+      - name: Release zip (local Laniakea package feed)
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.version }}'
@@ -136,9 +140,19 @@ jobs:
       contents: write   # create the GitHub release
       id-token: write   # request the NuGet Trusted Publishing token
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           name: packages
+
+      - name: Refuse versions with a different published payload
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: ./packaging/Test-PublishedPackages.ps1 -PackageFolder ./packages -Version $env:RELEASE_VERSION
 
       - name: NuGet login (OIDC -> short-lived API key)
         uses: NuGet/login@v1
@@ -148,11 +162,17 @@ jobs:
 
       - name: Push to nuget.org
         run: |
-          # --skip-duplicate: a re-run after a partial failure pushes only what is missing.
+          # Preflight checked existing packages; verify again below before creating the GitHub release.
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
           dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: Verify the full NuGet set before publishing on GitHub
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: ./packaging/Test-PublishedPackages.ps1 -PackageFolder ./packages -Version $env:RELEASE_VERSION -RequirePublished
 
       - name: GitHub release
         env:

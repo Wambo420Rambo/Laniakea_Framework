@@ -26,7 +26,7 @@ internal sealed class ScrollArea(Skin skin)
         if (enabled && wheel != 0f && ImGui.IsWindowHovered() && viewport.Contains(ImGui.GetIO().MousePos))
             Offset -= wheel * t.ScrollStep;
 
-        if (enabled && pageKeys && !ImGui.GetIO().WantTextInput)
+        if (enabled && pageKeys && Host.LaniakeaContext.Current.KeyboardNavigation && !ImGui.GetIO().WantTextInput)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.PageUp)) Offset -= viewport.H * 0.9f;
             if (ImGui.IsKeyPressed(ImGuiKey.PageDown)) Offset += viewport.H * 0.9f;

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Laniakea.Input;
 using Laniakea.Model;
 using Laniakea.Persistence;
@@ -93,21 +94,25 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         return false;
     }
 
-    private sealed class CodePage(Ui ui)
+    private sealed class CodePage(Ui ui, ScrollArea scroll)
     {
         public Ui Ui { get; } = ui;
+        public ScrollArea Scroll { get; } = scroll;
         public float Height;
     }
 
-    private readonly Dictionary<Page, CodePage> _codePages = [];
+    // Removing a custom page also releases its drawing callback and view state.
+    private readonly ConditionalWeakTable<Page, CodePage> _codePages = new();
 
     // A page made from code: its widgets fill the whole workspace, which scrolls when they need more.
     private void DrawCustom(Painter p, Rect area, Page page, Action<Ui> draw)
     {
         if (!_codePages.TryGetValue(page, out var state))
-            _codePages[page] = state = new CodePage(new Ui(skin, interaction, page.Name));
-        if (!_scroll.TryGetValue((page, null), out var scroll))
-            _scroll[(page, null)] = scroll = new ScrollArea(skin);
+        {
+            state = new CodePage(new Ui(skin, interaction, page.Name), new ScrollArea(skin));
+            _codePages.Add(page, state);
+        }
+        var scroll = state.Scroll;
         scroll.Update(area, MathF.Max(area.H, state.Height), enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
 
         var content = new Rect(area.X, area.Y - scroll.Offset, area.W - 8f, area.H);

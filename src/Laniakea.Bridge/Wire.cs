@@ -8,33 +8,24 @@ namespace Laniakea.Bridge;
 /// (Laniakea.Bridge). One message per line (UTF-8, "\n"); fields are separated by
 /// tabs; a backslash escapes tab, newline, carriage return and itself.
 /// <para>Game → menu: <c>hello 3 pid</c>, <c>pub name value</c>, <c>note kind text</c>,
-/// <c>put name value</c> (protocol 3: please change a setting), <c>beat</c>.</para>
+/// <c>put name value</c> (please change a setting), <c>beat</c>.</para>
 /// <para>Menu → game: <c>hello 3</c>, <c>set name value</c>, ..., <c>ready</c>,
-/// <c>menu open|closed</c>, <c>press name</c>, <c>no name reason</c> (protocol 3:
-/// a <c>put</c> was refused), <c>error text</c>. The game is connected on
+/// <c>menu open|closed</c>, <c>press name</c>, <c>no name reason</c> (a
+/// <c>put</c> was refused), <c>error text</c>. The game is connected on
 /// <c>ready</c>, after every setting has arrived.</para>
-/// <para>The menu answers <c>hello</c> in the game's protocol when it talks
-/// it (<see cref="OldestProtocol"/> up to its own), so a game built against
-/// protocol 2 still connects to a newer menu (it just never sends <c>put</c>).</para>
+/// <para>Both endpoints require the same format before exchanging settings.</para>
 /// </summary>
 internal static class Wire
 {
     /// <summary>This side's protocol: raised when the format changes.</summary>
     public const int Protocol = 3;
 
-    /// <summary>The oldest protocol either side still talks.</summary>
-    public const int OldestProtocol = 2;
+    public const string VersionMismatchMessage = "The game plugin and menu don't match. Install both from the same mod release.";
 
-    /// <summary>The first protocol with <c>put</c> and <c>no</c>.</summary>
-    public const int PutProtocol = 3;
+    public static bool TryVersion(string field, out int version) =>
+        int.TryParse(field, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out version);
 
-    /// <summary>
-    /// The protocol number in a hello, when this side talks it (from <see cref="OldestProtocol"/>
-    /// to <see cref="Protocol"/>); otherwise 0. A newer side is the one that talks down.
-    /// </summary>
-    public static int Agreed(string field) =>
-        int.TryParse(field, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var version)
-        && version >= OldestProtocol && version <= Protocol ? version : 0;
+    public static bool MatchesVersion(int offered) => offered == Protocol;
 
     public const string Hello = "hello", Ready = "ready", Set = "set", Press = "press", Menu = "menu", Error = "error";
     public const string Publish = "pub", Note = "note", Beat = "beat", Put = "put", Refused = "no";

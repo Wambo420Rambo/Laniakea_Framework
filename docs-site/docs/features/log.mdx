@@ -80,8 +80,22 @@ keys are global. The panic key also works outside a target window.
 
 If a bridge is open, check the footer or the Log page for the connection
 state. **Shared settings** lists names and types sent during the initial
-handshake without displaying or logging their values. Diagnostics show the protocol, time since the last incoming message
-and how many button actions the menu dropped. The count survives reconnects.
+handshake without displaying or logging their values. Diagnostics show the
+connection state, time since the last incoming message, and how many button
+actions the menu dropped. The count survives reconnects. For a mismatch, the log says: “The game plugin and menu don't match. Install
+both from the same mod release.”
+Use **Copy technical diagnostics** for support without sharing the Bridge name,
+setting names or values, log messages, or filesystem paths. The export can include
+an internal wire identifier, which is not shown in the normal connection status.
+**Copy all** is a
+separate action and can include game or plugin messages; review before sharing.
+
+If the overlay never opens, start with the mod-loader log (for BepInEx,
+`BepInEx/LogOutput.log`). For the sample menu, also check
+`laniakea-menu.log` beside the overlay, or its per-user data folder if the
+overlay folder is read-only. Check that the plugin loaded and the companion
+menu started before enabling raw traffic tracing. Keep traffic tracing off
+unless you need to inspect messages locally; it can include setting values.
 The bridge resends settings after overflow. A button press has no automatic
 retry or execution receipt. A plugin can publish an explicit result after
 its handler runs.

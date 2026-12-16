@@ -61,12 +61,13 @@ public sealed class BridgeTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }
 
-    private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(Settings? settings = null)
+    private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(Settings? settings = null, bool themePage = false)
     {
         var app = LaniakeaMenu.Create(settings ?? new Settings(), new LaniakeaOptions
         {
             Title = "bridge-" + Guid.NewGuid().ToString("N"),
             ConfigsFolder = _folder,
+            ThemePage = themePage,
             AutoSave = true, SettingsFile = Path.Combine(_folder, "s.json"),
         });
         var bridge = app.OpenBridge(_name);
@@ -260,6 +261,40 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
+    public void Built_in_button_stays_local_while_developer_button_is_forwarded()
+    {
+        var settings = new Settings();
+        var (app, frame, _) = Menu(settings, themePage: true);
+        var link = Link();
+        var remoteRuns = 0;
+        var builtInOnGame = 0;
+        link.On(nameof(Settings.AddRevives), () => remoteRuns++);
+        link.On("TestNotification", () => builtInOnGame++);
+        var presses = new List<ButtonPress>();
+        app.ButtonPressed += presses.Add;
+        Until(() => link.Connected, frame, link);
+
+        void Press(string member)
+        {
+            var row = Assert.Single(app.Setup.Model.AllRows, row => row.Member?.Name == member);
+            ButtonControl.Run(row.Label, row.Member, builtIn: row.Store == Model.Rows.MenuStore);
+        }
+
+        Notifications.Clear();
+        Press("TestNotification");
+        Press(nameof(Settings.AddRevives));
+        Until(() => remoteRuns == 1, frame, link);
+
+        Assert.Equal(0, settings.Revives);
+        Assert.Single(Notifications.Current, text => text == "This is a notification");
+        Assert.Equal(0, builtInOnGame);
+        Assert.Equal(1, remoteRuns);
+        Assert.Equal(2, presses.Count);
+        Assert.False(presses[0].Handled);
+        Assert.True(presses[1].Handled);
+    }
+
+    [Fact]
     public void Heartbeats_keep_a_healthy_connection_alive_past_the_read_timeout()
     {
         var beat = LaniakeaLink.HeartbeatInterval;
@@ -428,6 +463,58 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
+    public void A_transport_without_a_valid_hello_cannot_extend_the_reconnect_grace()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.GracePeriod = TimeSpan.FromSeconds(1);
+        bridge.HandshakeTimeout = TimeSpan.FromSeconds(15);
+        var first = Link();
+        Until(() => first.Connected, frame, first);
+        first.Dispose();
+
+        using var incomplete = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+        incomplete.Connect(5000);
+
+        // A pipe connection without an accepted hello is not a game restart.
+        Until(() => !app.IsRunning, frame);
+        Assert.True(app.Closed.IsCompleted);
+    }
+
+    [Fact]
+    public void A_retired_peers_queued_handshake_and_put_do_not_run_for_its_replacement()
+    {
+        var (app, frame, bridge) = Menu();
+        bridge.CloseWhenGameExits = false;
+        var connected = 0;
+        var disconnected = 0;
+        bridge.GameConnected += () => connected++;
+        bridge.GameDisconnected += () => disconnected++;
+
+        using (var first = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut))
+        {
+            first.Connect(5000);
+            using var writer = new StreamWriter(first, new UTF8Encoding(false), leaveOpen: true) { NewLine = "\n", AutoFlush = true };
+            writer.WriteLine(Wire.Line(Wire.Hello, Wire.Protocol.ToString(), Environment.ProcessId.ToString()));
+            writer.WriteLine(Wire.Line(Wire.Put, "Aim.Fov", "12"));
+            Assert.True(SpinWait.SpinUntil(() => app.Lifecycle.Posted.Count >= 2, TimeSpan.FromSeconds(5)));
+        }
+
+        Assert.True(SpinWait.SpinUntil(() => app.Lifecycle.Posted.Count >= 3, TimeSpan.FromSeconds(5)));
+        var second = Link();
+        var clientConnected = 0;
+        second.MenuConnected += () => clientConnected++;
+        Assert.True(SpinWait.SpinUntil(() => app.Lifecycle.Posted.Count >= 4, TimeSpan.FromSeconds(5)));
+        Until(() => second.Connected && bridge.Connected, frame, second);
+        Frame(frame);
+        second.Poll();
+        Assert.Equal(1, connected);
+        Assert.Equal(1, clientConnected);
+        Assert.Equal(0, disconnected); // the menu had not reported the retired peer connected
+        Assert.Equal(90f, app.Settings.Aim.Fov);
+        Assert.Equal(90f, second.Get("Aim.Fov", -1f));
+    }
+
+    [Fact]
     public void The_menu_can_stay_open_between_game_sessions()
     {
         var (app, frame, bridge) = Menu();
@@ -457,19 +544,42 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
-    public void A_different_protocol_is_refused_with_a_clear_message()
+    public void The_bridge_uses_only_the_current_format()
     {
-        var (_, frame, bridge) = Menu();
+        Assert.Equal(3, Wire.Protocol);
+        Assert.True(Wire.TryVersion("3", out var current));
+        Assert.True(Wire.MatchesVersion(current));
+        Assert.False(Wire.MatchesVersion(2));
+        Assert.False(Wire.MatchesVersion(99));
+        Assert.False(Wire.TryVersion("unknown", out _));
+    }
+
+    [Theory]
+    [InlineData("2")]
+    [InlineData("99")]
+    public void A_different_protocol_is_refused_with_a_clear_message(string offered)
+    {
+        var (app, frame, bridge) = Menu();
         using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
         pipe.Connect(5000);
         var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         var reader = new StreamReader(pipe, new UTF8Encoding(false));
-        writer.WriteLine(Wire.Line(Wire.Hello, "99", "1"));
+        writer.WriteLine(Wire.Line(Wire.Hello, offered, "1"));
         var answer = Wire.Split(reader.ReadLine()!);
         Assert.Equal(Wire.Error, answer[0]);
-        Assert.Contains("protocol 99", answer[1]);
+        Assert.Equal("The game plugin and menu don't match. Install both from the same mod release.", answer[1]);
+        Assert.True(bridge.VersionMismatch);
+        Assert.Equal(int.Parse(offered), bridge.LastRejectedProtocol);
+        Assert.Contains(app.Log.Entries, entry => entry.Text == Wire.VersionMismatchMessage);
+        Assert.DoesNotContain(app.Log.Entries, entry => entry.Text.Contains("expects protocol"));
         Frame(frame);
         Assert.False(bridge.Connected);
+        pipe.Dispose();
+
+        var link = Link();
+        Until(() => link.Connected && bridge.Connected, frame, link);
+        Assert.False(bridge.VersionMismatch);
+        Assert.Null(link.Problem);
     }
 
     [Fact]

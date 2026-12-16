@@ -6,9 +6,23 @@ using static Laniakea.Overlay.Native;
 namespace Laniakea.Overlay;
 
 /// <summary>Turns the overlay window's messages into ImGui input, and ImGui's cursor into the Windows cursor.</summary>
-internal sealed class InputHandler(IntPtr window)
+internal sealed class InputHandler(IntPtr window, bool keyboardNavigation = false)
 {
     private ImGuiMouseCursor _lastCursor = ImGuiMouseCursor.COUNT;
+    private bool _keyboardNavigation = keyboardNavigation;
+
+    // Release a key that may already be held before filtering subsequent Tab
+    // messages. Otherwise ImGui can keep repeating a Tab whose up event we drop.
+    internal void SetKeyboardNavigation(bool enabled, ImGuiIOPtr io)
+    {
+        if (_keyboardNavigation && !enabled) io.AddKeyEvent(ImGuiKey.Tab, false);
+        _keyboardNavigation = enabled;
+    }
+
+    // ImGui 1.91 creates Tab focus requests even with NavEnableKeyboard off.
+    // Leave all other keys available to editing, search and explicit shortcuts.
+    internal static bool ForwardKey(ImGuiKey key, bool keyboardNavigation) =>
+        key != ImGuiKey.None && (key != ImGuiKey.Tab || keyboardNavigation);
 
     /// <summary>Once a frame, before NewFrame. Returns whether ImGui wants the mouse (the window should take clicks).</summary>
     public bool Update()
@@ -66,7 +80,7 @@ internal sealed class InputHandler(IntPtr window)
             case WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP:
                 var down = message is WM_KEYDOWN or WM_SYSKEYDOWN;
                 var key = (ulong)wParam < 256 ? KeyMap.Of((int)wParam) : ImGuiKey.None;
-                if (key != ImGuiKey.None)
+                if (ForwardKey(key, _keyboardNavigation))
                 {
                     // Windows only reports Print Screen going up.
                     if (key == ImGuiKey.PrintScreen && !down) io.AddKeyEvent(key, true);

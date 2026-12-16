@@ -73,6 +73,7 @@ internal sealed class MenuModel
         var index = Array.FindIndex(pages, page => page.Custom is not null && page.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (index < 0) return false;
         _pages = [.. pages[..index], .. pages[(index + 1)..]];
+        pages[index].ReleaseCustom();
         if (index < _ownPagesAt) _ownPagesAt--;
         Version++;
         Regroup();

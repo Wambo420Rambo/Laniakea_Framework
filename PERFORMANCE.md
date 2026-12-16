@@ -261,3 +261,14 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 - The desktop scenarios run one after another in one process: the working set of a later menu (B2, B3) includes what the earlier ones left in the runtime. Compare the "over baseline" rows, not the absolute numbers, between menus.
 - Thread counts vary with the driver and the session; the report shows the median over the sample and the count before the overlay started.
 
+
+
+### Search responsiveness on Windows
+
+Run the focused checks with `dotnet test --project tests/Laniakea.Tests -c Release -- -class 'Laniakea.Tests.Search*'`.
+For a desktop comparison, use the same Windows 11 machine, menu size and display settings for both builds.
+Use several `[ListOf]` collections with hundreds of items and a query that matches many of them.
+Capture frame times separately while typing and while leaving a broad query untouched; compare the 95th
+and 99th percentiles over repeated runs rather than relying on an idle allocation count. Then select a
+result below the first screen, change a setting that reveals a result above it, and verify that the
+selected result stays in place. Rename a list item and verify that the existing query updates.

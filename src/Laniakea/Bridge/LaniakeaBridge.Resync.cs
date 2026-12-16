@@ -14,16 +14,34 @@ public sealed partial class LaniakeaBridge
     private int _totalLost;
     private long _lastHeard;
     internal int DroppedPresses => Volatile.Read(ref _totalLost);
-    internal string Status => !Connected ? "Disconnected" :
-        Volatile.Read(ref _resync) != 0 ? "Syncing" : "Connected";
+    internal bool IsSyncing => Connected && Volatile.Read(ref _resync) != 0;
+    internal string Status => !Connected ? "Disconnected" : IsSyncing ? "Syncing" : "Connected";
 
-    internal string Diagnostics
+    internal string? ConnectionHelp
+    {
+        get
+        {
+            if (!Connected)
+                return VersionMismatch
+                    ? "Last connection was rejected because the game plugin and menu did not match. Install both from the same mod release."
+                    : "Start the game and check the mod loader log.";
+            return IsSyncing
+                ? "The game is catching up. Button actions may be dropped; check the game log if this persists."
+                : null;
+        }
+    }
+
+    // Explicit support export: fixed status and numeric counters, never transport names or raw logs.
+    internal string DiagnosticSummary
     {
         get
         {
             var last = Interlocked.Read(ref _lastHeard);
-            var age = last == 0 ? "—" : $"{(Environment.TickCount64 - last) / 1000}s";
-            return $"{Name} · {Status} · Protocol {_protocol} · Last message {age} · Dropped actions {DroppedPresses}";
+            var age = !Connected || last == 0 ? "—" : $"{(Environment.TickCount64 - last) / 1000}s";
+            var refusal = !Connected && LastRejectedProtocol is { } rejected
+                ? $" · Last rejection: peer protocol {rejected}"
+                : "";
+            return $"{Status} · Local protocol {Wire.Protocol} · Last message {age} · Dropped actions {DroppedPresses}{refusal}";
         }
     }
 
@@ -81,21 +99,22 @@ public sealed partial class LaniakeaBridge
     // resync flag was set: then nothing would ever call Drained again, so look now.
     private void ResyncIfIdle()
     {
-        if (_server.Idle) _hooks.Post(Resync);
+        if (_session is { } session && _server.Idle(session)) _hooks.Post(() => Resync(session));
     }
 
     // Pipe send thread: the game's queue is empty again.
-    internal void Drained()
+    internal void Drained(BridgeServer.Session session)
     {
-        if (Volatile.Read(ref _resync) != 0) _hooks.Post(Resync);
+        if (Volatile.Read(ref _resync) != 0 && _server.IsCurrent(session)) _hooks.Post(() => Resync(session));
     }
 
     // Menu thread: after an overflow, every setting (and whether the menu is open) again, so the game's view is complete.
     // At most half a queue at a time, the rest after the game has read it: a resync
     // can never overflow the queue itself and start over forever.
-    private void Resync()
+    private void Resync(BridgeServer.Session session)
     {
-        if (!_connected || Interlocked.Exchange(ref _resync, 0) == 0) return;
+        if (!ReferenceEquals(_session, session) || !_server.IsCurrent(session) ||
+            Interlocked.Exchange(ref _resync, 0) == 0) return;
         var batch = Math.Max(1, _server.QueueSize / 2);
         var skip = _resyncSent;
         var sent = 0;

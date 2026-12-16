@@ -102,10 +102,11 @@ internal sealed partial class MenuRuntime
     /// <see cref="Error"/> and the backend closed, instead of the process
     /// dying with no message (render loops often drop exceptions).
     /// </summary>
-    public void Frame()
+    public void Frame(bool keyboardPolicyCaptured = false)
     {
         if (Error is not null) return;
         Context.MakeCurrent();
+        if (!keyboardPolicyCaptured) Context.CaptureKeyboardNavigation();
         try
         {
             _times.BeginFrame();

@@ -12,11 +12,21 @@ package. Newest first.
 - Isolate event listeners, publish snapshots at frame boundaries and bound
   shutdown work. Dispose releases a bridge even before startup.
 - Search translated text and list entries, navigate beyond eight matches
-  and open collapsed options. Long labels keep space for the options button.
+  and open collapsed options. Keep the keyboard selection when live results
+  change. Long labels keep space for the options button.
 - Improve muted text contrast, keyboard focus and controller navigation.
-  Show conflicting shortcuts and bridge diagnostics on the Log page.
+  Show conflicting shortcuts and bridge diagnostics on the Log page, with
+  a copyable connection summary that omits settings and traffic.
+- Use one Bridge format. Install the game plugin and menu from the same mod release;
+  outdated combinations get a plain-language message. Built-in menu actions stay local.
+- General keyboard navigation is off by default. Enable it under **Settings → Input**
+  when available, or through the app's keyboard navigation option. Text entry and
+  search still use arrow keys while focused.
 - Check NuGet templates, documentation examples and Windows publish outputs
   in CI. The stable installation guide remains pinned to the public release.
+- Add a standalone first-UI walkthrough and a runnable BepInEx Mono starter.
+  An attached menu must be disposed on its render thread, or closed with
+  `Stop()` while the host continues drawing.
 
 - New: `menu.Translate` and `menu.NotificationCorner` change the translation
   and the notification corner while the menu runs, from any thread, without a

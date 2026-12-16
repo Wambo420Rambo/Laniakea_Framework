@@ -65,6 +65,6 @@ while (window.IsOpen && frame.IsRunning)
 stop.Cancel();
 worker.Wait();
 // Still on the drawing thread: Dispose closes Laniakea UI at once (the window's X), saves, runs OnClose.
-// From another thread it would wait for a frame.Draw that no longer comes; there, call Stop and keep drawing until IsRunning is false.
+// From a worker thread, request Stop and keep the host drawing until Closed completes.
 menu.Dispose();
 ImGui.DestroyContext(context);

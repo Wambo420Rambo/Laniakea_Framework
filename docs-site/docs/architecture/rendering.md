@@ -220,8 +220,11 @@ menu.Dispose();                    // on this thread: closes Laniakea UI at once
 Every `ILaniakeaBackend` method runs on the thread that calls `menu.Attach` and
 `frame.Draw()`, so it needs no lock. `RebuildFonts` is asked during a frame;
 rebuild the atlas before the next `ImGui.NewFrame()`, as the sample does. To
-close from that thread, call `menu.Dispose()`: it closes at once. `menu.Stop()`
-only asks, and the close happens in the next `frame.Draw()`.
+close from that thread, call `menu.Dispose()` before destroying the renderer:
+it closes immediately, even after the host stops drawing. Disposing a running
+attached menu on another thread throws rather than waiting for a frame that
+might never come. From a worker thread, call `menu.Stop()` and keep the host
+drawing until `menu.Closed` completes.
 
 `ExcludeFromCapture`, `ShowInTaskbar` and `FlipModelSwapChain` belong to Laniakea UI's own overlay window
 and do nothing with `Attach`: the window is yours.

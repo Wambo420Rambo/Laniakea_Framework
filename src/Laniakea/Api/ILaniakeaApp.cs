@@ -115,11 +115,14 @@ public interface ILaniakeaAware
 /// </summary>
 public sealed class ButtonPress
 {
-    internal ButtonPress(string name, string label)
+    internal ButtonPress(string name, string label, bool forwardToBridge = true)
     {
         Name = name;
         Label = label;
+        ForwardToBridge = forwardToBridge;
     }
+
+    internal bool ForwardToBridge { get; }
 
     /// <summary>The method's name, with its card in front for a nested settings object ("Aim.Reset").</summary>
     public string Name { get; }

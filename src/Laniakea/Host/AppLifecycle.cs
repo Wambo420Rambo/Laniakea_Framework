@@ -135,6 +135,18 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
             $"Stopped after {MaxDrainRounds} shutdown rounds. Discarded {dropped} queued callbacks."));
     }
 
+    /// <summary>Created → Closed without starting or saving the app.</summary>
+    public bool TryCloseBeforeStart()
+    {
+        if (Interlocked.CompareExchange(ref _state, Closed, Created) != Created) return false;
+        lock (_queueGate)
+        {
+            _drained = true;
+            Posted.Clear();
+        }
+        return true;
+    }
+
     /// <summary>Running → Closed: claims given back, <see cref="Completion"/> completes.</summary>
     public void Close()
     {

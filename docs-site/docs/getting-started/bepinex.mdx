@@ -5,180 +5,107 @@ description: Step by step from nothing to a Laniakea UI menu that controls a Bep
 
 # Tutorial: a Unity mod with BepInEx
 
-This page builds a complete setup for a Unity game modded with BepInEx: a
-Laniakea UI menu as its own small app, and a BepInEx plugin that reads the menu's
-settings. It takes about fifteen minutes. The finished plugin is in
-`samples/Laniakea.BepInEx.Sample`, the finished menu in `samples/Laniakea.Sample`.
+First connect a menu to a game without writing any game-specific code. This
+starter has one toggle: changing it writes a line to the BepInEx log. It does
+not change any game behavior.
 
-Why two programs? Unity games run an old .NET, so Laniakea UI (.NET 10) can't load
-inside them. The menu runs next to the game and the plugin talks to it over a
-named pipe with **Laniakea.Bridge**, which loads in any .NET a mod loader uses.
-See [Laniakea.Bridge](../bridge/overview.mdx) for the full picture.
+## Before you start
 
-## 1. The menu app
+- Use Windows x64 and the supported releases in the [Installation guide](./installation.md).
+  The source checkout uses `global.json` to select the SDK.
+- Use an offline single-player Unity game **without anti-cheat**, with **BepInEx
+  5 for Unity Mono** already installed and working. This plugin does not load
+  in IL2CPP; follow the [IL2CPP example](./made-with.mdx) for that runtime.
+- Start the game once to initialize BepInEx, then quit it. Note the folder
+  containing the game executable and its exact filename. Set the game to
+  borderless or windowed mode rather than exclusive fullscreen.
 
-Create the menu as in [Installation](./installation.md):
+## 1. Build and install the plugin
 
-```bash
-dotnet new laniakea -n MyGameMenu
+Open PowerShell in the root of your Laniakea UI source checkout. Replace the
+example path with the folder that contains the game's executable:
+
+```powershell
+$GameDir = 'C:\Games\MyGame'
+$Plugin = 'samples\Laniakea.BepInEx.Sample'
+dotnet build "$Plugin\Laniakea.BepInEx.Sample.csproj" -c Release
+if ($LASTEXITCODE -ne 0) { throw 'Plugin build failed; see the error above.' }
+
+$Dest = Join-Path $GameDir 'BepInEx\plugins\LaniakeaHello'
+New-Item -ItemType Directory -Force $Dest | Out-Null
+Copy-Item "$Plugin\bin\Release\netstandard2.0\Laniakea.BepInEx.Sample.dll" $Dest
+Copy-Item "$Plugin\bin\Release\netstandard2.0\Laniakea.Bridge.dll" $Dest
 ```
 
-Describe the settings the plugin will read, and open the bridge:
+The sample's NuGet configuration supplies the BepInEx feed. Both projects in
+this walkthrough reference the framework source, so no published package
+version has to match this checkout.
 
-```csharp title="MyGameMenu/Settings.cs"
-using Laniakea;
+## 2. Run the menu and verify the link
 
-public sealed class Settings
-{
-    [Page("Player", Icon = Icon.User)]
-    [Section("Cheats")]
-    [Toggle] public bool GodMode;
-    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
-    [Toggle(Hotkey = Key.F)] public bool Fly;   // F flips it, menu open or not
+Start the game normally. In the same PowerShell window, replace `MyGame.exe`
+with the actual executable filename (not the launcher if they differ):
 
-    [Button("Add 100 gold")]
-    public void AddGold() { }   // runs in the game, see step 3
-}
+```powershell
+dotnet run --project samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj -c Release -- 'MyGame.exe'
 ```
 
-```csharp title="MyGameMenu/Program.cs"
-using Laniakea;
+Bring the game to the foreground, press Insert, and switch **Log test** on
+and back off. The BepInEx console or `BepInEx\LogOutput.log` should show
+`Menu connected.`, then `Log test: ON` and `Log test: OFF`. The plugin
+logs only changes, not every frame.
 
-using var menu = LaniakeaMenu.Create(new Settings(), new LaniakeaOptions
-{
-    Title = "My Game",
-    Target = "MyGame.exe",   // sit on the game's window, keys only count while it is in front
-    PanicKey = Key.End,
-    AutoSave = true,         // remember the settings between starts
-});
+## 3. Turn the starter into your own mod
 
-menu.OpenBridge("MyGame");   // the name the plugin connects with
-menu.Run();
+The menu is a separate .NET 10 application. The Unity Mono plugin targets
+`netstandard2.0` and talks to the menu over a named pipe. Keep the name in
+`OpenBridge` and `Connect` identical, and choose a unique name when adapting
+the sample. The plugin calls `Poll()` in Unity's `Update()` so callbacks run
+on the game thread. In `MenuConnected`, read and apply the current `LogTest`
+value, including any saved value. Use `Changed` for later edits and
+`MenuLost` to reset. Testing only toggle clicks misses the initial value:
+turn it on, close the menu, and restart or reconnect it. The game log should
+show the connection followed by `Log test: ON` without another click.
+Replace the logging action with your own game's logic only after the smoke
+test works.
+
+For games that lock the mouse, the sample releases it in `LateUpdate` while
+the menu is open and restores it when the menu closes or disconnects. The
+full source also demonstrates button callbacks and notifications when paired
+with the larger `samples/Laniakea.Sample` overlay. Run only one overlay at a
+time when using the shared sample bridge name.
+
+## 4. Package it for players
+
+If you want the game to start the menu automatically, use the repository's
+[ZIP script](../features/shipping.mdx#one-zip-for-windows-players). The sample
+plugin starts the companion only when it finds the packaged executable next
+to the loader's plugin folder. The ZIP layout keeps its .NET runtime out of
+the plugin folder.
+
+```powershell
+$BuiltPlugin = 'samples/Laniakea.BepInEx.Sample/bin/Release/netstandard2.0'
+./packaging/New-PlayerZip.ps1 -MenuProject ./samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj -MenuExe Laniakea.BepInEx.Menu.exe -PluginFiles @("$BuiltPlugin/Laniakea.BepInEx.Sample.dll", "$BuiltPlugin/Laniakea.Bridge.dll") -OutputZip ./artifacts/LaniakeaHello-win-x64.zip -PluginFolderName LaniakeaHello
 ```
 
-`Target` matters for a game: without it the overlay covers the main monitor
-and your hotkeys also fire while you type in other programs.
-
-## 2. The plugin project
-
-A BepInEx 5 plugin is a `netstandard2.0` class library. Laniakea.Bridge comes
-from nuget.org (`dotnet add package Laniakea.Bridge`), BepInEx
-from its own feed:
-
-```xml title="MyGamePlugin/MyGamePlugin.csproj"
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
-    <PackageReference Include="UnityEngine.Modules" Version="5.6.0" />
-    <PackageReference Include="Laniakea.Bridge" Version="1.3.0" />
-  </ItemGroup>
-</Project>
-```
-
-BepInEx's packages are on `https://nuget.bepinex.dev/v3/index.json`; add it to
-a `nuget.config` next to nuget.org. The sample's `nuget.config` shows the
-whole file. Use the same version for `Laniakea.Bridge` as for `Laniakea` in the
-menu.
-
-## 3. The plugin
-
-```csharp title="MyGamePlugin/Plugin.cs"
-using BepInEx;
-using UnityEngine;
-using Laniakea.Bridge;
-
-[BepInPlugin("mygame.menu", "My Game Menu", "0.1.0")]
-public sealed class Plugin : BaseUnityPlugin
-{
-    private LaniakeaLink _link = null!;
-
-    private void Awake()
-    {
-        _link = LaniakeaLink.Connect("MyGame");                    // same name as OpenBridge
-        _link.Log += line => Logger.LogInfo(line);              // typos and lost connections, in BepInEx's log
-        _link.On("AddGold", () => Player.Gold += 100);          // the [Button] method's name
-    }
-
-    private void Update()
-    {
-        _link.Poll();                                           // every frame: callbacks run here
-
-        // While no menu is connected every Get returns its fallback: features are off.
-        Player.Invincible = _link.Get("GodMode", false);
-        Player.SpeedFactor = _link.Get("Speed", 1f);
-        Player.CanFly = _link.Get("Fly", false);
-    }
-
-    private void OnDestroy() => _link.Dispose();
-}
-```
-
-`Player` stands for your game's own code. Setting names are the member names
-in the settings class (`"Speed"`, or `"Aim.Fov"` for a member of a nested
-card). A `[Keybind]` arrives as key name and mode through `GetBind`; see
-[LinkBind](../bridge/laniakea-link.mdx#linkbind).
-
-## 4. The mouse
-
-Most games with a first-person camera lock and hide the mouse every frame. The
-overlay is a separate window above the game, so a locked mouse can't reach the
-menu. Free it while the menu is open, after the game's own `Update`:
-
-```csharp
-private bool _freed;
-private CursorLockMode _lockBefore;
-private bool _visibleBefore;
-
-// in Awake:
-_link.MenuToggled += open =>
-{
-    if (open && !_freed) { _lockBefore = Cursor.lockState; _visibleBefore = Cursor.visible; _freed = true; }
-    if (!open) GiveBack();
-};
-_link.MenuLost += GiveBack;
-
-private void LateUpdate()
-{
-    if (!_freed) return;
-    Cursor.lockState = CursorLockMode.None;
-    Cursor.visible = true;
-}
-
-private void GiveBack()
-{
-    if (!_freed) return;
-    _freed = false;
-    Cursor.lockState = _lockBefore;
-    Cursor.visible = _visibleBefore;
-}
-```
-
-Pausing the game while the menu is open works the same way
-(`Time.timeScale = 0` and back). `_link.MenuOpen` tells you the state at any
-time.
-
-## 5. Build, copy, start
-
-1. Build the plugin and copy `MyGamePlugin.dll` **and** `Laniakea.Bridge.dll`
-   into `BepInEx\plugins`.
-2. Switch the game to **borderless** or **windowed**. Exclusive fullscreen
-   hides every overlay.
-3. Start the menu app and the game, in any order. The plugin connects when both
-   run, and again after either restarts.
-4. Press **Insert** for the menu.
+With a working BepInEx Mono install, extract the ZIP at the game root and
+start the game as usual. The archive uses the same `plugins/LaniakeaHello` folder
+as the manual tutorial. When moving from an older ZIP that installed its plugin
+directly under `plugins`, close the game and remove only the old loose
+`Laniakea.BepInEx.Sample.dll` first so BepInEx will not load two copies.
+Leave the loose Bridge DLL alone if another mod needs it.
+`BepInEx/LogOutput.log` reports whether the companion process started and whether
+the Bridge connected.
+The Windows desktop should still be tested before shipping.
 
 ## When something doesn't work
 
 | What you see | Why, and what to do |
 |---|---|
-| The menu shows, the game ignores it | Different names in `OpenBridge` and `Connect`, or no `Poll()` in `Update`. Turn on `_link.LogTraffic = true` and read BepInEx's log. |
-| `Get` always returns the fallback | The name doesn't match a member. The log says "Did you mean …?". |
+| The menu shows, the game ignores it | Check **Settings → Log** and BepInEx's log first. Check the names in `OpenBridge` and `Connect`, and that `Poll()` runs in `Update`. For deeper local debugging only, turn on `_link.LogTraffic`; raw traffic can include settings values. |
+| `Get` always returns the fallback | Check the connection, C# member name, and [sharing rules](../bridge/overview.mdx#what-crosses-the-bridge). |
 | Nothing shows over the game | Exclusive fullscreen. Switch to borderless. |
-| The mouse can't reach the menu | Step 4. |
+| The mouse can't reach the menu | Check the cursor section above. |
 | The character keeps walking while the menu is open | The game still has the keyboard until you click into the menu. See [Good to know](./faq.mdx#keys-and-focus). |
 | The game pauses or mutes when you click the menu | The click moved the focus to the menu; many games do that in the background. See [Good to know](./faq.mdx#keys-and-focus). |
 

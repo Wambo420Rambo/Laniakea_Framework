@@ -70,6 +70,26 @@ public sealed class LifecycleTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => app.OpenBridge("after"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dispose_before_start_is_terminal_with_or_without_a_bridge(bool openFirst)
+    {
+        var app = LaniakeaMenu.Create(new Sample(), Options());
+        var bridge = openFirst ? app.OpenBridge($"disposed-{Guid.NewGuid():N}") : null;
+        app.Dispose();
+        app.Dispose();
+
+        Assert.True(app.Closed.IsCompleted);
+        Assert.False(app.IsRunning);
+        Assert.Null(app.Bridge);
+        if (bridge is not null) Assert.False(bridge.IsAlive);
+        Assert.Throws<ObjectDisposedException>(() => app.OpenBridge("after"));
+        Assert.Throws<InvalidOperationException>(app.Start);
+        Assert.Throws<InvalidOperationException>(() => app.Attach(new FakeBackend()));
+        Assert.False(File.Exists(Path.Combine(_folder, "s.json")));
+    }
+
     public sealed class ReusedKeys
     {
         [Page("First")][Toggle(Hotkey = Key.F5)] public bool First;

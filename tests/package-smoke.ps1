@@ -1,5 +1,6 @@
 # Validate files exactly as an external consumer receives them. No global template registration.
-param([switch]$PublicFeed)
+param([switch]$PublicFeed, [string]$PackageFeed)
+if ($PublicFeed -and $PackageFeed) { throw 'Choose either the public feed or a local package feed.' }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $work = [IO.Directory]::CreateTempSubdirectory("LaniakeaPackages-").FullName
@@ -20,8 +21,18 @@ if ($PublicFeed) {
     $template = "Laniakea.Templates@$version"
 } else {
     $version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText
-    Invoke-CheckedDotnet pack "$root/src/Laniakea" -c Release -o $feed '-m:1'
-    Invoke-CheckedDotnet pack "$root/templates/Laniakea.Templates" -c Release -o $feed '-m:1'
+    if ($PackageFeed) {
+        $feed = (Resolve-Path -LiteralPath $PackageFeed).Path
+    } else {
+        foreach ($packageProject in 'src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniakea.Templates') {
+            Invoke-CheckedDotnet pack "$root/$packageProject" -c Release -o $feed '-m:1'
+        }
+    }
+    foreach ($id in 'Laniakea', 'Laniakea.Bridge', 'Laniakea.Templates') {
+        if (!(Test-Path -LiteralPath "$feed/$id.$version.nupkg" -PathType Leaf)) {
+            throw "Local release feed is missing $id $version."
+        }
+    }
     $template = "$feed/Laniakea.Templates.$version.nupkg"
 }
 $env:NUGET_PACKAGES = Join-Path $work 'cache'
@@ -30,7 +41,42 @@ Invoke-CheckedDotnet new laniakea -n FirstMenu -o $project --debug:custom-hive $
 $requested = ([xml](Get-Content "$project/FirstMenu.csproj" -Raw)).Project.ItemGroup.PackageReference.Version
 if ($requested -ne $version) { throw "Template points to $requested instead of $version" }
 $sources = @('--source', $source)
-if (!$PublicFeed) { $sources += @('--source', $feed) }
+if (!$PublicFeed) {
+    # Never silently swap a candidate package for the same version on nuget.org.
+    $config = Join-Path $work 'NuGet.Config'
+    $localPath = [Security.SecurityElement]::Escape($feed)
+    @"
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="candidate" value="$localPath" />
+    <add key="nuget.org" value="$source" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="candidate"><package pattern="Laniakea*" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+"@ | Set-Content -LiteralPath $config -Encoding utf8
+    $sources = @("-p:RestoreConfigFile=$config")
+}
+
+function Test-PublishedExecutable($folder, $argument, $check) {
+    $runner = Start-Process -FilePath "$folder/FirstMenu.exe" -ArgumentList $argument `
+        -WorkingDirectory $folder -WindowStyle Hidden -PassThru
+    try {
+        if (!$runner.WaitForExit(30000)) {
+            $runner.Kill()
+            throw "$check timed out after 30 seconds."
+        }
+        if ($runner.ExitCode -ne 0) {
+            if (Test-Path "$folder/frame-error.txt") { Get-Content "$folder/frame-error.txt" }
+            throw "$check failed with code $($runner.ExitCode)."
+        }
+        Write-Host "$check passed."
+    } finally { $runner.Dispose() }
+}
 Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
 if (!$PublicFeed) {
     $localized = Join-Path $work 'Localized'
@@ -55,18 +101,27 @@ if (!$PublicFeed) {
         foreach ($file in $expected) {
             if (!(Test-Path -LiteralPath "$work/$mode/$file")) { throw "$mode missing $file" }
         }
-        $runner = Start-Process -FilePath "$work/$mode/FirstMenu.exe" -ArgumentList '--check-frame' `
-            -WorkingDirectory "$work/$mode" -WindowStyle Hidden -PassThru
-        if (!$runner.WaitForExit(30000)) {
-            $runner.Kill()
-            throw "$mode failed to draw within 30 seconds."
-        }
-        if ($runner.ExitCode -ne 0) {
-            if (Test-Path "$work/$mode/frame-error.txt") { Get-Content "$work/$mode/frame-error.txt" }
-            throw "$mode frame failed with code $($runner.ExitCode)"
-        }
-        Write-Host "$mode frame passed."
+        Test-PublishedExecutable "$work/$mode" '--check-frame' "$mode frame"
     }
+
+    # Actual separately packed and restored binaries, joined using the public APIs.
+    # This proves the artifacts talk to each other; it does not simulate BepInEx loading.
+    $csproj = "$project/FirstMenu.csproj"
+    [xml]$xml = Get-Content -LiteralPath $csproj -Raw
+    $bridge = $xml.CreateElement('PackageReference')
+    $bridge.SetAttribute('Include', 'Laniakea.Bridge')
+    $bridge.SetAttribute('Version', "[$version]")
+    $group = $xml.SelectSingleNode('/Project/ItemGroup[PackageReference]')
+    [void]$group.AppendChild($bridge)
+    $xml.Save($csproj)
+    Copy-Item "$PSScriptRoot/package-pair.cs" "$project/PackagePair.cs"
+    Set-Content "$project/Program.cs" ($program.Replace('menu.Run();',
+        'if (args.Contains("--check-pair")) return PackagePair.Run(menu, () => settings.Enabled); menu.Run(); return 0;'))
+    Invoke-CheckedDotnet publish $project -c Release -r win-x64 --no-self-contained -o "$work/pair" @sources '-m:1'
+    foreach ($file in 'Laniakea.dll', 'Laniakea.Bridge.dll') {
+        if (!(Test-Path -LiteralPath "$work/pair/$file" -PathType Leaf)) { throw "Paired publish is missing $file." }
+    }
+    Test-PublishedExecutable "$work/pair" '--check-pair' 'Packaged Bridge handshake and setting round trip'
 }
 $readme = Get-Content "$root/README.md" -Raw
 $quick = [regex]::Match($readme, '(?s)## Quick start.*?```csharp(.*?)```')

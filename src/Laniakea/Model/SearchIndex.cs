@@ -9,6 +9,10 @@ internal sealed class SearchResult(Page page, Section? section, Row? row, Lists.
     public Lists.ListEntry? Item { get; } = item;
     public Row? List { get; } = list;
 
+    internal bool SameTarget(SearchResult other) =>
+        ReferenceEquals(Page, other.Page) && ReferenceEquals(Row, other.Row) &&
+        ReferenceEquals(Item, other.Item) && ReferenceEquals(List, other.List);
+
     internal bool Available => (Row?.Searchable ?? true) && (List?.Searchable ?? true)
         && (Section?.ShowIf?.IsMet() ?? true);
 

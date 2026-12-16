@@ -9,6 +9,65 @@ A Laniakea UI project is an ordinary .NET 10 desktop app. You publish it with
 `dotnet publish`; what your users need depends on whether you ship the runtime
 with it.
 
+## One ZIP for Windows players
+
+For a single-player Windows x64 game with a working, compatible BepInEx loader,
+start with one ZIP containing a **self-contained** menu app. Players do not
+install .NET 10 separately, but they still need a Windows release that
+[.NET 10 supports](https://learn.microsoft.com/dotnet/core/install/windows#supported-versions).
+Use supported Windows 11 x64 as the baseline. Verify and name any Windows 10
+LTSC/Enterprise edition you also support.
+
+Build the plugin for the game's BepInEx runtime first. Then run the repository's
+[ZIP script](https://github.com/Wambo420Rambo/Laniakea_Framework/blob/main/packaging/New-PlayerZip.ps1)
+from the complete source checkout that matches the framework you redistribute,
+with PowerShell and the .NET 10 SDK installed:
+
+```powershell
+./packaging/New-PlayerZip.ps1 -MenuProject ./Menu/MyMod.Menu.csproj -MenuExe MyMod.Menu.exe -PluginFiles @('./plugin-build/MyMod.dll', './plugin-build/Laniakea.Bridge.dll') -OutputZip ./artifacts/MyMod-1.0.0-win-x64.zip -PluginFolderName MyMod -ModNotices @('./MyMod-LICENSE.txt')
+```
+
+List additional plugin-side files in `PluginFiles` and your mod's license and
+notice files in `ModNotices`. Use a unique `PluginFolderName` and keep it stable
+between releases. If omitted, it defaults to the menu EXE stem. Each mod keeps
+its own files on disk; this layout does not guarantee that the loader can load
+different versions of the same assembly in one game process.
+
+The script keeps the entire menu publish folder away from BepInEx's plugin
+scanner and adds notices under its `Licenses/` directory:
+
+```text
+BepInEx/
+  plugins/
+    MyMod/
+      MyMod.dll
+      Laniakea.Bridge.dll
+  MyMod.Menu/
+    MyMod.Menu.exe
+    ... complete publish output, including native dependencies and Fonts/
+    Licenses/
+      Laniakea/
+      Mod/ (when supplied)
+```
+
+This does not install BepInEx or add autostart to your plugin. Match the menu
+folder and exe name to your plugin's launcher. In the player's instructions,
+name the compatible BepInEx build and hotkey. Once BepInEx already works, the
+player extracts the ZIP once next to the game executable, merges the
+`BepInEx` folders, and launches the game in windowed or borderless mode. If
+your plugin does not start the menu, tell the player to start the supplied exe.
+
+For the first upgrade from a flat plugin layout, close the game and remove the
+old loose copy of **your mod's plugin DLL** before extracting. Do not delete a
+loose `Laniakea.Bridge.dll` until you have checked whether another installed mod
+still depends on it. Keep the player's configs and any unrelated mods.
+
+Before distribution, extract the ZIP on a clean Windows x64 test machine with
+the correct BepInEx loader but no separately installed .NET 10 runtime. Verify
+the menu opens, settings reach the game, and the player gets a useful error or
+fallback if the menu exe is missing. Test the Windows versions you claim to
+support.
+
 ## Framework-dependent (smallest)
 
 ```bash

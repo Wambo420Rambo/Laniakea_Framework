@@ -32,6 +32,10 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
 
     public MenuRuntime Runtime { get; }
 
+    internal static ImGuiConfigFlags NavigationFlags(ImGuiConfigFlags flags, bool keyboardNavigation) =>
+        (flags & ~ImGuiConfigFlags.NavEnableKeyboard) | ImGuiConfigFlags.NavEnableGamepad |
+        (keyboardNavigation ? ImGuiConfigFlags.NavEnableKeyboard : ImGuiConfigFlags.None);
+
     /// <summary>Opens the window and runs frames on this thread until the overlay is closed.</summary>
     public void Run()
     {
@@ -47,11 +51,12 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         ImGui.SetCurrentContext(_imgui);
         var io = ImGui.GetIO();
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
-        io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard | ImGuiConfigFlags.NavEnableGamepad;
+        var keyboardNavigation = Runtime.Context.CaptureKeyboardNavigation();
+        io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
         io.DisplaySize = new(_window.Width, _window.Height);
         _renderer = new Dx11Renderer(_device.Device, _device.Context);
         _renderer.UploadFonts(); // ImGui's own font until Laniakea UI's are in
-        _input = new InputHandler(_window.Handle);
+        _input = new InputHandler(_window.Handle, keyboardNavigation);
         _window.Input = _input;
 
         Runtime.Start();
@@ -91,6 +96,11 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
 
         public void PumpMessages()
         {
+            ImGui.SetCurrentContext(overlay._imgui);
+            var keyboardNavigation = overlay.Runtime.Context.CaptureKeyboardNavigation();
+            var io = ImGui.GetIO();
+            io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
+            overlay._input!.SetKeyboardNavigation(keyboardNavigation, io);
             overlay._window!.RememberForeground();
             overlay._window.PumpMessages();
         }
@@ -115,7 +125,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
 
         public void RenderFrame()
         {
-            overlay.Runtime.Frame();
+            overlay.Runtime.Frame(keyboardPolicyCaptured: true);
             ImGui.Render();
         }
 

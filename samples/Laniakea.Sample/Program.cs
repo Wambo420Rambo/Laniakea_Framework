@@ -16,6 +16,8 @@ using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
     // Every extra is off until you turn it on:
     AutoSave     = true,     // save the settings when they change, load them at start
     ConfigsPage  = true,     // Settings > Configs: named configs and share codes
+    LogPage      = true,     // Bridge status and copyable diagnostics
+    LogFile      = "laniakea-menu.log",
     ThemePage    = true,     // Settings > Theme: presets, accent, background, scale
     ThemesFolder = "themes", // theme files (ember.json, frost.json) and the theme editor
     FlipModelSwapChain = args.Contains("--flip"), // experimental: the flip-model swap chain
@@ -124,4 +126,5 @@ game.CloseWhenGameExits = false; // a real menu would close with its game (the d
 game.GameConnected += () => LaniakeaMenu.Notify("Game connected", NoticeKind.Success);
 game.GameDisconnected += () => LaniakeaMenu.Notify("Game left");
 
+menu.Loaded += () => menu.Log.Info("Overlay started. Check the footer for Bridge connection status.");
 menu.Run(); // opens the overlay and waits until Unload or the panic key

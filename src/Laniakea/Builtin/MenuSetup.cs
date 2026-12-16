@@ -73,6 +73,8 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
 
     private static void ApplyFiles(MenuSetup setup, LaniakeaOptions options)
     {
+        setup.Context.KeyboardNavigationRequested = options.KeyboardNavigation;
+        setup.Context.CaptureKeyboardNavigation();
         setup.Context.PicturePrefix = options.EffectiveIdentity.PicturePrefix;
         setup.Context.PictureFolder = options.PictureFolderRoot;
         setup.Context.StorePickedPictures = options.StorePickedPictures;

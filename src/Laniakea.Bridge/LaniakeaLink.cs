@@ -86,7 +86,6 @@ public sealed partial class LaniakeaLink : IDisposable
     private readonly Thread _thread;
     private volatile bool _connected;
     private volatile bool _menuOpen;
-    private volatile int _menuProtocol = Wire.Protocol;
     private volatile string? _problem;
     private volatile NamedPipeClientStream? _current;
 
@@ -123,8 +122,8 @@ public sealed partial class LaniakeaLink : IDisposable
     public bool MenuOpen => _menuOpen;
 
     /// <summary>
-    /// Why the connection was refused, or null: the menu refused it, or this
-    /// link refused a menu that speaks a different bridge protocol.
+    /// Why the connection was refused, in plain language, or null if no refusal
+    /// was reported. <see cref="Log"/> may include technical details.
     /// </summary>
     public string? Problem => _problem;
 

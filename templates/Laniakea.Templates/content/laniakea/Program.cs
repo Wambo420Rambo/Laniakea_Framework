@@ -22,6 +22,10 @@ using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
     // Target = "YourGame.exe", // sit on the game's window and follow it
 });
 
+// Apply the saved local choice after settings load, then keep the overlay in sync.
+menu.Loaded += () => menu.KeyboardNavigation = settings.KeyboardNavigation;
+using var keyboardNavigationWatch = menu.Watch(s => s.KeyboardNavigation, on => menu.KeyboardNavigation = on);
+
 #if (languageSwitch)
 // Add your own labels to this starter dictionary. Missing translations fall back to English.
 var german = new Dictionary<string, string>
@@ -33,6 +37,7 @@ var german = new Dictionary<string, string>
     ["Show the HUD panel"] = "HUD anzeigen", ["Volume"] = "Lautstärke",
     ["Reset"] = "Zurücksetzen", ["Confirm"] = "Bestätigen", ["Jump to..."] = "Suchen...",
     ["Settings"] = "Einstellungen", ["Configs"] = "Konfigurationen", ["Theme"] = "Design",
+    ["Input"] = "Eingabe", ["Keyboard navigation"] = "Tastaturnavigation",
     ["Saved"] = "Gespeichert", ["No file yet"] = "Noch keine Datei", ["Unload"] = "Beenden",
 };
 void UseLanguage(int index) =>

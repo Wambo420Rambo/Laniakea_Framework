@@ -15,7 +15,12 @@ internal sealed class LogPage(LaniakeaLog log, Func<Host.MenuRuntime?> runtime, 
     {
         if (bridge() is { } link)
         {
-            Line(ui, link.Diagnostics, link.Connected ? ui.Theme.Ink : ui.Theme.Danger);
+            ui.Text(link.Status, TextStyle.Caption, !link.Connected ? ui.Theme.Danger : link.IsSyncing ? ui.Theme.Accent2 : ui.Theme.Ink);
+            if (link.ConnectionHelp is { } help)
+                ui.Text(help, TextStyle.Caption, ui.Theme.Ink2);
+            if (ui.Button("Copy technical diagnostics") &&
+                MenuPages.CopyCode(() => link.DiagnosticSummary, Clipboard.TrySetText))
+                Host.Notifications.Show("Copied technical diagnostics", NoticeKind.Success);
             if (ui.Button("Shared settings")) _shared = !_shared;
             if (_shared)
                 foreach (var name in link.SharedSettings) Line(ui, name, ui.Theme.Ink2);

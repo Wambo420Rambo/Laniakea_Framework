@@ -21,6 +21,7 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
     private readonly SearchIndex _index = new(model, interaction.Context);
     private string _query = "";
+    private string _lastQuery = "";
     private bool _focusNextFrame;
     private bool _typing; // last frame: the field had the keyboard
     private int _selected;
@@ -33,7 +34,7 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
     /// <summary>Empties the field and its results (the menu was hidden, so it reopens on the page list, not a stale search).</summary>
     public void Clear()
     {
-        _query = "";
+        _query = _lastQuery = "";
         _results = [];
         _selected = 0;
         _first = 0;
@@ -102,21 +103,29 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
     private void UpdateResults()
     {
-        if (_query.Length == 0)
+        var query = _query.Trim();
+        // Re-query while active: ShowIf can change without any model or query edit.
+        var results = _index.Find(query, int.MaxValue);
+        if (!string.Equals(query, _lastQuery, StringComparison.OrdinalIgnoreCase))
+            _first = _selected = 0;
+        else if (!ReferenceEquals(results, _results))
         {
-            if (_results.Count > 0)
-            {
-                _results = [];
-                _selected = 0;
-            }
-            return;
+            var selected = RetainSelection(_results, _selected, results);
+            _first = Math.Max(0, _first + (selected - _selected));
+            _selected = selected;
         }
 
-        // Re-query while a search is active: ShowIf and an options cog change
-        // visibility without changing the query or the page list.
-        var results = _index.Find(_query, int.MaxValue);
-        if (!ReferenceEquals(results, _results)) _first = _selected = 0;
+        _lastQuery = query;
         _results = results;
+    }
+
+    internal static int RetainSelection(IReadOnlyList<SearchResult> before, int index, IReadOnlyList<SearchResult> after)
+    {
+        if (after.Count == 0 || before.Count == 0) return 0;
+        var selected = before[Math.Clamp(index, 0, before.Count - 1)];
+        for (var i = 0; i < after.Count; i++)
+            if (selected.SameTarget(after[i])) return i;
+        return Math.Clamp(index, 0, after.Count - 1);
     }
 
     /// <summary>Draws the results in the page list's place. Returns the one clicked.</summary>
@@ -169,7 +178,7 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
     // end ImGui's editing, so the cleared text sticks.)
     private SearchResult Finish(SearchResult result)
     {
-        _query = "";
+        _query = _lastQuery = "";
         _results = [];
         _selected = 0;
         _typing = false;

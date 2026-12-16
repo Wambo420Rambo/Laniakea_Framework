@@ -68,18 +68,11 @@ public sealed partial class LaniakeaLink
     /// <see cref="Changed"/> show it once it has (a <see cref="Poll"/> or two later).
     /// Dropped while not connected. A refusal (no such setting, a value that doesn't
     /// fit, or the menu turned this off) is written to <see cref="Log"/> once per name.
-    /// Needs a menu with protocol 3 or newer; an older one is reported to <see cref="Log"/>.
     /// </summary>
     public void Set(string name, object? value)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (!_connected) return;
-        if (_menuProtocol < Wire.PutProtocol)
-        {
-            Warn("old-menu", $"Set(\"{name}\"): the menu's bridge is older (protocol {_menuProtocol}) and can't take changes from the game. Update the menu.");
-            return;
-        }
-
         Send(Wire.Line(Wire.Put, name, Values.Format(value)), "put:" + name, $"Set(\"{name}\")");
     }
 
@@ -124,16 +117,15 @@ public sealed partial class LaniakeaLink
     /// A setting that changed several times since the last call is reported once,
     /// with its newest value. At most 10,000 callbacks wait between calls; past that
     /// log lines are dropped first, then the oldest button presses, then the oldest
-    /// changes, and the next call says how many to <see cref="Log"/>.
-    /// <see cref="MenuConnected"/>, <see cref="MenuLost"/> and <see cref="MenuToggled"/>
-    /// are never dropped, so a game that pauses Poll (a loading screen) still ends on
-    /// the menu's real state.
+    /// changes. If only connection and visibility transitions remain, the oldest
+    /// transitions go first, keeping the latest state. The next call says how
+    /// many were dropped to <see cref="Log"/>.
     /// </summary>
     public void Poll()
     {
         var dropped = Interlocked.Exchange(ref _droppedCallbacks, 0);
         if (dropped > 0)
-            Deliver(Log, $"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses and changes) were dropped.");
+            Deliver(Log, $"Poll wasn't called for a while: {dropped} callbacks (log lines first, then the oldest presses, changes and connection or visibility events) were dropped.");
         while (NextCallback() is { } callback) RunCallback(callback);
     }
 

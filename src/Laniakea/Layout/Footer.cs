@@ -41,8 +41,9 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
             var status = bridge.Status;
             var chipWidth = Math.Min(text.W, Painter.Measure(TextStyle.Caption, status).X + 6);
             var chip = text with { X = text.Right - chipWidth, W = chipWidth };
-            p.Text(TextStyle.Caption, chip, status, bridge.Connected && bridge.DroppedPresses == 0 ? t.Ink2 : t.Danger, Align.Right);
-            if (ImGui.IsMouseHoveringRect(chip.Min, chip.Max)) Tooltip.ShowLiteral(bridge.Diagnostics);
+            p.Text(TextStyle.Caption, chip, status, !bridge.Connected ? t.Danger : bridge.IsSyncing ? t.Accent2 : t.Ink2, Align.Right);
+            if (bridge.ConnectionHelp is { } help && ImGui.IsMouseHoveringRect(chip.Min, chip.Max))
+                Tooltip.Show(help);
             text = text with { W = Math.Max(0, text.W - chipWidth - 4) };
         }
         DrawStatus(p, text);

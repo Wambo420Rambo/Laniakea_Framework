@@ -34,7 +34,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     private long _connectedAt;
     private readonly BridgeServer _server;
     private readonly BridgeHooks _hooks;
-    private volatile bool _connected;
+    private volatile BridgeServer.Session? _session;
 
     internal LaniakeaBridge(string name, BridgeHooks hooks, string? pipePrefix = null)
     {
@@ -47,7 +47,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     public string Name { get; }
 
     /// <summary>True while a game is connected (from its hello until it leaves).</summary>
-    public bool Connected => _connected;
+    public bool Connected => _session is { } session && _server.IsCurrent(session);
 
     internal string[] SharedSettings { get; init; } = [];
 
@@ -114,7 +114,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     public string? Value(string name)
     {
         if (_values.TryGetValue(name, out var value)) return value;
-        if (_connected && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
+        if (Connected && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
             _hooks.Log.Warn($"Bridge \"{Name}\": Value(\"{name}\"): the game hasn't published a value with that name.{Names.Hint(name, _values.Keys)}");
         return null;
     }
@@ -135,14 +135,18 @@ public sealed partial class LaniakeaBridge : IDisposable
     // Every line to the game goes through here, so LogTraffic sees it.
     private bool Send(string line)
     {
-        if (_server.Send(line))
+        return _session is { } session && Send(session, line) == BridgeServer.SendResult.Queued;
+    }
+
+    private BridgeServer.SendResult Send(BridgeServer.Session session, string line)
+    {
+        var result = _server.Send(session, line);
+        if (result == BridgeServer.SendResult.Queued)
         {
             Traffic("→", line);
-            return true;
         }
-
-        Overflowed();
-        return false;
+        else if (result == BridgeServer.SendResult.Full) Overflowed();
+        return result;
     }
 
     private void Traffic(string arrow, string line)
@@ -153,7 +157,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     // Menu thread: a setting changed, a button was pressed, the menu opened or closed.
     internal void SettingChanged(string name, object? value)
     {
-        if (_connected) SendSetting(name, value);
+        if (Connected) SendSetting(name, value);
     }
 
     // A keybind goes as "Key:Mode", a list as JSON, the rest as Values formats them.
@@ -163,17 +167,26 @@ public sealed partial class LaniakeaBridge : IDisposable
         _ => BridgeText.Format(value),
     };
 
-    internal void Pressed(string name)
+    internal bool Pressed(string name)
     {
-        if (_connected && !Send(Wire.Line(Wire.Press, name)))
+        if (_session is not { } session || !_server.IsCurrent(session)) return false;
+        switch (Send(session, Wire.Line(Wire.Press, name)))
         {
-            Interlocked.Increment(ref _lostPresses);
-            Interlocked.Increment(ref _totalLost);
+            case BridgeServer.SendResult.Full:
+                Interlocked.Increment(ref _lostPresses);
+                Interlocked.Increment(ref _totalLost);
+                break;
+            case BridgeServer.SendResult.Unavailable:
+                Interlocked.Increment(ref _totalLost);
+                _hooks.Log.Warn($"Bridge \"{Name}\": the game disconnected before button action \"{name}\" could be sent.");
+                _hooks.Post(() => Notifications.Show("The game disconnected before the action could be sent.", NoticeKind.Info));
+                break;
         }
+        return true;
     }
 
     internal void MenuToggled(bool open)
     {
-        if (_connected) Send(Wire.Line(Wire.Menu, open ? Wire.Open : Wire.Closed));
+        if (Connected) Send(Wire.Line(Wire.Menu, open ? Wire.Open : Wire.Closed));
     }
 }

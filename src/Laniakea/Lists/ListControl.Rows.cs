@@ -9,8 +9,7 @@ internal sealed partial class ListControl<T>
     {
         var items = member.Get<List<T>>();
         // A search must not repair or mutate the user's collection.
-        if (items is not null && items.Exists(static item => item is null)) return [];
-        Sync(items);
+        if (!TrySyncForSearch(items)) return [];
         return _entries;
     }
 

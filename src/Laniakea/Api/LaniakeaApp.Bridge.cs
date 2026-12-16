@@ -46,8 +46,13 @@ public sealed partial class LaniakeaApp<TSettings>
             _life.Post,
             game.All,
             () => Visible,
-            processId => Post(runtime => runtime.FollowProcess(processId)),
-            Stop,
+            processId => _runtime?.FollowProcess(processId),
+            () =>
+            {
+                if (!IsRunning) return false;
+                Stop();
+                return true;
+            },
             Log,
             game.Put), pipePrefix) { SharedSettings = game.Describe() };
         _bridge = bridge;
@@ -59,9 +64,8 @@ public sealed partial class LaniakeaApp<TSettings>
         };
         ButtonPressed += press =>
         {
-            if (!_bridge.Connected) return;
-            _bridge.Pressed(press.Name);
-            press.Handled = true; // the game runs it; the local [Button] method doesn't run it twice
+            if (press.ForwardToBridge && bridge.Pressed(press.Name))
+                press.Handled = true; // Once routed remotely, don't also run the local [Button] method.
         };
         Shown += () => bridge.MenuToggled(true);
         Hidden += () => bridge.MenuToggled(false);

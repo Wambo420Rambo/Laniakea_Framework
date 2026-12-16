@@ -40,6 +40,8 @@ public readonly partial struct ControlContext
     /// <summary>The member's name (for file names and the like).</summary>
     internal string Key { get; }
 
+    internal bool IsBuiltInRow => _row?.Store == Model.Rows.MenuStore;
+
     /// <summary>
     /// False while the row is locked by its <c>EnableIf</c>: the painter draws
     /// dimmed and nothing can be clicked or typed in.

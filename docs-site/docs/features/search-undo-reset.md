@@ -69,13 +69,21 @@ be undone again.
 
 ## Keyboard and controller in the 1.3.1 preview
 
-With the standalone overlay open, use Tab or the arrow keys to move focus,
-Space to activate a focused button and Page Up or Page Down to scroll a page.
+General keyboard navigation is off by default, so game input doesn't navigate the
+overlay. Set `KeyboardNavigation = true` in `LaniakeaOptions` to start opted in,
+or set `menu.KeyboardNavigation` at runtime to apply the choice on the next
+frame. The runtime flag isn't saved automatically. To offer an in-app
+switch, save a boolean in your app settings (if you want it remembered) and
+apply both its initial value and changes to `menu.KeyboardNavigation`. With the
+standalone overlay open, use Tab or the arrow keys to move focus, Space to
+activate a focused button and Page Up or Page Down to scroll a page.
 On a focused slider track use the numeric keypad plus and minus keys.
 An XInput controller can move focus with the D-pad, activate with A, cancel
 a popup with B and adjust a focused slider with the shoulder buttons.
-Text entry and some specialist controls still need a keyboard or mouse.
-With `Attach` the host enables ImGui navigation and supplies input events.
+Text entry, Ctrl+K and search-result arrows, key capture and configured shortcuts
+still work when general keyboard navigation is off. With `Attach`, the option
+controls Laniakea UI's own navigation shortcuts; the host owns ImGui's navigation
+flags and supplies input events.
 
 ## Reset
 

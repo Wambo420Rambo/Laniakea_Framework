@@ -166,6 +166,22 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
     }
 
 
+    // Check list order and nulls in the same pass on steady search frames.
+    // If even one entry is null, only the normal drawing path may repair it.
+    private bool TrySyncForSearch(List<T>? list)
+    {
+        var count = list?.Count ?? 0;
+        var same = count == _entries.Count;
+        for (var i = 0; i < count; i++)
+        {
+            var item = list![i];
+            if (item is null) return false;
+            if (same && !ReferenceEquals(_entries[i].Item, item)) same = false;
+        }
+        if (!same) Sync(list);
+        return true;
+    }
+
     // Matches the entries to the list; builds rows only for new items. Returns true if a null item was replaced.
     private bool Sync(List<T>? list)
     {

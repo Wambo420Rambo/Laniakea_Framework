@@ -19,4 +19,9 @@ public sealed class Settings
     [Section("HUD", Icon = Icon.Layers, Column = 1)]
     [Toggle(Label = "Show the HUD panel")] public bool ShowHud = true;
     [Volume]                               public float Volume = 0.8f;
+
+    [Page("Settings")]
+    [Section("Input")]
+    [Toggle(Label = "Keyboard navigation"), NotShared]
+    public bool KeyboardNavigation; // Off until the player opts in.
 }

@@ -80,6 +80,20 @@ internal sealed partial class LaniakeaContext
         return new LaniakeaContext { _claimed = true };
     }
 
+    private volatile bool _keyboardNavigationRequested;
+
+    internal bool KeyboardNavigationRequested
+    {
+        get => _keyboardNavigationRequested;
+        set => _keyboardNavigationRequested = value;
+    }
+
+    // Only the rendering thread reads the effective policy. The overlay captures
+    // it before dispatching input; attached hosts capture it before drawing.
+    internal bool KeyboardNavigation { get; private set; }
+
+    internal bool CaptureKeyboardNavigation() => KeyboardNavigation = _keyboardNavigationRequested;
+
     public Textures.State Textures { get; } = new();
 
     public Fonts.State Fonts { get; } = new();

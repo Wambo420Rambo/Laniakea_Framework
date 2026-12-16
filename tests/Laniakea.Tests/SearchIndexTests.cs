@@ -180,6 +180,46 @@ public class SearchIndexTests
     }
 
     [Fact]
+    public void Search_selection_stays_on_the_same_setting_when_a_match_appears_above_it()
+    {
+        var settings = new Conditional();
+        var index = new SearchIndex(MenuModel.Build(settings), new Host.LaniakeaContext());
+        var before = index.Find("aim");
+        var selected = Array.FindIndex(before.ToArray(), result => result.Title == "Always aim");
+
+        settings.Esp = true;
+        var after = index.Find("aim");
+        var retained = Shell.SearchBox.RetainSelection(before, selected, after);
+        Assert.True(retained > selected);
+        Assert.Same(before[selected], after[retained]);
+        Assert.Equal(selected, Shell.SearchBox.RetainSelection(after, retained, before));
+    }
+
+    [Fact]
+    public void Search_selection_survives_reindexing_a_large_list_and_falls_back_after_removal()
+    {
+        var settings = new Locations
+        {
+            Cities = Enumerable.Range(1, 200).Select(i => new ListItem { Name = $"City {i}" }).ToList(),
+        };
+        var index = new SearchIndex(MenuModel.Build(settings), new Host.LaniakeaContext());
+        var before = index.Find("city", int.MaxValue);
+        Assert.True(before.Count > 200);
+        var selected = before.Count - 1;
+
+        settings.Cities.Insert(0, new ListItem { Name = "City new" });
+        var after = index.Find("city", int.MaxValue);
+        var retained = Shell.SearchBox.RetainSelection(before, selected, after);
+        Assert.NotSame(before[selected], after[retained]);
+        Assert.Same(before[selected].Item, after[retained].Item);
+        Assert.Same(before[selected].Row, after[retained].Row);
+
+        settings.Cities.RemoveAt(settings.Cities.Count - 1);
+        var remaining = index.Find("city", int.MaxValue);
+        Assert.Equal(remaining.Count - 1, Shell.SearchBox.RetainSelection(after, retained, remaining));
+    }
+
+    [Fact]
     public void Search_scroll_keeps_the_selection_visible_beyond_eight_results()
     {
         Assert.Equal(6, Shell.SearchBox.ScrollStart(0, 10, 5, 15));

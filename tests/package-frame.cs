@@ -15,9 +15,11 @@ internal sealed class PackageFrame : ILaniakeaBackend
             var io = ImGui.GetIO();
             io.DisplaySize = new Vector2(1920, 1080);
             io.DeltaTime = 1f / 60;
-            var frame = menu.Attach(new PackageFrame());
+            var backend = new PackageFrame();
+            var frame = menu.Attach(backend);
             for (var i = 0; i < 3; i++)
             {
+                backend.ApplyFonts();
                 ImGui.NewFrame();
                 frame.Draw();
                 ImGui.Render();
@@ -36,14 +38,26 @@ internal sealed class PackageFrame : ILaniakeaBackend
         }
     }
 
+    private Action? _pendingFonts;
+
+    // An attached host can receive a new font request mid-draw. ImGui locks
+    // the atlas until Render(), so apply queued changes before the next frame.
     public bool RebuildFonts(Action addFonts)
     {
+        if (_pendingFonts is not null) return false;
+        _pendingFonts = addFonts;
+        return true;
+    }
+
+    internal void ApplyFonts()
+    {
+        if (_pendingFonts is not { } addFonts) return;
+        _pendingFonts = null;
         var atlas = ImGui.GetIO().Fonts;
         atlas.Clear();
         addFonts();
-        if (!atlas.Build()) throw new InvalidOperationException("Font build failed.");
+        if (!atlas.Build()) throw new InvalidOperationException("Font atlas could not be built.");
         atlas.SetTexID(new IntPtr(1));
-        return true;
     }
 
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) => new(2);

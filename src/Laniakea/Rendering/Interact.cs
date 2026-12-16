@@ -57,9 +57,10 @@ internal static class Interact
         var visible = track.Intersect(context.VisibleArea);
         if (!context.Enabled || context.Interaction.PopupOpen || visible.W < 1 || visible.H < 1 ||
             !ImGui.GetIO().NavVisible || !ImGui.IsItemFocused()) return 0;
-        if (ImGui.IsKeyPressed(ImGuiKey.Minus) || ImGui.IsKeyPressed(ImGuiKey.KeypadSubtract) ||
+        var keyboard = context.Interaction.Context.KeyboardNavigation;
+        if ((keyboard && (ImGui.IsKeyPressed(ImGuiKey.Minus) || ImGui.IsKeyPressed(ImGuiKey.KeypadSubtract))) ||
             ImGui.IsKeyPressed(ImGuiKey.GamepadL1)) return -1;
-        if (ImGui.IsKeyPressed(ImGuiKey.Equal) || ImGui.IsKeyPressed(ImGuiKey.KeypadAdd) ||
+        if ((keyboard && (ImGui.IsKeyPressed(ImGuiKey.Equal) || ImGui.IsKeyPressed(ImGuiKey.KeypadAdd))) ||
             ImGui.IsKeyPressed(ImGuiKey.GamepadR1)) return 1;
         return 0;
     }

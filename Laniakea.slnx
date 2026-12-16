@@ -17,6 +17,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Laniakea.Sample/Laniakea.Sample.csproj" />
     <Project Path="samples/Laniakea.Bridge.Sample/Laniakea.Bridge.Sample.csproj" />
+    <Project Path="samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj" />
     <Project Path="samples/Laniakea.BepInEx.Sample/Laniakea.BepInEx.Sample.csproj" />
     <Project Path="samples/Laniakea.Attach.Sample/Laniakea.Attach.Sample.csproj" />
     <Project Path="samples/Laniakea.Genres.Sample/Laniakea.Genres.Sample.csproj" />

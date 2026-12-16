@@ -10,7 +10,7 @@ public sealed partial class LaniakeaLink
     // What a waiting callback is: it decides what may be dropped when Poll isn't called (F4).
     private enum CallbackKind
     {
-        Lifecycle, // MenuConnected, MenuLost, MenuToggled: never dropped
+        Lifecycle, // MenuConnected, MenuLost, MenuToggled: keep the newest under sustained backlog
         Changed,   // one per setting until Poll runs it, with the newest value
         Press,     // a button press: dropped after log lines
         Log,       // a Log line: dropped first
@@ -41,14 +41,14 @@ public sealed partial class LaniakeaLink
     private readonly object _queueGate = new object();
     private readonly LinkedList<Callback> _callbacks = new LinkedList<Callback>();
     private readonly Dictionary<string, PendingValue> _pendingChanges = new Dictionary<string, PendingValue>(StringComparer.Ordinal);
-    private int _queuedLogs, _queuedPresses;
+    private int _queuedLogs, _queuedPresses, _queuedChanges;
 
     private void Queue(Action callback) => Queue(CallbackKind.Log, callback);
 
     // Callbacks wait here for Poll. A plugin that never polls must not grow memory
     // without end: past MaxQueuedCallbacks a log line goes first, then the oldest
-    // press, then the oldest change. Connect, lose and toggle are never dropped, so a
-    // plugin that pauses Poll still ends on the menu's real state.
+    // press, then the oldest change. Only when the backlog is entirely lifecycle
+    // events do we discard the oldest such transition, keeping the newest state.
     private void Queue(CallbackKind kind, Action callback) => Queue(new Callback(kind, callback));
 
     private void Queue(Callback callback)
@@ -59,7 +59,11 @@ public sealed partial class LaniakeaLink
             if (callback.Kind == CallbackKind.Lifecycle) _pendingChanges.Clear();
             _callbacks.AddLast(callback);
             Count(callback.Kind, +1);
-            while (_callbacks.Count > MaxQueuedCallbacks && DropOne()) Interlocked.Increment(ref _droppedCallbacks);
+            if (_callbacks.Count > MaxQueuedCallbacks)
+            {
+                DropOne();
+                Interlocked.Increment(ref _droppedCallbacks);
+            }
         }
     }
 
@@ -93,9 +97,16 @@ public sealed partial class LaniakeaLink
 
     private void QueuePress(Action press) => Queue(CallbackKind.Press, press);
 
-    // Under _queueGate. False when only lifecycle callbacks are left.
-    private bool DropOne()
+    // Under _queueGate, on a nonempty queue. Preserve the latest lifecycle
+    // transitions if 10,000 old transitions alone survived all other eviction.
+    private void DropOne()
     {
+        if (_queuedLogs == 0 && _queuedPresses == 0 && _queuedChanges == 0)
+        {
+            _callbacks.RemoveFirst();
+            return;
+        }
+
         var kind = _queuedLogs > 0 ? CallbackKind.Log : _queuedPresses > 0 ? CallbackKind.Press : CallbackKind.Changed;
         for (var node = _callbacks.First; node is not null; node = node.Next)
         {
@@ -103,10 +114,8 @@ public sealed partial class LaniakeaLink
             _callbacks.Remove(node);
             Count(kind, -1);
             if (kind == CallbackKind.Changed) ForgetPending(node.Value);
-            return true;
+            return;
         }
-
-        return false;
     }
 
     // A dropped Changed callback must not keep its name "waiting": the next change queues a new one.
@@ -126,6 +135,7 @@ public sealed partial class LaniakeaLink
     {
         if (kind == CallbackKind.Log) _queuedLogs += delta;
         else if (kind == CallbackKind.Press) _queuedPresses += delta;
+        else if (kind == CallbackKind.Changed) _queuedChanges += delta;
     }
 
     // Poll: the oldest waiting callback, or null.

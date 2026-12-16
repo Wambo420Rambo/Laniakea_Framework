@@ -31,19 +31,19 @@ internal sealed class ButtonControl(string text, bool besideLabel, bool confirm,
         }
 
         _armedUntil = 0;
-        Run(caption, member, context.App);
+        Run(caption, member, context.App, context.IsBuiltInRow);
         context.Changed(); // an action may change settings; save them
     }
 
     // ButtonPressed first: a handler can mark the press handled and skip the method.
-    internal static void Run(string caption, MemberBinding? member, LaniakeaContext? app = null)
+    internal static void Run(string caption, MemberBinding? member, LaniakeaContext? app = null, bool builtIn = false)
     {
         app ??= LaniakeaContext.Current;
         try
         {
             if (app.ButtonPressed is { } pressed)
             {
-                var press = new ButtonPress(member?.Name ?? caption, caption);
+                var press = new ButtonPress(member?.Name ?? caption, caption, !builtIn);
                 pressed(press);
                 if (press.Handled) return;
             }

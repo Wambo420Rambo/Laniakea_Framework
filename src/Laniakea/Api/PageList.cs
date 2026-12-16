@@ -84,14 +84,16 @@ public sealed class PageList
         lock (_adding) _removing[name] = _removing.GetValueOrDefault(name) + 1;
         _onMenuThread(() =>
         {
-            try
+            lock (_adding)
             {
-                _model.RemovePage(name);
-            }
-            finally
-            {
-                lock (_adding)
+                try
+                {
+                    _model.RemovePage(name);
+                }
+                finally
+                {
                     if (--_removing[name] == 0) _removing.Remove(name);
+                }
             }
         });
     }

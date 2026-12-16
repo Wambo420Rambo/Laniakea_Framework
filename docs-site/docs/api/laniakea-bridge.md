@@ -170,10 +170,9 @@ reported to `CallbackFailed` and never breaks the poll loop.
 A setting that changed several times since the last call is reported once,
 with its newest value. At most 10,000 callbacks wait between calls; past that
 log lines are dropped first, then the oldest button presses, then the oldest
-changes, and the next call says how many to `Log`.
-`MenuConnected`, `MenuLost` and `MenuToggled`
-are never dropped, so a game that pauses Poll (a loading screen) still ends on
-the menu's real state.
+changes. If only connection and visibility transitions remain, the oldest
+transitions go first, keeping the latest state. The next call says how
+many were dropped to `Log`.
 
 #### `public string Problem { get; }`
 
@@ -192,7 +191,7 @@ Asks the menu to change a setting. The menu applies it like its own code would
 `Changed` show it once it has (a `Poll` or two later).
 Dropped while not connected. A refusal (no such setting, a value that doesn't
 fit, or the menu turned this off) is written to `Log` once per name.
-Needs a menu with protocol 3 or newer; an older one is reported to `Log`.
+The plugin and menu must use the same Bridge wire format. A mismatch prevents the connection.
 
 ## Laniakea.Bridge.LinkBind
 

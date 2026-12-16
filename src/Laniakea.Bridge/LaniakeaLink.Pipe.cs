@@ -134,16 +134,20 @@ public sealed partial class LaniakeaLink
         switch (fields.At(0))
         {
             case Wire.Hello:
-                var agreed = Wire.Agreed(fields.At(1));
-                if (agreed == 0)
+                if (!Wire.TryVersion(fields.At(1), out var menuVersion))
                 {
-                    _problem = $"The menu's bridge speaks protocol {(fields.At(1) is { Length: > 0 } v ? v : "?")}, this bridge {Wire.OldestProtocol} to {Wire.Protocol}: update the older one.";
-                    Warn("refused:" + _problem, "This link refused the menu: " + _problem);
+                    _problem = "The menu didn't start the bridge correctly. Restart the menu and game.";
+                    Warn("bad-hello", "This link refused the menu: invalid bridge hello.");
+                    return false;
+                }
+                if (!Wire.MatchesVersion(menuVersion))
+                {
+                    _problem = Wire.VersionMismatchMessage;
+                    Warn("version:" + menuVersion, $"This link refused the menu: menu protocol {menuVersion}, game plugin expects protocol {Wire.Protocol}. " + _problem);
                     return false;
                 }
 
-                // The protocol is agreed; its settings follow. "ready" is what turns the features on.
-                _menuProtocol = agreed;
+                // "ready" is what turns the features on.
                 _problem = null;
                 break;
             case Wire.Ready:
@@ -185,7 +189,7 @@ public sealed partial class LaniakeaLink
             case Wire.Error:
                 _problem = fields.At(1);
                 Warn("refused:" + _problem, "The menu refused the connection: " + _problem);
-                break;
+                return false;
         }
 
         return true;

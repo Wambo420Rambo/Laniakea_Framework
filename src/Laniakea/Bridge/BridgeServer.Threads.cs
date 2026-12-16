@@ -7,12 +7,25 @@ namespace Laniakea.Bridge;
 internal sealed partial class BridgeServer
 {
     // Waits for a game. A game that just left gets a grace period to come back (a restart) before the menu is told it's gone.
-    private bool WaitForGame(NamedPipeServerStream server, bool hadGame)
+    private bool WaitForGame(NamedPipeServerStream server, ref long? deadline)
     {
         var waiting = server.WaitForConnectionAsync(_stop.Token);
-        if (hadGame && !Wait(waiting, _bridge.GracePeriod)) _bridge.GameGone();
+        if (deadline is { } expires)
+        {
+            Wait(waiting, TimeSpan.FromMilliseconds(Remaining(expires)));
+            if (CheckGrace(ref deadline)) return false;
+        }
         Wait(waiting, Timeout.InfiniteTimeSpan);
         return !_stop.IsCancellationRequested;
+    }
+
+    private static long Remaining(long deadline) => Math.Max(0, deadline - Environment.TickCount64);
+
+    private bool CheckGrace(ref long? deadline)
+    {
+        if (deadline is not { } expires || Remaining(expires) != 0) return false;
+        deadline = null;
+        return _bridge.GameGone();
     }
 
     private bool Wait(Task task, TimeSpan timeout)

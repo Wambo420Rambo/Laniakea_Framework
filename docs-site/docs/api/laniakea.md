@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 982 | 925 | 57 | 0 |
+| 106 | 106 | 984 | 927 | 57 | 0 |
 
 ## Types
 
@@ -2162,6 +2162,12 @@ menu.Confirm("Delete config?", "\"Legit\" will be gone for good.", () => Delete(
 Stops the menu and waits for it to close and save. On the menu's own
 thread (a handler, or your render thread with `Attach`) it
 closes at once instead, since no later frame may come to do it.
+For an attached menu, dispose on the thread that called `Attach`
+before destroying its renderer. From another thread, use `Stop`
+and keep the host drawing until `Closed` completes.
+
+- `InvalidOperationException`: An attached menu is still running
+and disposal was requested from outside its host render thread.
 
 #### `public void EnableIf<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Func<TSettings, bool> condition)`
 
@@ -2206,6 +2212,15 @@ Raised when the menu closes (menu key, X or `Visible`). The overlay keeps runnin
 #### `public bool IsRunning { get; }`
 
 True between `Start` and the menu closing.
+
+#### `public bool KeyboardNavigation { get; set; }`
+
+General keyboard navigation, initially `KeyboardNavigation`
+(off by default). Read or set from any thread. The getter returns the requested
+value immediately; the menu applies it at the next frame boundary.
+Search, text entry, key capture, configured shortcuts and gamepad input are unchanged.
+With `Attach`, the host still owns its ImGui navigation flags and key events.
+This property is not saved by the framework.
 
 #### `public event Action Loaded`
 
@@ -2461,7 +2476,7 @@ closest name, for typos). To see every line on the pipe, turn on
 #### `public bool AllowGameChanges { get; set; }`
 
 True (the default): the game may change settings with `link.Set(name, value)`
-(a `Laniakea.Bridge` of protocol 3 or newer). The change is applied on the menu
+from a plugin that uses the same Bridge wire format. The change is applied on the menu
 thread like `menu.Set`: kept in range, reported as `Game`,
 saved, and sent back to the game. A setting the menu shows as locked
 (its `EnableIf` is false) is refused like the user's own click would be.
@@ -2663,9 +2678,11 @@ code or snapshots, use `Create<T>`; Run is exactly
 
 The menu writes the settings object on its own render thread.
 Reading `bool`, `int`, `float`, enum and `Key`
-fields from other threads is safe. Larger values such as a
-`Vector4` colour can be read half-way through a change; copy them
-into a local once per use, and don't rely on two fields changing together.
+fields from other threads does not tear, but separate reads do not give
+a consistent group of values. Larger values such as a `Vector4` colour
+can tear even when copied into a local. Use `Create<T>`
+and `Snapshot` for a consistent read of
+menu settings. Treat the returned snapshot as read-only.
 
 Mistakes in the settings class or options show a message box that
 names the member (details go to `error.log` next to the exe) and return 1.
@@ -2810,6 +2827,14 @@ scaled up instead of baked twice. Default: `Latin`.
 Technical names an app leaves on the machine: window class, mutex,
 bridge pipe, marker files and the per-user folder. `Title`
 stays the name people see. Set this before the menu is created.
+
+#### `public bool KeyboardNavigation { get; init; }`
+
+Enables general keyboard navigation of menu controls: Tab, arrows, page scrolling,
+and focused control activation. Off by default. Search, text entry, key capture,
+configured shortcuts and gamepad input are unchanged. This is the start value;
+set `menu.KeyboardNavigation` while the menu runs. With `Attach`, this
+controls Laniakea UI's own navigation shortcuts; the host owns ImGui's flags.
 
 #### `public bool KeysOnlyWhenTargetFocused { get; init; }`
 
