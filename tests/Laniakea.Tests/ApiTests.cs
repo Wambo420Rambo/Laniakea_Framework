@@ -122,6 +122,7 @@ public sealed class ApiTests : IDisposable
         var app = LaniakeaMenu.Create(new Sample(), Options);
         Assert.Throws<ArgumentException>(() => app.Watch(s => s.Pings, _ => { }));
         Assert.Throws<ArgumentException>(() => app.Watch(s => s.Fov * 2, _ => { }));
+        Assert.Throws<ArgumentException>(() => app.Watch<double>(s => s.Fov, _ => { }));
     }
 
     [Fact]

@@ -15,13 +15,18 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <see cref="Changed"/>. Dispose the result to stop.
     /// <code>menu.Watch(s =&gt; s.GodMode, on =&gt; LaniakeaMenu.Notify(on ? "God mode" : "Mortal"));</code>
     /// </summary>
-    /// <exception cref="ArgumentException">Not a member of the settings object, or not a row in the menu.</exception>
+    /// <exception cref="ArgumentException">Not a saved row in the menu, or its value cannot be passed to the handler without conversion.</exception>
     public IDisposable Watch<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         var name = SettingWatch.MemberName(setting);
-        if (!Setup.Model.RowsOf(name).Any(row => row.Saved && row.Store == Model.Rows.UserStore))
+        var saved = Setup.Model.RowsOf(name).FirstOrDefault(row => row.Saved && row.Store == Model.Rows.UserStore);
+        if (saved is null)
             throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", nameof(setting));
+
+        var type = saved.Member!.Type;
+        if (!typeof(TValue).IsAssignableFrom(type))
+            throw new ArgumentException($"{name} is {TypeNames.WithArticle(TypeNames.Friendly(type))}, not {TypeNames.Friendly(typeof(TValue))}.", nameof(setting));
 
         Action<SettingChange> listener = change =>
         {

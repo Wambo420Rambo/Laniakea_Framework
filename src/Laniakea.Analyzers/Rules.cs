@@ -45,7 +45,7 @@ internal static class Rules
 
     public static readonly DiagnosticDescriptor SettingsRoot = new(
         "LUI007", "Settings root cannot be generated for trimming or Native AOT",
-        "Laniakea cannot generate a description for settings root '{0}'; use a public or internal non-generic class (and public or internal containing types)",
+        "Laniakea cannot generate a description for settings root '{0}'; use a public or internal non-generic class with supported settings members",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
-        description: "Trimmed or Native AOT apps cannot use the reflection fallback for an unnameable or generic settings root. A non-generic class may still inherit from a closed generic base.");
+        description: "Trimmed or Native AOT apps cannot use the reflection fallback for an unnameable, generic or otherwise unsupported settings root. A non-generic class may still inherit from a closed generic base.");
 }

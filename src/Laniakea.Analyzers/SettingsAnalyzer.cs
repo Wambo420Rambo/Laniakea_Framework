@@ -51,11 +51,22 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
         if (context.Operation is not IInvocationOperation { TargetMethod: { } method }
             || method.Name is not ("Create" or "Run")
             || !SymbolEqualityComparer.Default.Equals(method.ContainingType, menu)
-            || method.TypeArguments.Length != 1
-            || method.TypeArguments[0] is not INamedTypeSymbol root
-            || root.TypeKind != TypeKind.Class
-            || (!root.IsGenericType && (shapes.CanName(root)
-                || !SymbolEqualityComparer.Default.Equals(root.ContainingAssembly, shapes.Compilation.Assembly))))
+            || method.TypeArguments.Length != 1)
+            return;
+
+        // The menu uses the runtime type. When a concrete construction is visible,
+        // verify it even if the public call explicitly selected a broader TSettings.
+        IOperation? settings = ((IInvocationOperation)context.Operation).Arguments
+            .FirstOrDefault(argument => argument.Parameter?.Ordinal == 0)?.Value;
+        while (settings is IConversionOperation { OperatorMethod: null } conversion)
+            settings = conversion.Operand;
+        if (((settings as IObjectCreationOperation)?.Type ?? method.TypeArguments[0]) is not INamedTypeSymbol root
+            || root.TypeKind != TypeKind.Class)
+            return;
+
+        if (!root.IsGenericType
+            && (!SymbolEqualityComparer.Default.Equals(root.ContainingAssembly, shapes.Compilation.Assembly)
+                || ShapeFile.CanGenerateRoot(shapes, root)))
             return;
 
         context.ReportDiagnostic(Diagnostic.Create(Rules.SettingsRoot, context.Operation.Syntax.GetLocation(),

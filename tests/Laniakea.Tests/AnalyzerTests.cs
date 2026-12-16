@@ -73,6 +73,28 @@ public class AnalyzerTests
     }
 
     [Fact]
+    public async Task Aot_warns_for_nameable_settings_with_ungeneratable_inherited_callback()
+    {
+        var found = await Ids("""
+            public class GenericBase<T>
+            {
+                [Toggle(OnChange = nameof(Refresh))] public bool On;
+                private void Refresh(bool value) { }
+            }
+            public class Derived : GenericBase<int> { }
+            public static class Host
+            {
+                public static void Open()
+                {
+                    LaniakeaMenu.Create(new Derived());
+                    LaniakeaMenu.Create<object>(new Derived());
+                }
+            }
+            """, "PublishAot");
+        Assert.Equal(2, found.Length);
+        Assert.All(found, d => Assert.True(d.StartsWith("LUI007:") && d.Contains("Derived"), d));
+    }
+    [Fact]
     public async Task A_correct_settings_class_has_no_warnings()
     {
         var found = await Ids("""
