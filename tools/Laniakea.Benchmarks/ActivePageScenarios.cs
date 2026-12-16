@@ -55,12 +55,25 @@ internal static class ActivePageScenarios
                 }
                 var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
                 if (vertices == 0) throw new InvalidOperationException($"No draw data was produced for {name}.");
+                var drawData = ImGui.GetDrawData();
+                var offsetCommands = 0;
+                for (var i = 0; i < drawData.CmdListsCount; i++)
+                {
+                    var list = drawData.CmdLists[i];
+                    var listOffsets = 0;
+                    for (var j = 0; j < list.CmdBuffer.Size; j++)
+                        if (list.CmdBuffer[j].ElemCount != 0 && list.CmdBuffer[j].VtxOffset > 0) listOffsets++;
+                    if (list.VtxBuffer.Size > 1 << 16 && listOffsets == 0)
+                        throw new InvalidOperationException($"A draw list for {name} exceeded 16-bit indices without vertex offsets.");
+                    offsetCommands += listOffsets;
+                }
+
                 Array.Sort(samples);
                 string P(double fraction) => ReportWriter.Number(
                     samples[(int)Math.Ceiling(samples.Length * fraction) - 1] * 1_000_000d / Stopwatch.Frequency, 2);
                 scenario.Add($"{rowCount:N0} active rows / {sectionCount} cards",
                     $"{P(.50)} / {P(.95)} / {P(.99)} µs",
-                    $"p50 / p95 / p99 headless wall time over {samples.Length} draws; {ReportWriter.PerFrame(bytes / (double)samples.Length)}; {vertices / samples.Length:N0} vertices/frame");
+                    $"p50 / p95 / p99 headless wall time over {samples.Length} draws; {ReportWriter.PerFrame(bytes / (double)samples.Length)}; {vertices / samples.Length:N0} vertices/frame; {offsetCommands} offset commands in the final frame");
             }
         }
         catch (Exception error)
