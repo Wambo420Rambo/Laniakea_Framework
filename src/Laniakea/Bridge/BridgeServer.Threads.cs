@@ -12,7 +12,10 @@ internal sealed partial class BridgeServer
         var waiting = server.WaitForConnectionAsync(_stop.Token);
         if (deadline is { } expires)
         {
-            Wait(waiting, TimeSpan.FromMilliseconds(Remaining(expires)));
+            // Task timeouts and TickCount64 have different resolutions. A timed-out
+            // wait can return before the tick clock reaches the deadline.
+            while (Remaining(expires) is > 0 and var remaining)
+                if (Wait(waiting, TimeSpan.FromMilliseconds(remaining))) break;
             if (CheckGrace(ref deadline)) return false;
         }
         Wait(waiting, Timeout.InfiniteTimeSpan);
