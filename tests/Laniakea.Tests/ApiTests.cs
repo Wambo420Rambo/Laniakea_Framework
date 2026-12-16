@@ -116,6 +116,33 @@ public sealed class ApiTests : IDisposable
         Assert.Equal([60f], seen);
     }
 
+    private class BaseWatchSettings
+    {
+        [Toggle, SavedAs("BaseEnabled")] public bool Enabled;
+    }
+
+    private sealed class DerivedWatchSettings : BaseWatchSettings
+    {
+        [Toggle, SavedAs("DerivedEnabled")] public new bool Enabled;
+    }
+
+    [Fact]
+    public void Watch_distinguishes_hidden_members_with_the_same_name()
+    {
+        var app = LaniakeaMenu.Create(new DerivedWatchSettings(), Options);
+        var derived = new List<bool>();
+        var inherited = new List<bool>();
+        using var watch = app.Watch(s => s.Enabled, derived.Add);
+        using var watchBase = app.Watch(s => ((BaseWatchSettings)s).Enabled, inherited.Add);
+
+        app.Set(s => ((BaseWatchSettings)s).Enabled = true);
+        Assert.Empty(derived);
+        Assert.Equal([true], inherited);
+        app.Set(s => s.Enabled = true);
+        Assert.Equal([true], derived);
+        Assert.Equal([true], inherited);
+    }
+
     [Fact]
     public void Watch_rejects_what_isnt_a_setting()
     {

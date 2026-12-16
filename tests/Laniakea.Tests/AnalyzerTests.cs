@@ -95,6 +95,30 @@ public class AnalyzerTests
         Assert.All(found, d => Assert.True(d.StartsWith("LUI007:") && d.Contains("Derived"), d));
     }
     [Fact]
+    public async Task Aot_does_not_reject_an_abstract_static_type_with_generated_instances()
+    {
+        var found = await Ids("""
+            public abstract class BaseSettings { [Toggle] public bool On; }
+            public sealed class ConcreteSettings : BaseSettings { }
+            public abstract class GenericBase<T> { [Toggle] public bool On; }
+            public sealed class ConcreteGenericSettings : GenericBase<int> { }
+            public static class Host
+            {
+                public static void Open()
+                {
+                    BaseSettings settings = new ConcreteSettings();
+                    LaniakeaMenu.Create(settings);
+                    LaniakeaMenu.Create<BaseSettings>(new ConcreteSettings());
+
+                    GenericBase<int> generic = new ConcreteGenericSettings();
+                    LaniakeaMenu.Create(generic);
+                }
+            }
+            """, "PublishAot");
+        Assert.Empty(found);
+    }
+
+    [Fact]
     public async Task A_correct_settings_class_has_no_warnings()
     {
         var found = await Ids("""

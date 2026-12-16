@@ -19,8 +19,9 @@ public sealed partial class LaniakeaApp<TSettings>
     public IDisposable Watch<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        var name = SettingWatch.MemberName(setting);
-        var saved = Setup.Model.RowsOf(name).FirstOrDefault(row => row.Saved && row.Store == Model.Rows.UserStore);
+        var (name, members) = SettingWatch.Path(setting);
+        var saved = Setup.Model.RowsOf(name).FirstOrDefault(row =>
+            row.Saved && row.Store == Model.Rows.UserStore && row.Member!.Matches(members));
         if (saved is null)
             throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", nameof(setting));
 
@@ -30,7 +31,7 @@ public sealed partial class LaniakeaApp<TSettings>
 
         Action<SettingChange> listener = change =>
         {
-            if (change.Name == name) handler((TValue)change.NewValue!);
+            if (ReferenceEquals(change.Row, saved)) handler((TValue)change.NewValue!);
         };
         Changed += listener;
         return new SettingWatch.Subscription(() => Changed -= listener);

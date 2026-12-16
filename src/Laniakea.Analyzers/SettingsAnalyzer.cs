@@ -61,7 +61,8 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
         while (settings is IConversionOperation { OperatorMethod: null } conversion)
             settings = conversion.Operand;
         if (((settings as IObjectCreationOperation)?.Type ?? method.TypeArguments[0]) is not INamedTypeSymbol root
-            || root.TypeKind != TypeKind.Class)
+            || root.TypeKind != TypeKind.Class
+            || root.IsAbstract) // static type only; an abstract class cannot be the runtime settings root
             return;
 
         if (!root.IsGenericType
