@@ -10,7 +10,7 @@ internal sealed partial class LaniakeaOverlay
 {
     private const int MaxRecoveriesInARow = 3;
     private Exception? _deviceFailure;
-    private int _recoveries;
+    private readonly GraphicsRecovery _recovery = new(MaxRecoveriesInARow);
 
     // Draws and presents; true if the frame reached the screen.
     private bool Draw(ImDrawDataPtr data)
@@ -20,7 +20,7 @@ internal sealed partial class LaniakeaOverlay
             _device!.Begin();
             _renderer!.Render(data);
             _device.Present(vsync: true);
-            _recoveries = 0;
+            _recovery.Presented();
             return true;
         }
         catch (SharpGenException error) when (_device!.Lost)
@@ -53,23 +53,28 @@ internal sealed partial class LaniakeaOverlay
         : Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
 
     // A new device and renderer for the same window. Pictures load again on their next use; the fonts are rebuilt.
-    private void Recover()
+    private bool Recover()
     {
-        if (_deviceFailure is not { } failure) return;
-        // Raise the original failure here, outside the Win32 callback that must swallow exceptions.
-        if (failure is OutOfMemoryException || _recoveries >= MaxRecoveriesInARow)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        _deviceFailure = null;
-        _recoveries++;
-        Runtime.Context.MakeCurrent();
-        Textures.ReleaseAll();
-        DisposeGraphics();
+        if (_deviceFailure is not { } failure) return true;
+        // Handle the original Win32 callback error here. A removed/reset
+        // replacement can retry next loop, with no frame on partial graphics.
+        var rebuilt = _recovery.TryRebuild(failure, () =>
+        {
+            Runtime.Context.MakeCurrent();
+            Textures.ReleaseAll();
+            DisposeGraphics();
+        }, () =>
+        {
+            _device = MakeDevice();
+            _renderer = new Dx11Renderer(_device.Device, _device.Context);
+        }, out var retry);
+        _deviceFailure = retry;
+        if (!rebuilt) return false;
 
-        _device = MakeDevice();
-        _renderer = new Dx11Renderer(_device.Device, _device.Context);
         Textures.Attach(this);
         Runtime.ReloadFonts();
         Notifications.Show("The overlay graphics were reinitialized.", NoticeKind.Info);
+        return true;
     }
 
     private void DisposeGraphics()

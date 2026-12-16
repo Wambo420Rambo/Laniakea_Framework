@@ -21,7 +21,7 @@ internal sealed partial class LaniakeaOverlay
             overlay._window.PumpMessages();
         }
 
-        public void RecoverDevice() => overlay.Recover();
+        public bool RecoverDevice() => overlay.Recover();
 
         public bool ApplyFonts() => overlay.ApplyFonts();
 

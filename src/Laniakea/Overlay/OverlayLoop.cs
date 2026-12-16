@@ -35,8 +35,8 @@ internal interface IOverlayLoopHost
     /// <summary>Handles every waiting Windows message.</summary>
     void PumpMessages();
 
-    /// <summary>Remakes the device after it was lost, if it was.</summary>
-    void RecoverDevice();
+    /// <summary>Remakes the device after loss, or returns false while it still needs rebuilding.</summary>
+    bool RecoverDevice();
 
     /// <summary>Applies pending fonts, or returns false if their upload needs device recovery.</summary>
     bool ApplyFonts();
@@ -88,8 +88,7 @@ internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock)
             host.PumpMessages();
             if (host.Closing) break;
             var showing = host.Follow(); // may synchronously resize the swap chain
-            host.RecoverDevice(); // includes failures raised during Follow
-            if (!host.ApplyFonts())
+            if (!host.RecoverDevice() || !host.ApplyFonts()) // recover failures raised during Follow before any frame
             {
                 lastFrameEmpty = false;
                 host.Idle();

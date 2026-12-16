@@ -21,19 +21,22 @@ public sealed class OverlayLoopTests
         public bool DeviceLost { get; set; }
         public bool LoseDeviceInFollow { get; set; }
         public bool LoseDeviceInFonts { get; set; }
+        public int FailRecoveries { get; set; }
         public int FailDraws { get; set; } = -1; // the first N draws fail, then drawing works again
         public readonly List<float> Deltas = [];
 
         public void PumpMessages() => Pumps++;
 
-        public void RecoverDevice()
+        public bool RecoverDevice()
         {
             Recoveries++;
             if (DeviceLost)
             {
+                if (FailRecoveries > 0) { FailRecoveries--; return false; }
                 DeviceLost = false;
                 Devices++;
             }
+            return true;
         }
 
         public bool ApplyFonts()
@@ -170,6 +173,20 @@ public sealed class OverlayLoopTests
         Assert.Equal(2, host.Fonts);
         Assert.Equal(1, host.Begins);
         Assert.Equal(1, loop.Draws);
+    }
+
+    [Fact]
+    public void A_pending_rebuild_pumps_again_without_uploading_fonts_or_beginning_a_frame()
+    {
+        var host = new FakeHost { DeviceLost = true, FailRecoveries = 1 };
+        new OverlayLoop(host, new ManualClock()).Run(maxFrames: 1);
+
+        Assert.Equal(2, host.Pumps);
+        Assert.Equal(2, host.Recoveries);
+        Assert.Equal(1, host.Idles);
+        Assert.Equal(1, host.Fonts);
+        Assert.Equal(1, host.Begins);
+        Assert.Equal(1, host.Draws);
     }
 
     [Fact]
