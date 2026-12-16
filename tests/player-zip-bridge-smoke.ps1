@@ -47,3 +47,6 @@ try {
 } finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }
+
+# GitHub Actions forwards LASTEXITCODE; only a verified negative path reaches success.
+exit 0
