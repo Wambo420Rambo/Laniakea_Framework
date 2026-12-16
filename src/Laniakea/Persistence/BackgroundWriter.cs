@@ -42,9 +42,12 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     /// failed or took longer than <paramref name="timeout"/>; a timed-out job
     /// stays queued and is still written once the disk comes back.
     /// </summary>
-    internal bool Write(string path, string text, TimeSpan timeout)
+    internal bool Write(string path, string text, TimeSpan timeout) => Write(path, text, timeout, out _);
+
+    internal bool Write(string path, string text, TimeSpan timeout, out Task<bool> completion)
     {
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        completion = done.Task;
         lock (_gate)
         {
             _jobs.Enqueue(new Job(path, text, done));

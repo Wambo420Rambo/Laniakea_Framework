@@ -1,76 +1,92 @@
 namespace Laniakea.Persistence;
 
-// Moving a user's data from the names older versions used. Old files are read
-// and copied; nothing is deleted. A copy is only made while the new place is
-// still empty, so a removed file is not brought back on the next start.
+// Copy old files without modifying the source or overwriting the destination.
+// A durable marker separates an incomplete copy from an intentional later deletion.
 internal static partial class DataFolder
 {
-    /// <summary>
-    /// Copies <c>%LOCALAPPDATA%&lt;old title&gt;</c> into the app's per-user folder, when that
-    /// folder is still empty. A moved app id, a new default title or a renamed
-    /// per-user folder keeps its settings this way.
-    /// </summary>
     public static void MigratePerUser(string title, RuntimeIdentity identity)
     {
         var target = PerUser(title, identity);
-        try
-        {
-            if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any()) return;
-            foreach (var source in LegacyPerUserFolders(title, target))
-            {
-                if (!Directory.Exists(source)) continue;
-                Directory.CreateDirectory(target);
-                CopyTree(source, target);
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // An unreadable old folder stays as it is; the new one starts fresh.
-        }
+        foreach (var source in LegacyPerUserFolders(title, target))
+            CopyOnce(source, target, allowEmptyDirectory: true);
     }
 
     internal static IEnumerable<string> LegacyPerUserFolders(string title, string target)
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { target };
         var name = SafeName(title);
         if (name.Length == 0) yield break;
         var folder = Path.Combine(local, name);
-        if (seen.Add(folder)) yield return folder;
+        if (!string.Equals(target, folder, StringComparison.OrdinalIgnoreCase)) yield return folder;
     }
 
-    // A settings file or configs folder from before (next to the exe) is taken along once.
-    private static void CopyOnce(string from, string to)
+    private static void CopyOnce(string from, string to, bool allowEmptyDirectory = false)
     {
+        from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(from));
+        to = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to));
+        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase) ||
+            to.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return;
+
+        var marker = to + ".laniakea-migration";
         try
         {
-            if (File.Exists(from) && !File.Exists(to))
+            var isDirectory = Directory.Exists(from);
+            if (!isDirectory && !File.Exists(from)) return;
+            if (File.Exists(marker))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Copy(from, to);
+                if (File.ReadAllText(marker) != "pending") return;
             }
-            else if (Directory.Exists(from) && !Directory.Exists(to))
+            else
             {
-                Directory.CreateDirectory(to);
-                foreach (var file in Directory.EnumerateFiles(from))
-                    File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+                var occupied = File.Exists(to) || (Directory.Exists(to) &&
+                    (!allowEmptyDirectory || Directory.EnumerateFileSystemEntries(to).Any()));
+                BackgroundWriter.WriteFile(marker, occupied ? "done" : "pending");
+                if (occupied) return;
             }
+
+            if (isDirectory) CopyTree(from, to);
+            else CopyMissingFile(from, to);
+            BackgroundWriter.WriteFile(marker, "done");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // Reading the old copy failed: start fresh in the per-user folder.
+            // A pending marker allows the next start to fill in the missing pieces.
         }
     }
 
-    // Every missing file and folder, keeping names and never overwriting the target.
     private static void CopyTree(string from, string to)
     {
-        foreach (var folder in Directory.EnumerateDirectories(from))
-            CopyTree(folder, Path.Combine(to, Path.GetFileName(folder)));
+        Directory.CreateDirectory(to);
         foreach (var file in Directory.EnumerateFiles(from))
+            CopyMissingFile(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (var folder in Directory.EnumerateDirectories(from))
         {
-            var target = Path.Combine(to, Path.GetFileName(file));
-            if (!File.Exists(target)) File.Copy(file, target);
+            // Junctions/symlinks can point outside the tree or back to an ancestor.
+            if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) == 0)
+                CopyTree(folder, Path.Combine(to, Path.GetFileName(folder)));
+        }
+    }
+
+    private static void CopyMissingFile(string source, string destination)
+    {
+        if (File.Exists(destination) || (File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temporary = BackgroundWriter.TemporaryPath(destination);
+        try
+        {
+            using (var input = File.OpenRead(source))
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                input.CopyTo(output);
+                output.Flush(flushToDisk: true);
+            }
+            try { File.Move(temporary, destination, overwrite: false); }
+            catch (IOException) when (File.Exists(destination)) { }
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
     }
 }

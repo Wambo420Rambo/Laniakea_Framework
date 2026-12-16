@@ -1,3 +1,7 @@
+using System.Security.Cryptography;
+using Laniakea.Persistence;
+using Laniakea.Rendering;
+
 namespace Laniakea;
 
 /// <summary>
@@ -40,6 +44,41 @@ internal static class PictureFiles
         var text = path.Trim();
         return text.StartsWith(@"\\", StringComparison.Ordinal) || text.StartsWith("//", StringComparison.Ordinal)
             || text.Contains("://", StringComparison.Ordinal);
+    }
+
+    internal static string? KeepProfile(string source)
+    {
+        if (IsRemote(source)) return null;
+        return Host.LaniakeaContext.Current.StorePickedPictures ? StoreProfile(source, Folder, Avatar) : source;
+    }
+
+    // Settings, Undo and saved configs may all refer to older copies. Never
+    // mutate or remove a previously published asset; identical picks reuse it.
+    internal static string? StoreProfile(string source, string folder, string baseName)
+    {
+        try
+        {
+            using var input = File.OpenRead(source);
+            var length = input.Length;
+            if (length is <= 0 or > Textures.MaxFileBytes) return null;
+            var bytes = new byte[(int)length];
+            input.ReadExactly(bytes);
+            if (input.ReadByte() != -1) return null;
+
+            var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            var name = $"{baseName}-{hash}{Path.GetExtension(source).ToLowerInvariant()}";
+            var target = Path.Combine(folder, name);
+            if (!File.Exists(target))
+            {
+                try { BackgroundWriter.WriteFile(target, bytes, overwrite: false); }
+                catch (IOException) when (File.Exists(target)) { }
+            }
+            return name;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Copies <paramref name="source"/> into the picture folder and returns the value to save.</summary>

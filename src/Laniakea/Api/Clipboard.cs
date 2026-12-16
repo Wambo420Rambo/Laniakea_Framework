@@ -9,7 +9,8 @@ public static partial class Clipboard
     /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
     public static void SetText(string text) => TrySetText(text);
 
-    internal static bool TrySetText(string text)
+    /// <summary>Puts text on the clipboard, or returns false if it could not be written.</summary>
+    public static bool TrySetText(string text)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -17,7 +18,30 @@ public static partial class Clipboard
             return true;
         }
 
-        if (!OpenClipboard(IntPtr.Zero)) return false;
+        // A message-only window provides a real owner without depending on an
+        // overlay being open or on the caller running on the overlay thread.
+        return WriteWithOwner(
+            () => Overlay.Native.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, (IntPtr)(-3),
+                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero),
+            OpenClipboard, () => CloseClipboard(), owner => Overlay.Native.DestroyWindow(owner), () => SetOpenedText(text));
+    }
+
+    internal static bool WriteWithOwner(Func<IntPtr> createOwner, Func<IntPtr, bool> open,
+        Action close, Action<IntPtr> destroy, Func<bool> write)
+    {
+        var owner = createOwner();
+        if (owner == IntPtr.Zero) return false;
+        try
+        {
+            if (!open(owner)) return false;
+            try { return write(); }
+            finally { close(); }
+        }
+        finally { destroy(owner); }
+    }
+
+    private static bool SetOpenedText(string text)
+    {
         IntPtr memory = IntPtr.Zero;
         try
         {
@@ -39,7 +63,6 @@ public static partial class Clipboard
         finally
         {
             if (memory != IntPtr.Zero) GlobalFree(memory);
-            CloseClipboard();
         }
     }
 

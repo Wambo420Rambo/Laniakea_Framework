@@ -64,9 +64,11 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     public bool CanReset => createDefaults is not null;
 
     /// <summary>The last save problem, shown in the footer's tooltip. Cleared by the next good save.</summary>
-    public string? Problem => _problem ?? _writer.Problem;
+    public string? Problem => (_pendingSave?.IsCompletedSuccessfully == true && _pendingSave.Result ? null : _problem)
+        ?? _writer.Problem;
 
     private string? _problem;
+    private Task<bool>? _pendingSave;
 
     /// <summary>
     /// Set when the file couldn't be read at start-up. It was kept under
@@ -121,6 +123,7 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
         try
         {
             _writer.Queue(Path, Text());
+            _pendingSave = null;
             _hasFile = true;
             _problem = null;
         }
@@ -143,7 +146,10 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
         if (_changedAt is not null || _writer.TakeFailure() is not null)
             Save();
         else if (!finished)
+        {
+            _pendingSave = null;
             _problem = "The final save is still pending.";
+        }
     }
 
     /// <summary>
@@ -159,13 +165,16 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
 
         try
         {
-            if (_writer.Write(Path, Text(), CloseWait))
+            _pendingSave = null;
+            if (_writer.Write(Path, Text(), CloseWait, out var completion))
             {
                 _hasFile = true;
                 _problem = null;
                 return true;
             }
 
+            _pendingSave = completion;
+            if (!completion.IsCompleted || completion.Result) _hasFile = true;
             _problem = _writer.Problem
                 ?? $"Couldn't save {System.IO.Path.GetFileName(Path)}: the previous save is still being written.";
             return false;

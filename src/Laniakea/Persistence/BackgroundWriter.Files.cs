@@ -11,7 +11,10 @@ internal sealed partial class BackgroundWriter
     public static void WriteFile(string path, string text) => WriteFile(path, text, null);
 
     /// <param name="beforeMove">The test seam: runs between the flush and the rename (a crash there must leave the old file).</param>
-    internal static void WriteFile(string path, string text, Action? beforeMove)
+    internal static void WriteFile(string path, string text, Action? beforeMove) =>
+        WriteFile(path, System.Text.Encoding.UTF8.GetBytes(text), overwrite: true, beforeMove);
+
+    internal static void WriteFile(string path, ReadOnlySpan<byte> bytes, bool overwrite, Action? beforeMove = null)
     {
         var temporary = TemporaryPath(path);
         try
@@ -20,13 +23,12 @@ internal sealed partial class BackgroundWriter
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder); // a SettingsFile in a sub-folder would otherwise fail the write
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             {
-                var bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
-                stream.Write(bytes, 0, bytes.Length);
+                stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }
 
             beforeMove?.Invoke();
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite);
         }
         finally
         {

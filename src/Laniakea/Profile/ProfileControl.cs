@@ -10,6 +10,7 @@ namespace Laniakea;
 internal sealed class ProfileControl : Control<UserProfile>
 {
     private readonly TextCache<string?> _picture = new(Pictures.PathOf!);
+    private bool _pictureSaveFailed;
 
     private const float Top = 30f;          // below the compact card heading
     private const float AvatarSize = 76f;
@@ -80,13 +81,14 @@ internal sealed class ProfileControl : Control<UserProfile>
             if (Button(context, remove, "Remove", "remove", accent: false))
             {
                 Pictures.Forget(picture);
-                Pictures.Delete(profile.Picture, PictureFiles.Avatar);
                 profile.Picture = null;
+                _pictureSaveFailed = false;
                 context.Changed();
             }
         }
 
-        var hint = picture is not null && !Pictures.TryGet(picture, out _, out _)
+        var hint = _pictureSaveFailed ? "Couldn't save the chosen picture; the old picture was kept."
+            : picture is not null && !Pictures.TryGet(picture, out _, out _)
             ? "Can't show this picture (missing, damaged or over 16 MB)."
             : "PNG, JPG, BMP or GIF up to 16 MB. Shown in the sidebar.";
         painter.Text(TextStyle.Caption, new Rect(bounds.X, column.Bottom + 10f, bounds.W, 18f), hint, theme.Ink3);
@@ -111,12 +113,14 @@ internal sealed class ProfileControl : Control<UserProfile>
         return clicked;
     }
 
-    // The old picture is dropped before the copy, which may overwrite the same file name.
-    private static void TakePickedPicture(ControlContext context, UserProfile profile)
+    private void TakePickedPicture(ControlContext context, UserProfile profile)
     {
         if (!Pictures.TryTakeChosen(context, out var path) || path is null) return;
+        var saved = PictureFiles.KeepProfile(path);
+        _pictureSaveFailed = saved is null;
+        if (saved is null) return;
         Pictures.Forget(Pictures.PathOf(profile.Picture));
-        profile.Picture = Pictures.Keep(path, PictureFiles.Avatar);
+        profile.Picture = saved;
         context.Changed();
     }
 }

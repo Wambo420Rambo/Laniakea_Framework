@@ -266,7 +266,11 @@ The clipboard's text, or empty if it holds none.
 
 #### `public static void SetText(string text)`
 
-Puts `text` on the clipboard.
+Puts `text` on the clipboard. Use `TrySetText` to check whether the write succeeded.
+
+#### `public static bool TrySetText(string text)`
+
+Returns true if `text` was written to the clipboard, or false if the write failed (for example, another app has the clipboard open).
 
 ## Laniakea.ColorAttribute
 
