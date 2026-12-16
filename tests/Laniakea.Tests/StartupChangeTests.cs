@@ -76,6 +76,97 @@ public sealed class StartupChangeTests
         }
     }
 
+    [Fact]
+    public void An_edit_queued_during_a_failed_start_is_settled_before_new_edits()
+    {
+        using var app = LaniakeaMenu.Create(new FailingSettings(), new() { AutoSave = false, SingleInstance = false });
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var token = TestContext.Current.CancellationToken;
+        FailingSettings.BeforeCopy = () =>
+        {
+            entered.Set();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(5), token));
+            throw new InvalidOperationException("startup test failure");
+        };
+        Exception? error = null;
+        var startup = new Thread(() => error = Record.Exception(app.Start)) { IsBackground = true };
+        try
+        {
+            startup.Start();
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), token));
+            app.Set(s => s.On, true);
+            app.Stop();
+            Assert.False(app.Settings.On);
+        }
+        finally
+        {
+            release.Set();
+            Assert.True(startup.Join(TimeSpan.FromSeconds(5)));
+            FailingSettings.BeforeCopy = null;
+        }
+        Assert.Contains("startup test failure", error?.ToString());
+        Assert.False(app.IsRunning);
+        Assert.True(app.Settings.On);
+        app.Set(s => s.On, false);
+        Assert.False(app.Settings.On);
+        var backend = new FakeBackend();
+        var frame = app.Attach(backend);
+        Assert.Empty(app.Lifecycle.Posted); // No stale edit or stop can run on the next frame.
+        Assert.True(frame.IsRunning);
+        Assert.Equal(0, backend.Closes);
+        Assert.False(app.Settings.On);
+    }
+
+    [Fact]
+    public void Dispose_during_a_failed_start_can_close_the_abandoned_app()
+    {
+        var app = LaniakeaMenu.Create(new FailingSettings(), new() { AutoSave = false, SingleInstance = false });
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var token = TestContext.Current.CancellationToken;
+        FailingSettings.BeforeCopy = () =>
+        {
+            entered.Set();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(5), token));
+            throw new InvalidOperationException("startup test failure");
+        };
+        Exception? error = null;
+        var startup = new Thread(() => error = Record.Exception(app.Start)) { IsBackground = true };
+        var disposer = new Thread(app.Dispose) { IsBackground = true };
+        try
+        {
+            startup.Start();
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), token));
+            disposer.Start();
+            Assert.True(SpinWait.SpinUntil(() => (disposer.ThreadState & ThreadState.WaitSleepJoin) != 0,
+                TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            release.Set();
+            Assert.True(startup.Join(TimeSpan.FromSeconds(5)));
+            FailingSettings.BeforeCopy = null;
+        }
+
+        Assert.Contains("startup test failure", error?.ToString());
+        var completed = disposer.Join(TimeSpan.FromSeconds(1));
+        if (!completed) // Unblock a broken implementation before failing the test.
+        {
+            app.Dispose();
+            Assert.True(disposer.Join(TimeSpan.FromSeconds(5)));
+        }
+        Assert.True(completed);
+        Assert.True(app.Closed.IsCompletedSuccessfully);
+    }
+
+    public sealed class FailingSettings
+    {
+        internal static Action? BeforeCopy;
+        public FailingSettings() => BeforeCopy?.Invoke();
+        [Toggle] public bool On;
+    }
+
     private sealed class Settings
     {
         [Toggle] public bool On;

@@ -18,7 +18,7 @@ bool applied = bridge.Value("LogTestApplied", false);
 | Member | Type | Meaning |
 |---|---|---|
 | `Name` | `string` | The name the game connects with. |
-| `Connected` | `bool` | True while a game is connected. |
+| `Connected` | `bool` | True once a game has a live recognized session; startup settings may still be syncing. |
 | `CloseWhenGameExits` | `bool` | When the game quits or crashes and doesn't come back within `GracePeriod`, the menu closes. Default `true`; `false` keeps the menu open between game sessions. |
 | `GracePeriod` | `TimeSpan` | How long a game that left may take to reconnect before the menu closes. Default 3 s. |
 | `AllowGameChanges` | `bool` | Whether the game may change settings with `link.Set`. Default `true`. A setting locked by `EnableIf` is always refused; `false` refuses every request. A refusal is a WARN line in `menu.Log` and in the game's log, with the reason. |
@@ -27,6 +27,13 @@ bool applied = bridge.Value("LogTestApplied", false);
 | `Value(string name)` | `string?` | The last value the game published, as text. |
 | `Value<T>(string name, T fallback)` | `T` | The same, converted. Works from any thread. |
 | `Dispose()` | `void` | Closes the pipe; the game's `MenuLost` fires. Done for you when the menu closes. |
+
+The menu and game expose different milestones: menu-side `bridge.Connected`
+means a live session; `GameConnected` follows queueing the ready marker;
+game-side `link.Connected` means that the game received it. These are not
+an acknowledgement that the game applied a setting. An older menu may also
+raise its event earlier even when both builds use the same wire protocol.
+Have the game publish an application-level confirmation if the menu needs one.
 
 ## Watching the traffic while debugging
 

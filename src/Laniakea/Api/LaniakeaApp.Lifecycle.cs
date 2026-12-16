@@ -18,10 +18,23 @@ public sealed partial class LaniakeaApp<TSettings>
     public void Start()
     {
         Begin();
-        _errors.Attached = false;
-        var thread = new Thread(RunOverlay) { Name = "render", IsBackground = false };
-        _life.Thread = thread;
-        thread.Start();
+        try
+        {
+            _errors.Attached = false;
+            var starting = _life.ObserveStart().Starting!;
+            var thread = new Thread(() =>
+            {
+                if (starting.GetAwaiter().GetResult()) RunOverlay();
+            }) { Name = "render", IsBackground = false };
+            thread.Start();
+            _life.Thread = thread;
+            _life.CompleteStartup();
+        }
+        catch
+        {
+            Abandon();
+            throw;
+        }
     }
 
     /// <summary>
@@ -53,7 +66,9 @@ public sealed partial class LaniakeaApp<TSettings>
             _life.Thread = Thread.CurrentThread;
             runtime.Start();
             (_runtime, _backend) = (runtime, closing);
-            return new LaniakeaFrame(runtime, () => _life.IsRunning);
+            var frame = new LaniakeaFrame(runtime, () => _life.IsRunning);
+            _life.CompleteStartup();
+            return frame;
         }
         catch
         {
@@ -81,7 +96,7 @@ public sealed partial class LaniakeaApp<TSettings>
     // Start and Attach: one running menu per process and per title; settings read before the first frame.
     private void Begin(bool attached = false)
     {
-        _life.Begin(attached);
+        _life.Begin(attached, trackStartup: true);
         _life.Thread = Thread.CurrentThread; // Loaded can dispose without waiting on its own startup.
         try
         {
@@ -111,14 +126,26 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         (_runtime, _backend) = (null, null);
         Setup.Context.ReleaseCurrent();
-        _life.Abandon();
+        _life.Abandon(error => Faults.Report(Setup.Context.Faults, "A change from your code during startup", error));
     }
 
     /// <summary>Starts the menu (if it isn't running) and waits until it has closed and saved.</summary>
     public void Run()
     {
-        if (_life.IsCreated) Start();
-        Closed.GetAwaiter().GetResult();
+        while (true)
+        {
+            var (created, _, _, starting) = _life.ObserveStart();
+            if (created) Start();
+            else if (starting is not null)
+            {
+                if (Thread.CurrentThread == _life.Thread)
+                    throw new InvalidOperationException("Run cannot wait for this app to start from its startup thread.");
+                if (!starting.GetAwaiter().GetResult()) continue;
+            }
+
+            Closed.GetAwaiter().GetResult();
+            return;
+        }
     }
 
     /// <summary>
@@ -130,53 +157,7 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         // Queued before Start, the close would wait in the queue and shut the
         // menu on its very first frame; after the close nothing would run it.
-        if (IsRunning) _life.TryQueue(() => _backend?.Close());
-    }
-
-    /// <summary>
-    /// Stops the menu and waits for it to close and save. On the menu's own
-    /// thread (a handler, or your render thread with <see cref="Attach"/>) it
-    /// closes at once instead, since no later frame may come to do it.
-    /// Before startup, disposal closes the app without starting it or saving settings.
-    /// For an attached menu, dispose on the thread that called <see cref="Attach"/>
-    /// before destroying its renderer. From another thread, use <see cref="Stop"/>
-    /// and keep the host drawing until <see cref="Closed"/> completes.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">An attached menu is still running
-    /// and disposal was requested from outside its host render thread.</exception>
-    public void Dispose()
-    {
-        lock (_bridgeGate)
-        {
-            if (_life.TryCloseBeforeStart())
-            {
-                _closing = true;
-                try { _bridge?.Dispose(); }
-                finally
-                {
-                    _bridge = null;
-                    Setup.Context.Bridge = null;
-                    Setup.Context.ReleaseCurrent();
-                    _life.Close();
-                }
-                return;
-            }
-        }
-        if (!IsRunning) return;
-        var onMenuThread = Thread.CurrentThread == _life.Thread;
-        var backend = _backend;
-        if (onMenuThread && backend is not null)
-        {
-            backend.Close();
-            return;
-        }
-        // Only the host can supply another frame for an attached backend.
-        if (!onMenuThread && _life.IsAttached)
-            throw new InvalidOperationException(
-                "Dispose an attached menu on its host render thread, or call Stop and keep drawing until Closed completes.");
-
-        Stop();
-        if (!onMenuThread) Closed.GetAwaiter().GetResult();
+        _life.TryQueue(() => _backend?.Close(), applyIfStartupFails: false);
     }
 
     private void Post(Action<MenuRuntime> action) => _life.Post(() =>

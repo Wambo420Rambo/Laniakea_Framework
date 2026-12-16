@@ -18,7 +18,7 @@ namespace Laniakea.Host;
 /// change never runs at the same time as the final save and never waits for a
 /// handler.</para>
 /// </summary>
-internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
+internal sealed partial class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
 {
     private const int Created = 0, Running = 1, Closed = 2, RunningAttached = 3;
 
@@ -29,6 +29,13 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     private int _state;
     private bool _drained;
     private Mutex? _instance;
+    private StartupAttempt? _startup;
+    private enum StartupMode { ApplyIfFailed, KeepForRetry, DiscardIfFailed }
+    private sealed class StartupAttempt
+    {
+        public readonly TaskCompletionSource<bool> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly Queue<(Action Work, StartupMode Mode)> Work = new();
+    }
 
     /// <summary>Work for the menu thread, run between frames (the runtime drains it).</summary>
     public ConcurrentQueue<Action> Posted { get; } = new();
@@ -59,53 +66,15 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     /// <summary>Completes once the app has closed and saved.</summary>
     public Task Completion => _closed.Task;
 
-    /// <summary>Created → Running, with both claims.</summary>
-    /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or this title runs elsewhere.</exception>
-    public void Begin() => Begin(attached: false);
-
-    public void Begin(bool attached)
-    {
-        // A pre-start edit already applying on its caller's thread must finish
-        // before startup may load settings or publish the first snapshot.
-        lock (LateGate)
-        {
-            if (Interlocked.CompareExchange(ref _state, attached ? RunningAttached : Running, Created) != Created)
-                throw new InvalidOperationException("This menu was already started.");
-        }
-        if (LaniakeaContext.ClaimProcess(owner, title) is { } other)
-        {
-            Volatile.Write(ref _state, Created);
-            throw new InvalidOperationException(
-                $"Another Laniakea UI menu (\"{other}\") is already running in this process. Laniakea UI runs one menu per process: " +
-                "close the other one first (Stop, Unload or the panic key), or put the second menu in its own program.");
-        }
-
-        // LaniakeaOptions.SingleInstance off: no claim, every copy starts.
-        if (!singleInstance) return;
-        _instance = SingleInstance.TryClaim(title, _identity);
-        if (_instance is null)
-        {
-            LaniakeaContext.ReleaseProcess(owner);
-            Volatile.Write(ref _state, Created);
-            throw new InvalidOperationException($"{title} is already running. Close the other copy first (Unload or the panic key).");
-        }
-    }
-
-    /// <summary>A start that failed: back to Created, claims given back, so the app can be started again.</summary>
-    public void Abandon()
-    {
-        Thread = null;
-        Release();
-        Volatile.Write(ref _state, Created);
-    }
-
     /// <summary>Queues <paramref name="work"/> for the menu thread. False when it must run now instead (not running, or already drained).</summary>
-    public bool TryQueue(Action work)
+    public bool TryQueue(Action work, bool applyIfStartupFails = true)
     {
         lock (_queueGate)
         {
             if (!IsRunning || _drained) return false;
-            Posted.Enqueue(work);
+            if (_startup is { } attempt)
+                attempt.Work.Enqueue((work, applyIfStartupFails ? StartupMode.ApplyIfFailed : StartupMode.DiscardIfFailed));
+            else Posted.Enqueue(work);
             return true;
         }
     }
@@ -114,7 +83,11 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     public void Post(Action work)
     {
         lock (_queueGate)
-            if (!_drained && !IsClosed) Posted.Enqueue(work);
+        {
+            if (_drained || IsClosed) return;
+            if (_startup is { } attempt) attempt.Work.Enqueue((work, StartupMode.KeepForRetry));
+            else Posted.Enqueue(work);
+        }
     }
 
     /// <summary>Rounds of <see cref="Drain"/> before it stops taking work from code that keeps queueing more.</summary>
@@ -147,21 +120,27 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     /// <summary>Created → Closed without starting or saving the app.</summary>
     public bool TryCloseBeforeStart()
     {
-        if (Interlocked.CompareExchange(ref _state, Closed, Created) != Created) return false;
         lock (_queueGate)
         {
+            if (!IsCreated) return false;
+            Volatile.Write(ref _state, Closed);
             _drained = true;
             Posted.Clear();
+            return true;
         }
-        return true;
     }
 
     /// <summary>Running → Closed: claims given back, <see cref="Completion"/> completes.</summary>
     public void Close()
     {
-        Release();
-        Volatile.Write(ref _state, Closed);
-        _closed.TrySetResult();
+        lock (_queueGate)
+        {
+            Release();
+            _startup?.Completion.TrySetResult(false);
+            _startup = null;
+            Volatile.Write(ref _state, Closed);
+            _closed.TrySetResult();
+        }
     }
 
     private void RunQueued(Action<Exception> fault)
