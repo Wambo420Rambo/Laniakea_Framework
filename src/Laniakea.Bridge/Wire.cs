@@ -7,25 +7,41 @@ namespace Laniakea.Bridge;
 /// The bridge's wire format, shared by the menu (Laniakea UI) and the game side
 /// (Laniakea.Bridge). One message per line (UTF-8, "\n"); fields are separated by
 /// tabs; a backslash escapes tab, newline, carriage return and itself.
-/// <para>Game → menu: <c>hello 3 pid</c>, <c>pub name value</c>, <c>note kind text</c>,
+/// <para>Game → menu: <c>hello max pid min</c> (the protocols the game speaks; an
+/// older game sends no <c>min</c>, meaning only <c>max</c>), <c>pub name value</c>, <c>note kind text</c>,
 /// <c>put name value</c> (please change a setting), <c>beat</c>.</para>
-/// <para>Menu → game: <c>hello 3</c>, <c>set name value</c>, ..., <c>ready</c>,
+/// <para>Menu → game: <c>hello version</c> (the highest protocol both speak), <c>set name value</c>, ..., <c>ready</c>,
 /// <c>menu open|closed</c>, <c>press name</c>, <c>no name reason</c> (a
 /// <c>put</c> was refused), <c>error text</c>. The game is connected on
 /// <c>ready</c>, after every setting has arrived.</para>
-/// <para>Both endpoints require the same format before exchanging settings.</para>
+/// <para>A game and menu whose ranges don't overlap are refused before any setting is sent.</para>
 /// </summary>
 internal static class Wire
 {
-    /// <summary>This side's protocol: raised when the format changes.</summary>
+    /// <summary>The newest protocol this side speaks: raised when the format changes.</summary>
     public const int Protocol = 3;
+
+    /// <summary>The oldest protocol this side still speaks. Raised only when support for an old format is dropped.</summary>
+    public const int MinProtocol = 3;
 
     public const string VersionMismatchMessage = "The game plugin and menu don't match. Install both from the same mod release.";
 
     public static bool TryVersion(string field, out int version) =>
         int.TryParse(field, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out version);
 
-    public static bool MatchesVersion(int offered) => offered == Protocol;
+    /// <summary>True when this side speaks <paramref name="version"/>.</summary>
+    public static bool Supports(int version) => version >= MinProtocol && version <= Protocol;
+
+    /// <summary>
+    /// The highest protocol in both this side's range and <paramref name="min"/>..<paramref name="max"/>,
+    /// or -1 when they don't overlap.
+    /// </summary>
+    public static int Negotiate(int min, int max)
+    {
+        var top = max < Protocol ? max : Protocol;
+        var bottom = min > MinProtocol ? min : MinProtocol;
+        return min <= max && top >= bottom ? top : -1;
+    }
 
     public const string Hello = "hello", Ready = "ready", Set = "set", Press = "press", Menu = "menu", Error = "error";
     public const string Publish = "pub", Note = "note", Beat = "beat", Put = "put", Refused = "no";
@@ -47,6 +63,7 @@ internal static class Wire
     /// <summary>One line, without its "\n": the fields joined by tabs, each escaped.</summary>
     public static string Line(params string[] fields)
     {
+        if (!NeedsEscape(fields)) return string.Join("\t", fields);
         var text = new StringBuilder();
         for (var i = 0; i < fields.Length; i++)
         {
@@ -65,6 +82,19 @@ internal static class Wire
         }
 
         return text.ToString();
+    }
+
+    // Most fields (names, numbers) have nothing to escape: they are joined without a builder.
+    private static bool NeedsEscape(string[] fields)
+    {
+        foreach (var field in fields)
+        {
+            if (field is null) return true;
+            foreach (var c in field)
+                if (c is '\\' or '\t' or '\n' or '\r') return true;
+        }
+
+        return false;
     }
 
     /// <summary>The fields of a line from <see cref="Line"/>.</summary>

@@ -161,6 +161,7 @@ public sealed partial class LaniakeaLink
         lock (_gate)
         {
             _values.Clear();
+            _generation++;
             _menuOpen = false;
             if (_readySession is null) return;
             _readySession = null;

@@ -1,0 +1,154 @@
+using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
+
+namespace Laniakea.Tests;
+
+/// <summary>
+/// The game side's per-frame calls against a small fake menu: what they cost and
+/// that the cached values follow the menu.
+/// </summary>
+public sealed class BridgeGameSideTests : IDisposable
+{
+    private readonly string _name = "gs-" + Guid.NewGuid().ToString("N")[..12];
+    private readonly List<IDisposable> _cleanup = [];
+
+    public void Dispose()
+    {
+        for (var i = _cleanup.Count - 1; i >= 0; i--) _cleanup[i].Dispose();
+    }
+
+    private (FakeMenu Menu, LaniakeaLink Link) Connected(params (string Name, string Value)[] settings)
+    {
+        var menu = new FakeMenu(_name, settings);
+        var link = LaniakeaLink.Connect(_name);
+        _cleanup.Add(menu);
+        _cleanup.Add(link);
+        Until(() => link.Connected, link);
+        return (menu, link);
+    }
+
+    private static void Until(Func<bool> condition, LaniakeaLink link)
+    {
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!condition())
+        {
+            link.Poll();
+            Assert.True(Environment.TickCount64 < deadline, "Timed out.");
+            Thread.Sleep(5);
+        }
+    }
+
+    // Bytes this thread allocated while running the action the given number of times.
+    private static long Allocated(int times, Action action)
+    {
+        action(); // warm up: JIT, the first parse
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < times; i++) action();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Fact]
+    public void Reading_a_number_every_frame_allocates_nothing_after_the_first_read()
+    {
+        var (_, link) = Connected(("Fov", "90"), ("Immortal", "true"), ("Shade", "Blue"));
+        var sink = 0f;
+        Assert.Equal(0, Allocated(10_000, () => sink += link.Get("Fov", 0f)));
+        Assert.Equal(0, Allocated(10_000, () => sink += link.Get("Immortal", false) ? 1 : 0));
+        Assert.Equal(0, Allocated(10_000, () => sink += (int)link.Get("Shade", BridgeValueParsingTests.Shade.Red)));
+        Assert.Equal(0, Allocated(10_000, () => sink += link.Get<string>("Shade")!.Length));
+        Assert.Equal(10_001 * (90f + 1 + 2 + 4), sink);
+    }
+
+    [Fact]
+    public void A_handle_reads_without_a_lookup_or_allocation_and_follows_changes()
+    {
+        var (menu, link) = Connected(("Aim.Fov", "90"));
+        var fov = link.Setting("Aim.Fov", 60f);
+        Assert.Equal("Aim.Fov", fov.Name);
+        Assert.Equal(60f, fov.Fallback);
+        Assert.Equal(90f, fov.Value);
+        var sink = 0f;
+        Assert.Equal(0, Allocated(10_000, () => sink += fov.Value));
+
+        menu.Send(Wire.Set, "Aim.Fov", "75.5");
+        Until(() => fov.Value == 75.5f, link);
+        Assert.Equal(75.5f, link.Get("Aim.Fov", 0f));
+    }
+
+    [Fact]
+    public void A_handle_falls_back_when_the_menu_leaves_and_picks_up_the_next_menu()
+    {
+        var (menu, link) = Connected(("Fov", "90"));
+        var fov = link.Setting("Fov", 60f);
+        Assert.Equal(90f, fov.Value);
+
+        menu.Dispose();
+        Until(() => !link.Connected, link);
+        Assert.Equal(60f, fov.Value);
+
+        var next = new FakeMenu(_name, ("Fov", "110"));
+        _cleanup.Add(next);
+        Until(() => link.Connected, link);
+        Assert.Equal(110f, fov.Value);
+    }
+
+    [Fact]
+    public void A_value_that_does_not_convert_is_reported_once_and_then_costs_nothing()
+    {
+        var (_, link) = Connected(("Fov", "wide"));
+        var logged = new List<string>();
+        link.Log += logged.Add;
+        var fov = link.Setting("Fov", 60f);
+        Assert.Equal(60f, fov.Value);
+        Assert.Equal(7f, link.Get("Fov", 7f));
+        var sink = 0f;
+        Assert.Equal(0, Allocated(1_000, () => sink += fov.Value + link.Get("Fov", 0f)));
+        link.Poll();
+        // Once per setting and type, whichever call met it first.
+        Assert.Single(logged, line => line.Contains("doesn't convert to Single"));
+    }
+
+    [Fact]
+    public void A_missing_setting_is_reported_once_and_repeated_reads_allocate_nothing()
+    {
+        var (_, link) = Connected(("Fov", "90"));
+        var logged = new List<string>();
+        link.Log += logged.Add;
+        var sink = 0f;
+        Assert.Equal(0, Allocated(1_000, () => sink += link.Get("Fob", 1f)));
+        var handle = link.Setting("Fob", 2f);
+        Assert.Equal(0, Allocated(1_000, () => sink += handle.Value));
+        link.Poll();
+        var warning = Assert.Single(logged, line => line.Contains("no setting with that name"));
+        Assert.Contains("Fov", warning); // the closest name, for the typo
+    }
+
+    [Fact]
+    public void A_list_is_a_new_copy_on_every_read_so_changing_it_changes_nothing_else()
+    {
+        var (_, link) = Connected(("Friends", "[\"A\",\"B\"]"));
+        var first = link.Get<List<string>>("Friends")!;
+        first.Add("C");
+        Assert.Equal(new[] { "A", "B" }, link.Get<List<string>>("Friends")!);
+    }
+
+    [Fact]
+    public void Polling_with_nothing_to_do_allocates_nothing()
+    {
+        var (_, link) = Connected(("Fov", "90"));
+        link.Poll();
+        Assert.Equal(0, Allocated(10_000, link.Poll));
+    }
+
+    [Fact]
+    public void Publishing_a_number_costs_only_the_line_it_sends()
+    {
+        var (menu, link) = Connected(("Fov", "90"));
+        var count = 0;
+        // The boxed number, its text, the fields and the line: no builders, no warning keys.
+        var bytes = Allocated(100, () => link.Publish("Enemies", ++count));
+        Assert.True(bytes / 100 <= 256, $"{bytes / 100} bytes per Publish");
+        Assert.True(menu.Heard.TryTake(out var line, 5000));
+        Assert.Equal(new[] { Wire.Publish, "Enemies", "1" }, line);
+    }
+}

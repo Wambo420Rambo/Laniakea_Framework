@@ -13,6 +13,7 @@ Laniakea.Bridge.LaniakeaLink.Poll() -> System.Void
 Laniakea.Bridge.LaniakeaLink.Problem : System.String { get; }
 Laniakea.Bridge.LaniakeaLink.Publish(System.String name, System.Object value) -> System.Void
 Laniakea.Bridge.LaniakeaLink.Set(System.String name, System.Object value) -> System.Void
+Laniakea.Bridge.LaniakeaLink.Setting<T>(System.String name, T fallback = null) -> Laniakea.Bridge.LinkSetting<T>
 Laniakea.Bridge.LaniakeaLink.event CallbackFailed : System.Action<System.Exception>
 Laniakea.Bridge.LaniakeaLink.event Changed : System.Action<System.String, System.String>
 Laniakea.Bridge.LaniakeaLink.event Log : System.Action<System.String>
@@ -33,7 +34,12 @@ Laniakea.Bridge.LinkBindMode.const Toggle : Laniakea.Bridge.LinkBindMode
 Laniakea.Bridge.LinkNotice.const Error : Laniakea.Bridge.LinkNotice
 Laniakea.Bridge.LinkNotice.const Info : Laniakea.Bridge.LinkNotice
 Laniakea.Bridge.LinkNotice.const Success : Laniakea.Bridge.LinkNotice
+Laniakea.Bridge.LinkSetting<T>.Fallback : T { get; }
+Laniakea.Bridge.LinkSetting<T>.Name : System.String { get; }
+Laniakea.Bridge.LinkSetting<T>.ToString() -> System.String
+Laniakea.Bridge.LinkSetting<T>.Value : T { get; }
 enum Laniakea.Bridge.LinkBindMode : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
 enum Laniakea.Bridge.LinkNotice : System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
 sealed class Laniakea.Bridge.LaniakeaLink : System.IDisposable
+sealed class Laniakea.Bridge.LinkSetting<T>
 struct Laniakea.Bridge.LinkBind

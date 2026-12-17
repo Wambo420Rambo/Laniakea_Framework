@@ -15,19 +15,6 @@ public sealed partial class LaniakeaLink
     public string? Get(string name) => Lookup(name, "Get");
 
     /// <summary>
-    /// A setting, converted to <typeparamref name="T"/> (bool, numbers, enums,
-    /// strings), or <paramref name="fallback"/> when the menu isn't connected,
-    /// has no such setting, or it doesn't convert. Nested settings are "Card.Name".
-    /// </summary>
-    public T Get<T>(string name, T fallback = default!)
-    {
-        if (Lookup(name, "Get") is not { } text) return fallback;
-        if (Values.TryParse(text, out T value)) return value;
-        CannotConvert("Get", name, typeof(T).Name, text);
-        return fallback;
-    }
-
-    /// <summary>
     /// A <c>[Keybind]</c> as its key's name and mode, or <paramref name="fallback"/>
     /// while the menu isn't connected or has no such bind.
     /// <code>var aim = link.GetBind("AimKey", new LinkBind("None", LinkBindMode.Off));
@@ -87,7 +74,7 @@ public sealed partial class LaniakeaLink
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (_readySession is not { } session) return;
-        Send(session, Wire.Line(Wire.Put, name, Values.Format(value)), "put:" + name, $"Set(\"{name}\")");
+        Send(session, Wire.Line(Wire.Put, name, Values.Format(value)), "Set", name);
     }
 
     /// <summary>
@@ -96,21 +83,23 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public void Publish(string name, object? value)
     {
-        if (_readySession is { } session) Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "publish:" + name, $"Publish(\"{name}\")");
+        if (_readySession is { } session) Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "Publish", name);
     }
 
     /// <summary>Shows a notification in the menu. Dropped while not connected, and when the text is over 1 MB.</summary>
     public void Note(string text, LinkNotice kind = LinkNotice.Info)
     {
-        if (_readySession is { } session) Send(session, Wire.Line(Wire.Note, kind.ToString(), text), "note", "Note");
+        if (_readySession is { } session) Send(session, Wire.Line(Wire.Note, kind.ToString(), text), "Note", null);
     }
 
-    // One line for the menu, unless it is longer than the menu takes.
-    private void Send(Session session, string line, string key, string call)
+    // One line for the menu, unless it is longer than the menu takes. The warning's
+    // texts are built only when there is something to warn about.
+    private void Send(Session session, string line, string call, string? name)
     {
         if (LineFramer.TooLong(line) is var bytes and > 0)
         {
-            Warn("too-long:" + key, $"{call}: the text is {bytes / 1024} KB, more than the bridge's {LineFramer.MaxLineBytes / 1024} KB line limit, so it isn't sent.");
+            var key = name is null ? "too-long:" + call : "too-long:" + call + ":" + name;
+            Warn(key, $"{(name is null ? call : call + "(\"" + name + "\")")}: the text is {bytes / 1024} KB, more than the bridge's {LineFramer.MaxLineBytes / 1024} KB line limit, so it isn't sent.");
             return;
         }
 

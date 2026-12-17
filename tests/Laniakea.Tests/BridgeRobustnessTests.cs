@@ -314,7 +314,7 @@ public sealed class BridgeRobustnessTests : IDisposable
         link.Poll();
         Assert.False(link.Connected);
         Assert.Equal("The game plugin and menu don't match. Install both from the same mod release.", link.Problem);
-        Assert.Contains(logged, line => line.Contains($"menu protocol {offered}, game plugin expects protocol {Wire.Protocol}"));
+        Assert.Contains(logged, line => line.Contains($"menu protocol {offered}, game plugin speaks protocols {Wire.MinProtocol} to {Wire.Protocol}"));
     }
 
     [Fact]

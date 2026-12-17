@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
 using Xunit;
 
 namespace Laniakea.Bridge.FrameworkTests;

@@ -76,7 +76,7 @@ public sealed partial class LaniakeaLink : IDisposable
     private readonly string _pipe;
     private readonly string _name;
     private readonly object _gate = new object();
-    private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, SettingEntry> _values = new Dictionary<string, SettingEntry>(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ButtonSubscription>> _buttons = new Dictionary<string, List<ButtonSubscription>>(StringComparer.Ordinal);
     private const int OutgoingLimit = 1024;
     // The writer and its producers can only reach the queue of the session they captured.

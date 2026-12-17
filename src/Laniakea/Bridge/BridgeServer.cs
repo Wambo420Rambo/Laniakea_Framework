@@ -31,9 +31,12 @@ internal sealed partial class BridgeServer : IDisposable
     private readonly string _pipe;
     private readonly LaniakeaBridge _bridge;
     private readonly CancellationTokenSource _stop = new();
-    internal sealed class Session(int capacity)
+    internal sealed class Session(int capacity, int version)
     {
         public readonly BlockingCollection<string> Outgoing = new(capacity);
+
+        /// <summary>The protocol agreed with this game in the hello.</summary>
+        public readonly int Version = version;
     }
 
     private volatile Session? _session;
@@ -127,7 +130,10 @@ internal sealed partial class BridgeServer : IDisposable
             writer.WriteLine(Wire.Line(Wire.Error, problem));
             return false;
         }
-        if (!Wire.MatchesVersion(gameVersion))
+        // A game from before negotiation sends no minimum: it speaks only its one version.
+        var lowest = Wire.TryVersion(hello.At(3), out var gameMin) ? gameMin : gameVersion;
+        var version = Wire.Negotiate(lowest, gameVersion);
+        if (version < 0)
         {
             _bridge.OnVersionMismatch(gameVersion);
             writer.WriteLine(Wire.Line(Wire.Error, Wire.VersionMismatchMessage));
@@ -147,7 +153,7 @@ internal sealed partial class BridgeServer : IDisposable
         }
 
         if (real > 0) processId = real; // the overlay follows the program that really connected
-        var session = new Session(QueueSize);
+        var session = new Session(QueueSize, version);
         var outgoing = session.Outgoing;
         using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         var token = talking.Token;

@@ -511,14 +511,42 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
-    public void The_bridge_uses_only_the_current_format()
+    public void The_bridge_speaks_a_range_of_formats()
     {
         Assert.Equal(3, Wire.Protocol);
+        Assert.True(Wire.MinProtocol <= Wire.Protocol);
         Assert.True(Wire.TryVersion("3", out var current));
-        Assert.True(Wire.MatchesVersion(current));
-        Assert.False(Wire.MatchesVersion(2));
-        Assert.False(Wire.MatchesVersion(99));
+        Assert.True(Wire.Supports(current));
+        Assert.False(Wire.Supports(Wire.MinProtocol - 1));
+        Assert.False(Wire.Supports(Wire.Protocol + 1));
         Assert.False(Wire.TryVersion("unknown", out _));
+    }
+
+    [Theory]
+    [InlineData(3, 3, 3)]     // a game from before negotiation: one version
+    [InlineData(3, 9, 3)]     // a newer game that still speaks this one
+    [InlineData(1, 3, 3)]
+    [InlineData(4, 9, -1)]    // only newer formats
+    [InlineData(1, 2, -1)]    // only older formats
+    [InlineData(5, 3, -1)]    // an empty range
+    public void Both_sides_agree_on_the_highest_shared_format(int min, int max, int agreed)
+    {
+        Assert.Equal(agreed, Wire.Negotiate(min, max));
+    }
+
+    [Fact]
+    public void A_newer_game_that_still_speaks_this_format_is_answered_in_it()
+    {
+        var (_, frame, bridge) = Menu();
+        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+        pipe.Connect(5000);
+        var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        var reader = new StreamReader(pipe, new UTF8Encoding(false));
+        writer.WriteLine(Wire.Line(Wire.Hello, (Wire.Protocol + 5).ToString(), "1", Wire.MinProtocol.ToString()));
+        var first = reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask();
+        Until(() => first.IsCompleted, frame);
+        Assert.Equal(new[] { Wire.Hello, Wire.Protocol.ToString() }, Wire.Split(first.Result!));
+        Assert.False(bridge.VersionMismatch);
     }
 
     [Theory]

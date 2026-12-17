@@ -45,20 +45,27 @@ public sealed partial class LaniakeaLink
         Say(arrow + " " + string.Join(" ", Wire.Split(line)));
     }
 
+    // Names asked for that the menu doesn't have, each reported once per connection.
+    // Kept apart from _warned so a repeated miss costs no string.
+    private readonly HashSet<string> _missing = new HashSet<string>(StringComparer.Ordinal);
+
     // A setting by name; while connected, a name the menu doesn't have is reported once.
     private string? Lookup(string name, string call)
     {
-        string[] known;
         lock (_gate)
         {
             if (_readySession is null) return null;
-            if (_values.TryGetValue(name, out var value)) return value;
-            if (_warned.Contains("get:" + name)) return null;
-            known = _values.Keys.ToArray();
+            if (_values.TryGetValue(name, out var entry)) return entry.Text;
+            ReportMissing(name, call);
+            return null;
         }
+    }
 
-        Warn("get:" + name, $"{call}(\"{name}\"): the menu has no setting with that name, so the fallback is used.{Names.Hint(name, known)}");
-        return null;
+    // Called under _gate.
+    private void ReportMissing(string name, string call)
+    {
+        if (!_missing.Add(name)) return;
+        Say($"{call}(\"{name}\"): the menu has no setting with that name, so the fallback is used.{Names.Hint(name, _values.Keys.ToArray())}");
     }
 
     private void CannotConvert(string call, string name, string type, string text) =>

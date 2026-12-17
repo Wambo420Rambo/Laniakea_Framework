@@ -28,26 +28,92 @@ namespace Laniakea.Bridge
         public static bool TryParse<T>(string text, out T value)
         {
             value = default!;
-            var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            if (!TryParse(Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T), text, out var parsed)) return false;
+            value = (T)parsed!;
+            return true;
+        }
+
+        // Scalars parse without exceptions: a setting that doesn't convert is an
+        // ordinary answer here, read on the game's thread every frame.
+        private static bool TryParse(Type type, string text, out object? value)
+        {
+            value = null;
+            if (type == typeof(string)) { value = text; return true; }
+            if (type.IsEnum) return TryEnum(type, text, out value);
+            if (Size(type) > 0) return (value = Vector(text, type)) is not null;
+            if (CollectionType(type) is not null) return TryCollection(type, text, out value);
+            return TryScalar(Type.GetTypeCode(type), text, out value);
+        }
+
+        private const NumberStyles Integer = NumberStyles.Integer;
+        private const NumberStyles Real = NumberStyles.Float | NumberStyles.AllowThousands;
+        private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+        private static bool TryScalar(TypeCode code, string text, out object? value)
+        {
+            value = null;
+            switch (code)
+            {
+                case TypeCode.Boolean: { if (!bool.TryParse(text, out var v)) return false; value = v; return true; }
+                case TypeCode.Char: { if (text.Length != 1) return false; value = text[0]; return true; }
+                case TypeCode.SByte: { if (!sbyte.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Byte: { if (!byte.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Int16: { if (!short.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.UInt16: { if (!ushort.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Int32: { if (!int.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.UInt32: { if (!uint.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Int64: { if (!long.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.UInt64: { if (!ulong.TryParse(text, Integer, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Single: { if (!float.TryParse(text, Real, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Double: { if (!double.TryParse(text, Real, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.Decimal: { if (!decimal.TryParse(text, NumberStyles.Number, Invariant, out var v)) return false; value = v; return true; }
+                case TypeCode.DateTime: { if (!DateTime.TryParse(text, Invariant, DateTimeStyles.None, out var v)) return false; value = v; return true; }
+                default: return false;
+            }
+        }
+
+        // A member name (any case), a number, or flags joined by commas, like Enum.Parse, without its exceptions.
+        private static bool TryEnum(Type type, string text, out object? value)
+        {
+            value = null;
+            if (text.Length == 0) return false;
+            var names = Enum.GetNames(type);
+            var values = Enum.GetValues(type);
+            ulong bits = 0;
+            foreach (var raw in text.Split(','))
+            {
+                var part = raw.Trim();
+                if (part.Length == 0) return false;
+                if (part[0] is >= '0' and <= '9' or '-' or '+')
+                {
+                    if (!long.TryParse(part, Integer, Invariant, out var number)) return false;
+                    bits |= unchecked((ulong)number);
+                    continue;
+                }
+
+                var found = false;
+                for (var i = 0; i < names.Length && !found; i++)
+                {
+                    if (!string.Equals(names[i], part, StringComparison.OrdinalIgnoreCase)) continue;
+                    bits |= unchecked((ulong)Convert.ToInt64(values.GetValue(i), Invariant));
+                    found = true;
+                }
+
+                if (!found) return false;
+            }
+
+            value = Enum.ToObject(type, unchecked((long)bits));
+            return true;
+        }
+
+        // Lists are JSON and built by reflection, so a type the builder can't make
+        // (no parameterless constructor, say) ends here as "doesn't convert".
+        private static bool TryCollection(Type type, string text, out object? value)
+        {
+            value = null;
             try
             {
-                object? parsed;
-                if (type == typeof(string)) parsed = text;
-                else if (type == typeof(bool)) parsed = bool.Parse(text);
-                else if (type.IsEnum) parsed = Enum.Parse(type, text, ignoreCase: true);
-                else if (CollectionType(type) is not null)
-                {
-                    if (!Json.TryRead(text, out var node) || !Build(type, node, out parsed)) return false;
-                }
-                else if (Size(type) > 0)
-                {
-                    if (Vector(text, type) is not { } vector) return false;
-                    parsed = vector;
-                }
-                else if (typeof(IConvertible).IsAssignableFrom(type)) parsed = Convert.ChangeType(text, type, CultureInfo.InvariantCulture);
-                else return false;
-                value = (T)parsed!;
-                return true;
+                return Json.TryRead(text, out var node) && Build(type, node, out value);
             }
             catch (Exception)
             {
@@ -88,7 +154,5 @@ namespace Laniakea.Bridge
             }
             return Activator.CreateInstance(type, numbers);
         }
-
-        // The element type of an array, List<T> or IList<T>; null for anything else.
     }
 }

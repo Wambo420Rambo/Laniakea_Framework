@@ -27,10 +27,10 @@ public sealed partial class LaniakeaLink
                     Warn("bad-hello", "This link refused the menu: invalid bridge hello.");
                     return false;
                 }
-                if (!Wire.MatchesVersion(menuVersion))
+                if (!Wire.Supports(menuVersion))
                 {
                     _problem = Wire.VersionMismatchMessage;
-                    Warn("version:" + menuVersion, $"This link refused the menu: menu protocol {menuVersion}, game plugin expects protocol {Wire.Protocol}. " + _problem);
+                    Warn("version:" + menuVersion, $"This link refused the menu: menu protocol {menuVersion}, game plugin speaks protocols {Wire.MinProtocol} to {Wire.Protocol}. " + _problem);
                     return false;
                 }
 
@@ -43,6 +43,7 @@ public sealed partial class LaniakeaLink
                 lock (_gate)
                 {
                     _warned.Clear();
+                    _missing.Clear();
                     count = _values.Count;
                     _readySession = session;
                 }
@@ -55,7 +56,7 @@ public sealed partial class LaniakeaLink
                 break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
-                lock (_gate) _values[name] = value;
+                lock (_gate) Store(name, value);
                 if (phase == StartupPhase.Ready) QueueChanged(name, value);
                 break;
             case Wire.Press:

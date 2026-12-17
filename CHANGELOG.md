@@ -16,6 +16,15 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 - `link.Dispose()` ends a connected link's read through cancellation too, not only by
   closing the pipe, so a plugin reload leaves no thread behind on runtimes where closing doesn't end a blocked read.
 - A settings flush waits only for the writes queued before it, not for writes queued later.
+- `link.Get<T>` parses a number, bool, enum, vector or string once per change and keeps it, so
+  reading a setting every frame allocates nothing. `link.Setting<T>(name, fallback)` returns a
+  handle whose `Value` also skips the name lookup. Lists are still parsed on every read.
+- Settings that don't convert no longer throw and catch an exception on the way, on either side.
+- `Publish`, `Set` and `Note` build their warning texts only when there is something to warn about,
+  and lines with nothing to escape are joined without a builder.
+- The game and menu agree on the highest wire format both speak. Both speak only format 3 today, so
+  nothing changes for 1.4 pairs; a later release can keep talking to this one.
+- `tests/Shared/wire-vectors.txt` holds wire cases that the menu's and the game side's tests both check.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.
