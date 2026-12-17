@@ -1,6 +1,6 @@
 ---
 title: Laniakea.Bridge
-description: Run the menu as its own app and connect a game mod to it, for Unity, BepInEx and any game whose .NET is older than Laniakea UI's.
+description: Connect a menu and a game plugin running in separate processes, including when the game cannot load the .NET 10 UI.
 ---
 
 import {BridgeDemo} from '@site/src/components/BridgeDemo';
@@ -9,24 +9,27 @@ import {BridgeDemo} from '@site/src/components/BridgeDemo';
 
 <p className="ref-header">Package <code>Laniakea.Bridge</code> · <code>netstandard2.0</code> · no dependencies · <code>src/Laniakea.Bridge/</code></p>
 
-Laniakea UI runs on .NET 10. Many games, above all Unity games modded with BepInEx,
-run an older .NET, so Laniakea UI cannot be loaded *inside* them. The bridge solves
-that: the **menu runs as its own small app** next to the game, and your mod
-talks to it through **Laniakea.Bridge**, a tiny library that loads in any .NET a
-mod loader uses.
-
-The menu does all the drawing. The mod reads the settings, reacts to button
-presses, and can send values and notices back.
+The Bridge exchanges settings, button actions, live values and notes over a
+named pipe. The `Laniakea` UI package targets `net10.0-windows`. The separate
+`Laniakea.Bridge` package runs on hosts that support .NET Standard 2.0.
 
 ## When to use it
 
-| Your situation | Use |
+| Where the menu runs | Do you need the Bridge? |
 |---|---|
-| Your own tool or app on .NET 10 | Laniakea UI alone. No bridge. |
-| A Unity game with BepInEx (Mono or IL2CPP) | Laniakea UI for the menu, **Laniakea.Bridge** in the plugin. |
-| Any other mod loader on .NET Framework or .NET Standard | Laniakea UI for the menu, **Laniakea.Bridge** in the mod. |
+| Inside the same process as a compatible .NET 10 Windows host | No. Use `Laniakea`. Create the menu and call `Start()` for its built-in overlay; `Attach` is only for a host that already owns a compatible ImGui loop. |
+| In a separate process and it needs to talk to the game | Yes, even when both processes can use .NET 10. Reference `Laniakea` in the menu and `Laniakea.Bridge` in the plugin. |
+| In a separate process with no game data or actions to exchange | No. The optional `Target` setting tracks the game window and focus; it doesn't need the Bridge. |
 
-Step by step for Unity: [Tutorial: a Unity mod with BepInEx](../getting-started/bepinex.mdx).
+In a game startup callback, keep the menu instance from `LaniakeaMenu.Create`
+and call `Start()`; `Run()` waits for the menu to close. See
+[The menu app](../features/menu-app.mdx#run-or-create) for the settings and
+threading rules.
+
+Many Unity/BepInEx hosts run on older runtimes and can't load the UI package,
+so the menu runs separately. See the [BepInEx 5 / Unity Mono tutorial](../getting-started/bepinex.mdx)
+or [Bloodshed](../getting-started/made-with.mdx#bloodshed-mod-menu) for a
+BepInEx 6 / IL2CPP example. Use the plugin type and lifecycle for your loader.
 
 ## Live demo
 
@@ -69,7 +72,7 @@ flowchart LR
         S["Settings class"] --> V["LaniakeaApp"]
         V --> B["LaniakeaBridge<br/>menu.OpenBridge(&quot;MyGame&quot;)"]
     end
-    subgraph G["Game process · any .NET"]
+    subgraph G["Game process · .NET Standard 2.0-compatible host"]
         L["LaniakeaLink<br/>LaniakeaLink.Connect(&quot;MyGame&quot;)"] --> P["your plugin"]
     end
     B <-->|"named pipe<br/>same Windows user only"| L
@@ -199,12 +202,12 @@ Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
 - **Pausing `Poll` is safe.** During a loading screen the callbacks wait;
   each setting is reported once with its newest value, and connecting or
   losing the menu is never dropped.
-- **Check a Unity build by hand.** CI runs the link on .NET Framework 4.8,
-  the runtime nearest Unity's Mono. Before a release that changes
-  `Laniakea.Bridge`, load the BepInEx sample in one Mono and one IL2CPP game:
-  it connects, a menu change reaches `Changed`, a button runs, closing the
-  menu fires `MenuLost`, and a script-engine reload leaves no `bridge` thread
-  behind.
+- **Check a Unity build by hand.** CI runs the link on .NET Framework 4.8
+  as a legacy runtime check. Before a release that changes `Laniakea.Bridge`,
+  test the BepInEx 5 sample with a Unity Mono game and a separate BepInEx 6
+  IL2CPP plugin with an IL2CPP game. The Mono plugin isn't an IL2CPP template.
+  Check connection, `Changed`, one button, `MenuLost`, and that unloading the
+  plugin leaves no `bridge` thread behind.
 - **Only your own programs connect.** The pipe is user-only and the menu
   refuses a spoofed process id. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).

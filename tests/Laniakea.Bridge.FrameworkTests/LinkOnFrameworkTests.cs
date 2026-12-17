@@ -140,6 +140,21 @@ public sealed class LinkOnFrameworkTests
         Assert.True(watch.ElapsedMilliseconds < 2500, $"Dispose took {watch.ElapsedMilliseconds} ms");
     }
 
+    [Fact]
+    public void A_setting_handle_keeps_exact_collection_ids_without_sharing_mutable_values()
+    {
+        var name = NewName();
+        using var menu = new FakeMenu(name, ("Ids", "[9007199254740993,18446744073709551615]"));
+        using var link = LaniakeaLink.Connect(name);
+        Until(() => link.Connected, link);
+
+        var ids = link.Setting<List<ulong>>("Ids");
+        var expected = new[] { 9007199254740993UL, ulong.MaxValue };
+        Assert.Equal(expected, ids.Value);
+        ids.Value.Clear();
+        Assert.Equal(expected, ids.Value);
+    }
+
     private static int Threads()
     {
         for (var i = 0; i < 3; i++)

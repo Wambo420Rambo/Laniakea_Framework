@@ -468,6 +468,32 @@ public sealed class LifecycleTests : IDisposable
         Assert.Equal(7f, app.Settings.Fov);
     }
 
+
+    [Fact]
+    public void Dispose_before_start_also_retires_its_audio_player()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var player = app.Setup.Context.Sound;
+        var path = Path.Combine(_folder, "not-present.wav");
+        try
+        {
+            player.Preload(path);
+            Assert.True(player.Flush(TimeSpan.FromSeconds(5)));
+            Assert.True(player.Running);
+
+            app.Dispose();
+
+            Assert.True(app.Closed.IsCompleted);
+            Assert.False(player.Running);
+            player.Preload(path);
+            Assert.False(player.Flush(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            player.Close();
+        }
+    }
+
     [Fact]
     public void Late_runtime_look_setters_wait_for_the_final_save()
     {

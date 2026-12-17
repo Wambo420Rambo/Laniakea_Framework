@@ -151,6 +151,8 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     {
         if (_readOnly) return;
         var finished = _writer.Flush(CloseWait);
+        // Stop can skip the frame that would report edits, and Closing can edit too.
+        if (Values.TakeChanged()) MarkChanged(Environment.TickCount64);
         if (_changedAt is not null || _writer.TakeFailure() is not null)
             Save();
         else if (!finished)

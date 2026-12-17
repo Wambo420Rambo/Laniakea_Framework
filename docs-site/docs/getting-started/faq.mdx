@@ -70,11 +70,10 @@ Open it with the menu key, close it with Unload or the panic key.
 
 ### Does the overlay cost FPS?
 
-Very little. The overlay draws in its own process with VSync, does almost no
-work while the menu is hidden, and the framework itself allocates nothing per
-frame once warmed up. Sample and custom drawing code can allocate; see
-[Performance](../features/performance.md) for the measured frame times and
-allocation numbers.
+The built-in overlay draws in its own window with VSync and does little
+work while the menu is hidden. That window can run inside the game process
+or in a separate menu process. See [Performance](../features/performance.md)
+for measured frame times and allocations.
 
 ## Keys and focus
 
@@ -153,12 +152,17 @@ possible: Laniakea UI and ImGui keep global state. See
 
 ### What do I give my users?
 
-The exe and the `Fonts\` folder next to it, plus the .NET 10 Desktop Runtime
-unless you publish self-contained. See [Shipping a mod](../features/shipping.mdx).
+Ship the entire publish output, not just the executable and fonts. The
+framework-dependent template needs the .NET 10 x64 Runtime; add the Desktop
+Runtime only for a host that uses WPF or WinForms. A self-contained build
+doesn't need a separate runtime. See [Shipping a mod](../features/shipping.mdx).
 
 ### My game is Unity or BepInEx. How do I connect it?
 
-The menu runs as its own app and the plugin connects with Laniakea.Bridge:
+You need a Bridge only if the menu runs as a separate app **and** exchanges
+data or actions with the game. A compatible .NET 10 Windows host that loads
+`Laniakea` in the same process doesn't need it. Older Unity/BepInEx hosts
+typically use a separate menu. For that setup:
 
 ```csharp
 // Menu app
@@ -170,7 +174,8 @@ link.Poll();                               // Update, every frame
 var god = link.Get("GodMode", false);      // any setting, by member name
 ```
 
-The whole walk-through is in [Tutorial: a Unity mod with BepInEx](./bepinex.mdx).
+For the decision and threading rules, see [When to use it](../bridge/overview.mdx#when-to-use-it).
+For this example, follow the [BepInEx 5 / Unity Mono tutorial](./bepinex.mdx).
 
 ### The names match, but nothing connects.
 

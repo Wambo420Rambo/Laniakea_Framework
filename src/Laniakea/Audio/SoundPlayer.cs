@@ -7,7 +7,7 @@ namespace Laniakea.Audio;
 /// and played from there, so <see cref="Play"/> never blocks a frame. Decoded
 /// sounds are kept up to <see cref="CacheSamples"/> samples in all; past that the
 /// one used longest ago is dropped (and decoded again when it is played).
-/// <see cref="Close"/> stops the thread and the device when the app closes.
+/// <see cref="Close"/> requests thread and device shutdown when the app closes.
 /// </summary>
 internal sealed partial class SoundPlayer
 {
@@ -39,7 +39,7 @@ internal sealed partial class SoundPlayer
         Post(() =>
         {
             var clip = Load(path);
-            if (clip is null || gain <= 0f) return;
+            if (clip is null || gain <= 0f || _work is null) return;
             Output.Start(clip.Samples, clip.Channels, clip.Rate, Math.Min(gain, 1f)); // the mixer applies the gain: no copy of the clip
         });
     }

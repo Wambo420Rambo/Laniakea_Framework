@@ -104,8 +104,11 @@ styling and custom ImGui tooltips, see [Tooltip content and style](../features/c
   the whole frame. An immediate-mode [code page](../features/code-pages.mdx)
   doesn't automatically give its widgets searchable rows or undo history.
 - Use `LaniakeaMenu.Create` when you need to subscribe to changes before startup.
-  The menu edits its settings on the render thread. For cross-thread access,
-  use `menu.Set(...)` and `menu.Snapshot()`; treat the returned snapshot as read-only.
+  Inside a compatible game host use `Start()` so you don't wait for the menu
+  to close in the game's startup callback. For cross-thread settings access,
+  use `menu.Set(...)` and `menu.Snapshot()`; treat the snapshot as read-only.
+- If the menu runs in a separate process and needs to exchange game data,
+  see [When to use the Bridge](../bridge/overview.mdx#when-to-use-it).
 - This browser demo uses a **different, larger example** to show multiple pages
   and how edits change the settings object:
 

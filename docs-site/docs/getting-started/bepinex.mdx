@@ -1,21 +1,26 @@
 ---
-title: "Tutorial: a Unity mod with BepInEx"
+title: "Tutorial: BepInEx 5 (Unity Mono)"
 description: Step by step from nothing to a Laniakea UI menu that controls a BepInEx plugin, with the mouse, keys and connection handled.
 ---
 
-# Tutorial: a Unity mod with BepInEx
+# Tutorial: BepInEx 5 (Unity Mono)
 
-This page builds a complete setup for a Unity game modded with BepInEx: a
-Laniakea UI menu as its own small app, and a BepInEx plugin that reads the menu's
-settings. It takes about fifteen minutes. The finished plugin is in
-`samples/Laniakea.BepInEx.Sample`, the finished menu in `samples/Laniakea.Sample`.
-A minimal menu for the same plugin, with a single **Log test** switch, is in
-`samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj`.
+This page sets up a separate Laniakea UI menu and a Unity Mono plugin using
+**BepInEx 5**. The plugin reads the menu's settings. For a smaller connection
+test, the repository pairs `samples/Laniakea.BepInEx.Sample` with
+`samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj` and its **Log test**
+switch. That pair uses the Bridge name `Sample`; the walkthrough below uses
+`MyGame`.
 
-Why two programs? Unity games run an old .NET, so Laniakea UI (.NET 10) can't load
-inside them. The menu runs next to the game and the plugin talks to it over a
-named pipe with **Laniakea.Bridge**, which loads in any .NET a mod loader uses.
-See [Laniakea.Bridge](../bridge/overview.mdx) for the full picture.
+This game's older runtime can't load the `net10.0-windows` UI. The menu runs
+next to the game; **Laniakea.Bridge** (`netstandard2.0`) connects the plugin
+to it over a named pipe. A compatible .NET 10 Windows game host can load
+the UI in-process without a Bridge. See [When to use it](../bridge/overview.mdx#when-to-use-it).
+
+For BepInEx 6 / IL2CPP, use an IL2CPP plugin in place of `BaseUnityPlugin`,
+with the same Bridge package and a game-thread tick. The plugin below is
+Mono-only. See [Bloodshed](./made-with.mdx#bloodshed-mod-menu) for a working
+IL2CPP integration.
 
 ## 1. The menu app
 
@@ -25,7 +30,7 @@ Create the menu as in [Installation](./installation.md):
 dotnet new laniakea -n MyGameMenu
 ```
 
-Describe the settings the plugin will read, and open the bridge:
+Replace the generated `Settings.cs` and `Program.cs` with these files:
 
 ```csharp title="MyGameMenu/Settings.cs"
 using Laniakea;
@@ -63,15 +68,15 @@ and your hotkeys also fire while you type in other programs.
 
 ## 2. The plugin project
 
-A BepInEx 5 plugin is a `netstandard2.0` class library. Laniakea.Bridge comes
-from nuget.org (`dotnet add package Laniakea.Bridge`), BepInEx
-from its own feed:
+For this BepInEx 5 example, create a `netstandard2.0` class library.
+Laniakea.Bridge comes from nuget.org and BepInEx from its own feed:
 
 ```xml title="MyGamePlugin/MyGamePlugin.csproj"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" Version="5.4.21" />
@@ -84,7 +89,9 @@ from its own feed:
 BepInEx's packages are on `https://nuget.bepinex.dev/v3/index.json`; add it to
 a `nuget.config` next to nuget.org. The sample's `nuget.config` shows the
 whole file. Use the same version for `Laniakea.Bridge` as for `Laniakea` in the
-menu.
+menu. `CopyLocalLockFileAssemblies` puts the Bridge DLL in the build output.
+BepInEx and Unity provide their own assemblies; only copy the plugin and Bridge
+DLLs in step 5.
 
 ## 3. The plugin
 
@@ -102,27 +109,24 @@ public sealed class Plugin : BaseUnityPlugin
     {
         _link = LaniakeaLink.Connect("MyGame");                    // same name as OpenBridge
         _link.Log += line => Logger.LogInfo(line);              // typos and lost connections, in BepInEx's log
-        _link.On("AddGold", () => Player.Gold += 100);          // the [Button] method's name
+        _link.On("AddGold", () => Logger.LogInfo("AddGold pressed")); // [Button] method name
+        _link.Changed += (name, value) => Logger.LogInfo($"{name} = {value}");
     }
 
-    private void Update()
-    {
-        _link.Poll();                                           // every frame: callbacks run here
+    private void Update() => _link.Poll(); // callbacks run on the game thread
 
-        // While no menu is connected every Get returns its fallback: features are off.
-        Player.Invincible = _link.Get("GodMode", false);
-        Player.SpeedFactor = _link.Get("Speed", 1f);
-        Player.CanFly = _link.Get("Fly", false);
-    }
-
-    private void OnDestroy() => _link.Dispose();
+    private void OnDestroy() => _link?.Dispose();
 }
 ```
 
-`Player` stands for your game's own code. Setting names are the member names
-in the settings class (`"Speed"`, or `"Aim.Fov"` for a member of a nested
-card). A `[Keybind]` arrives as key name and mode through `GetBind`; see
-[LinkBind](../bridge/laniakea-link.mdx#linkbind).
+This plugin builds as shown; it logs changes and button presses without
+modifying the game. Once connected, replace the button log with your own
+handler. In `Update`, after `Poll()`, read settings such as
+`_link.Get("GodMode", false)` or `_link.Get("Speed", 1f)` and apply them to
+this game's player. The fallback keeps features off while disconnected.
+Setting names are the members in your settings class (`"Speed"`, or
+`"Aim.Fov"` for a member of a nested card). A `[Keybind]` arrives as key
+name and mode through `GetBind`; see [LinkBind](../bridge/laniakea-link.mdx#linkbind).
 
 ## 4. The mouse
 
@@ -165,13 +169,15 @@ time.
 
 ## 5. Build, copy, start
 
-1. Build the plugin and copy `MyGamePlugin.dll` **and** `Laniakea.Bridge.dll`
+1. Run `dotnet build -c Release` in `MyGamePlugin`, then copy
+   `MyGamePlugin.dll` and `Laniakea.Bridge.dll` from `bin\Release\netstandard2.0`
    into `BepInEx\plugins`.
 2. Switch the game to **borderless** or **windowed**. Exclusive fullscreen
    hides every overlay.
 3. Start the menu app and the game, in any order. The plugin connects when both
    run, and again after either restarts.
-4. Press **Insert** for the menu.
+4. Press **Insert** for the menu. Change a setting or press **Add 100 gold**
+   and check that BepInEx logs it. This example does not change player gold.
 
 ## When something doesn't work
 

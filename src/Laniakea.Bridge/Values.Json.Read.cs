@@ -7,6 +7,15 @@ namespace Laniakea.Bridge
 {
     internal static partial class Values
     {
+        // Keep the token until its destination type is known; a double alone loses
+        // integer bits above 2^53. The approximate value serves float/double and
+        // preserves the shape of untyped object values.
+        private readonly struct JsonNumber(string text, double approximate)
+        {
+            public readonly string Text = text;
+            public readonly double Approximate = approximate;
+        }
+
         private static partial class Json
         {
             public static bool TryRead(string text, out object? value)
@@ -123,12 +132,13 @@ namespace Laniakea.Bridge
                 throw new FormatException();
             }
 
-            private static double ReadNumber(string text, ref int at)
+            private static JsonNumber ReadNumber(string text, ref int at)
             {
                 var start = at;
                 while (at < text.Length && (char.IsDigit(text[at]) || text[at] is '-' or '+' or '.' or 'e' or 'E')) at++;
                 if (at == start) throw new FormatException();
-                return double.Parse(text.Substring(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+                var token = text.Substring(start, at - start);
+                return new JsonNumber(token, double.Parse(token, NumberStyles.Float, CultureInfo.InvariantCulture));
             }
 
             private static void Expect(string text, ref int at, string word)

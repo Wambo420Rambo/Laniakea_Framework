@@ -52,7 +52,7 @@ public sealed partial class LaniakeaApp<TSettings>
             Error ??= error;
         }
 
-        Setup.Context.Sound.Close(); // stop sounds and end the sound thread before Closed completes
+        Setup.Context.Sound.Close(); // retire this player; wait at most a second for its worker
         Setup.Context.ReleaseCurrent();
         _life.Close();
     }

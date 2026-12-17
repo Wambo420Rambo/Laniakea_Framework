@@ -25,6 +25,14 @@ namespace Laniakea.Bridge
             _ => value.ToString() ?? "",
         };
 
+        // Only scalar and vector results are safe to share between reads.
+        // An arbitrary struct can contain a mutable reference.
+        internal static bool CanCache(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return Type.GetTypeCode(type) != TypeCode.Object || Size(type) > 0;
+        }
+
         public static bool TryParse<T>(string text, out T value)
         {
             value = default!;

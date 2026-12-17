@@ -88,7 +88,7 @@ A setting, converted to `T` (bool, numbers, enums,
 strings), or `fallback` when the menu isn't connected,
 has no such setting, or it doesn't convert. Nested settings are "Card.Name".
 
-A value type or string is parsed once per change and kept, so reading it every
+A scalar, vector or string is parsed once per change and kept, so reading it every
 frame allocates nothing; a list is parsed on every call, because the caller may
 change the list it gets. `Setting<T>` also skips the name lookup.
 
@@ -212,7 +212,8 @@ var fov = link.Setting("Aim.Fov", 90f);
 
 `Value` follows the menu like `Get<T>` (the
 fallback while disconnected, missing or not convertible), but finds the setting once
-per connection and parses it once per change. Create handles once, not per frame.
+per connection. Scalars, vectors and strings parse once per change; collections are fresh
+copies on each read. Create handles once, not per frame.
 
 ## Laniakea.Bridge.LinkBind
 

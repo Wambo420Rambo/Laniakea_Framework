@@ -8,16 +8,16 @@ description: The deliberate choices behind Laniakea UI, each with its reason, th
 Short records of choices a reviewer might otherwise read as accidents. Each
 says what was chosen, why, and what would reverse it.
 
-## 1. The menu runs in its own process
+## 1. A separate menu for incompatible hosts
 
-**Chosen:** the menu is a separate .NET 10 program; the game side is a small
-netstandard2.0 library that talks to it over a named pipe.
-**Why:** the game's runtime (Unity Mono, IL2CPP, .NET Framework) can't host .NET 10,
-ImGui or DX11 safely; a menu crash must not take the game down; the menu can
-start and stop independently.
-**Alternatives:** inject an overlay into the game's swap chain (fragile per
-engine and graphics API, looks like a cheat to anti-cheat).
-**Would change if:** a target needs the menu drawn inside the game's own frame.
+**Chosen:** where the game can't load the .NET 10 UI, the menu runs as a
+separate process. When it needs to talk to the game, a small `netstandard2.0`
+library connects them over a named pipe.
+**Why:** older game runtimes can't load the UI package. A separate process
+also lets the menu start and stop independently.
+**Alternatives:** load the menu directly in a compatible .NET 10 Windows host.
+Use `Start` for the separate overlay window in that same process or `Attach` to
+draw in an existing ImGui loop. Neither requires the Bridge.
 
 ## 2. DirectX 11 with a WARP fallback
 

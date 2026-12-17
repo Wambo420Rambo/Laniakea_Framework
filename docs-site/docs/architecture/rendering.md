@@ -158,8 +158,8 @@ frame.Draw();
 ```
 
 Your program owns the window, size and input. Laniakea UI asks you to stop through
-`ILaniakeaBackend.Close()`; `menu.Closed` completes after the final save and sound
-shutdown.
+`ILaniakeaBackend.Close()`; `menu.Closed` completes after the final save attempt
+and the [shutdown steps](../features/errors-and-lifecycle.md#from-create-to-closed).
 Return your window's monitor scaling from `ILaniakeaBackend.DpiScale` (it has a
 default of `1`) so the menu grows on a monitor set above 100 %. With
 `Attach`, an error that closes the menu shows no message box unless
@@ -177,6 +177,8 @@ own ImGui renderer (DX11, OpenGL, Vulkan); the names below stand for yours.
 ```csharp
 sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
 {
+    private Action? _pendingFonts;
+
     // A picture: upload RGBA pixels, return the id ImGui draws it with.
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) =>
         renderer.UploadTexture(rgba, width, height);
@@ -184,14 +186,24 @@ sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
     // Called a frame after the picture was last drawn.
     public void DestroyTexture(IntPtr texture) => renderer.FreeTexture(texture);
 
-    // New fonts (start, UI scale, theme): clear, let Laniakea UI add its fonts, rebuild the atlas.
+    // May run inside a frame. Queue the change without touching the locked atlas.
     public bool RebuildFonts(Action addFonts)
     {
-        if (renderer.FontRebuildPending) return false;   // Laniakea UI asks again next frame
-        ImGuiNET.ImGui.GetIO().Fonts.Clear();
+        if (_pendingFonts is not null) return false;   // Laniakea UI asks again next frame
+        _pendingFonts = addFonts;
+        return true;
+    }
+
+    // Before ImGui.NewFrame(): clear the atlas, add the new fonts, and upload it.
+    public unsafe void ApplyFonts()
+    {
+        if (_pendingFonts is not { } addFonts) return;
+        _pendingFonts = null;
+        var io = ImGuiNET.ImGui.GetIO();
+        io.Fonts.Clear();
+        io.NativePtr->FontDefault = null;
         addFonts();
         renderer.RebuildFontAtlas();
-        return true;
     }
 
     // Windows' scaling of your window's monitor: 1 at 100 %, 1.5 at 150 %.
@@ -204,25 +216,30 @@ sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
 
 ```csharp title="Program.cs"
 using var menu = LaniakeaMenu.Create(new Settings(), new LaniakeaOptions { Title = "My Tool" });
-var frame = menu.Attach(new MyBackend(renderer, window));
+var backend = new MyBackend(renderer, window);
+var frame = menu.Attach(backend);
 
 while (!window.ShouldClose && frame.IsRunning)
 {
-    renderer.NewFrame();           // your backend's NewFrame, then ImGui.NewFrame()
+    backend.ApplyFonts();
+    renderer.NewFrame();           // prepare your rendering backend
     ImGuiNET.ImGui.NewFrame();
     frame.Draw();                  // Laniakea UI's menu, panels, notifications and OnDraw
     ImGuiNET.ImGui.Render();
     renderer.Present();
 }
 
-menu.Dispose();                    // on this thread: closes Laniakea UI at once and saves
+menu.Dispose();                    // on this thread: closes Laniakea UI and attempts the final save
 ```
 
 Every `ILaniakeaBackend` method runs on the thread that calls `menu.Attach` and
-`frame.Draw()`, so it needs no lock. `RebuildFonts` is asked during a frame;
-rebuild the atlas before the next `ImGui.NewFrame()`, as the sample does. To
-close from that thread, call `menu.Dispose()` before destroying the renderer:
-it closes immediately, even after the host stops drawing. Disposing a running
+`frame.Draw()`, so it needs no lock. `RebuildFonts` can be called during
+`Attach` or inside a frame. Queue the work and apply it before the next
+`ImGui.NewFrame()`, as the sample does. The pointer reset requires
+`AllowUnsafeBlocks`.
+
+To close from that thread, call `menu.Dispose()` before destroying the renderer.
+It closes synchronously, even after the host stops drawing. Disposing a running
 attached menu on another thread throws rather than waiting for a frame that
 might never come. From a worker thread, call `menu.Stop()` and keep the host
 drawing until `menu.Closed` completes.

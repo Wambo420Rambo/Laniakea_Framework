@@ -107,6 +107,7 @@ internal sealed partial class LaniakeaContext
     public LaniakeaContext()
     {
         Faults.Notices = Notices;
+        Sound.Failed = message => Notifications.Show(Notices, message, NoticeKind.Error);
         Dialog.Failed = error => Laniakea.Host.Faults.Report(Faults, "Picture picker", error);
     }
 

@@ -47,7 +47,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
             options.StorageFallbackFolder, options.DialogsVariable);
         setup.Context.Faults.Errors = _errors;
         Setup = setup;
-        _theme = _requestedTheme = options.Theme;
+        _theme = options.Theme;
         _file = new SettingsFile(setup.Model, options.SettingsPath(), setup.CreateDefaults, setup.Changes)
         {
             Version = options.SettingsVersion,
@@ -125,7 +125,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     /// <summary>True between <see cref="Start"/> and the menu closing.</summary>
     public bool IsRunning => _life.IsRunning;
 
-    /// <summary>Completes when the menu has closed (Unload, panic key, <see cref="Stop"/> or an error), after the final save attempt and sound shutdown for a running menu. Write failures are logged.</summary>
+    /// <summary>Completes when the menu has closed (Unload, panic key, <see cref="Stop"/> or an error), after the final save attempt for a running menu and a bounded wait for sound shutdown. Write failures are logged.</summary>
     public Task Closed => _life.Completion;
 
     /// <summary>The error that closed the menu, or null.</summary>

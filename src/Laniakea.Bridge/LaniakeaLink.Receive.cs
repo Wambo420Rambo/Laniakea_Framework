@@ -56,8 +56,9 @@ public sealed partial class LaniakeaLink
                 break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
-                lock (_gate) Store(name, value);
-                if (phase == StartupPhase.Ready) QueueChanged(name, value);
+                bool accepted;
+                lock (_gate) accepted = Store(name, value);
+                if (accepted && phase == StartupPhase.Ready) QueueChanged(name, value);
                 break;
             case Wire.Press:
                 // A compatible menu may queue a press while sending its initial settings.

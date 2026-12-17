@@ -29,6 +29,7 @@ public sealed partial class LaniakeaApp<TSettings>
                     {
                         _bridge = null;
                         Setup.Context.Bridge = null;
+                        Setup.Context.Sound.Close();
                         Setup.Context.ReleaseCurrent();
                         _life.Close();
                     }

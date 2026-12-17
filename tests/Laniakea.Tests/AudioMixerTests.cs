@@ -101,10 +101,11 @@ public sealed class AudioMixerTests : IDisposable
     {
         public readonly ManualResetEventSlim Entered = new();
         public readonly ManualResetEventSlim Release = new();
-        public int Disposed;
+        public int Started, Disposed;
 
         public void Start(short[] samples, int channels, int rate, float gain)
         {
+            Interlocked.Increment(ref Started);
             Entered.Set();
             Release.Wait(TimeSpan.FromSeconds(10));
         }
@@ -150,20 +151,31 @@ public sealed class AudioMixerTests : IDisposable
     }
 
     [Fact]
-    public void Closing_frees_the_device_and_ends_the_thread_and_a_later_play_starts_again()
+    public void Closing_frees_the_device_and_ends_the_thread_without_restart()
     {
         var output = new CountingOutput();
         var player = new SoundPlayer { Output = output, Failed = _ => { } };
         var path = Wav("x.wav", 10);
-        player.Play(path, 1f);
-        player.Close();
-        Assert.False(player.Running);
-        Assert.Equal(1, output.Disposed);
-        Assert.Equal(0, player.Cached);
+        try
+        {
+            player.Play(path, 1f);
+            Assert.True(player.Flush(TimeSpan.FromSeconds(5)));
+            player.Close();
+            Assert.False(player.Running);
+            Assert.Equal(1, output.Disposed);
+            Assert.Equal(0, player.Cached);
 
-        player.Play(path, 1f);
-        Assert.True(player.Flush(TimeSpan.FromSeconds(5)));
-        Assert.Equal(2, output.Started);
+            player.Play(path, 1f);
+            Assert.False(player.Flush(TimeSpan.FromSeconds(5)));
+            Assert.False(player.Running);
+            Assert.Equal(1, output.Started);
+            player.Close();
+            Assert.Equal(1, output.Disposed);
+        }
+        finally
+        {
+            player.Close();
+        }
     }
 
     [Fact]
@@ -200,6 +212,74 @@ public sealed class AudioMixerTests : IDisposable
         finally
         {
             output.Release.Set();
+            player.Close();
+            output.Entered.Dispose();
+            output.Release.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Close_does_not_wait_forever_or_dispose_a_busy_output_from_the_caller()
+    {
+        var output = new BlockingOutput();
+        var player = new SoundPlayer { Output = output, Failed = _ => { } };
+        var closer = new Thread(player.Close) { IsBackground = true };
+        try
+        {
+            player.Play(Wav("stalled.wav", 10), 1f);
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+            closer.Start();
+            Assert.True(closer.Join(TimeSpan.FromSeconds(4)), "Audio shutdown waited for a stalled device call.");
+            Assert.True(player.Running);
+            Assert.Equal(0, output.Disposed);
+
+            output.Release.Set();
+            Assert.True(SpinWait.SpinUntil(() => !player.Running, TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, output.Disposed);
+            Assert.Equal(0, player.Cached);
+        }
+        finally
+        {
+            output.Release.Set();
+            player.Close();
+            output.Entered.Dispose();
+            output.Release.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Closing_drops_pending_requests_and_does_not_block_or_revive_a_racing_play()
+    {
+        var output = new BlockingOutput();
+        var player = new SoundPlayer { Output = output, Failed = _ => { } };
+        var path = Wav("queued.wav", 10);
+        var closer = new Thread(player.Close) { IsBackground = true };
+        var playing = new Thread(() => player.Play(path, 1f)) { IsBackground = true };
+        try
+        {
+            player.Play(path, 1f);
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            player.Play(path, 1f); // already queued at the close boundary
+
+            closer.Start();
+            Assert.True(SpinWait.SpinUntil(() =>
+                (closer.ThreadState & ThreadState.WaitSleepJoin) != 0 || !closer.IsAlive,
+                TimeSpan.FromSeconds(5)));
+            playing.Start(); // old context already captured by the public helper
+            Assert.True(playing.Join(TimeSpan.FromMilliseconds(500)), "Play waited for audio shutdown.");
+
+            output.Release.Set();
+            Assert.True(closer.Join(TimeSpan.FromSeconds(5)));
+            Assert.True(SpinWait.SpinUntil(() => !player.Running, TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, output.Started);
+            Assert.Equal(1, output.Disposed);
+        }
+        finally
+        {
+            output.Release.Set();
+            if (playing.IsAlive) playing.Join(TimeSpan.FromSeconds(5));
+            if (closer.IsAlive) closer.Join(TimeSpan.FromSeconds(5));
             player.Close();
             output.Entered.Dispose();
             output.Release.Dispose();
