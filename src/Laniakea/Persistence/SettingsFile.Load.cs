@@ -15,7 +15,8 @@ internal sealed partial class SettingsFile
 
         try
         {
-            if (JsonNode.Parse(FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file")) is not JsonObject input)
+            if (JsonNode.Parse(FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file"),
+                    documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject input)
                 throw new JsonException("The settings file must contain a JSON object.");
             if (Migration.NewerSchema(input, Version) is { } problem)
             {

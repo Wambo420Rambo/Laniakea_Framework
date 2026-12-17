@@ -132,8 +132,9 @@ offsets, hooks or injection. Your game code stays your own.
 
 ### Measured performance
 
-These are measurements from `tools/Laniakea.Benchmarks`, not targets. They depend on
-the machine, the resolution and the GPU; run the tool on yours to compare.
+Historical measurements from **December 10, 2026**, before the current default
+120 FPS cap. They are not measurements of the current commit or targets. Run
+`tools/Laniakea.Benchmarks` on your machine for a current comparison.
 
 | Area | Metric | Result |
 |---|---|---|
@@ -174,7 +175,8 @@ the machine, the resolution and the GPU; run the tool on yours to compare.
 | Bridge | Managed heap after 600 s | −1.89 MiB |
 
 Process CPU, RAM and thread counts cover the whole process (runtime, DX11 and the
-driver included). UI loop ticks are capped by the display's refresh rate.
+driver included). The historical runs above used the display's refresh limit;
+current builds also honor `MaxFrameRate` (120 by default).
 Desktop rows use a real DX11 overlay; frame rows are headless at 1920 × 1080 with a
 300-frame warm-up. Astra and Wayfinder run with their own layouts and sample code.
 The bridge rows use a real named pipe.

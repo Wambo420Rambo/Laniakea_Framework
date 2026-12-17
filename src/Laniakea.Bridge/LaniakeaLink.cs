@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -85,7 +84,7 @@ public sealed partial class LaniakeaLink : IDisposable
     // The writer and its producers can only reach the queue of the session they captured.
     private sealed class Session
     {
-        public readonly BlockingCollection<string> Outgoing = new BlockingCollection<string>(OutgoingLimit);
+        public readonly BufferedLines Outgoing = new(OutgoingLimit);
     }
     private int _droppedCallbacks;
     private readonly CancellationTokenSource _stop = new CancellationTokenSource();

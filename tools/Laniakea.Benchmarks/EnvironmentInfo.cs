@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
@@ -16,9 +18,10 @@ internal sealed record EnvironmentInfo(
     string Framework,
     string Architecture,
     int LogicalProcessors,
-    string Build)
+    string Build,
+    string Source)
 {
-    public static EnvironmentInfo Capture() => new(
+    public static EnvironmentInfo Capture(string? repository) => new(
         CpuName(),
         GpuName(),
         PhysicalMemoryBytes(),
@@ -29,7 +32,52 @@ internal sealed record EnvironmentInfo(
         RuntimeInformation.FrameworkDescription,
         RuntimeInformation.ProcessArchitecture.ToString(),
         Environment.ProcessorCount,
-        BuildConfiguration());
+        BuildConfiguration(),
+        GitSource(repository));
+
+    private static string GitSource(string? repository)
+    {
+        if (repository is null) return "unknown (no checkout)";
+        var commit = Git("rev-parse", "--short=12", "HEAD");
+        if (commit is null || commit.Length < 7 || !commit.All(Uri.IsHexDigit)) return "unknown";
+        return Git("status", "--porcelain") switch
+        {
+            null => commit + " (worktree state unknown)",
+            "" => commit,
+            _ => commit + " (working tree modified)",
+        };
+
+        string? Git(params string[] args)
+        {
+            var start = new ProcessStartInfo("git")
+            {
+                WorkingDirectory = repository,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            foreach (var arg in args) start.ArgumentList.Add(arg);
+            try
+            {
+                using var process = Process.Start(start);
+                if (process is null) return null;
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(3000))
+                {
+                    process.Kill();
+                    return null;
+                }
+                _ = error.GetAwaiter().GetResult();
+                return process.ExitCode == 0 ? output.GetAwaiter().GetResult().Trim() : null;
+            }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
+            {
+                return null;
+            }
+        }
+    }
 
     private static string BuildConfiguration()
     {

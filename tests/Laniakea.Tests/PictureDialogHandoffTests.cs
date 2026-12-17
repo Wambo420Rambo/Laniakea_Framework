@@ -5,6 +5,15 @@ namespace Laniakea.Tests;
 public sealed class PictureDialogHandoffTests
 {
     [Fact]
+    public void Cancelling_is_distinct_from_a_native_dialog_failure()
+    {
+        PictureDialog.CheckDialogError(0);
+        const uint BufferTooSmall = 0x3003;
+        var error = Assert.Throws<InvalidOperationException>(() => PictureDialog.CheckDialogError(BufferTooSmall));
+        Assert.Contains("0x00003003", error.Message);
+    }
+
+    [Fact]
     public void Overlay_yields_before_picker_launch_and_ignores_a_second_choose_while_open()
     {
         var calls = new List<string>();

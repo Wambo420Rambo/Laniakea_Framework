@@ -7,7 +7,9 @@ namespace Laniakea;
 public sealed partial class LaniakeaBridge
 {
     private int _resync; // 1 after a line for the game was lost: every setting goes out again once its queue drains
-    private int _resyncSent; // settings of the current resync already sent (it goes out in parts)
+    private int _resyncCursor; // stable shared-row index for the next part
+    private int _resyncSent; // settings actually queued across parts
+    private bool _sendingResyncPart; // menu thread; a full queue is resumable inside this pass
     private bool _readyPending; // menu thread: "ready" of this connection hasn't gone out yet (its queue was full)
     private int _lostPresses; // button presses dropped with a full queue since the last resync (a press isn't state: it isn't sent again)
 
@@ -91,6 +93,7 @@ public sealed partial class LaniakeaBridge
     // A button press isn't sent again (it's an event, not a state), so the user is told too.
     private void Overflowed()
     {
+        if (!_sendingResyncPart) (_resyncCursor, _resyncSent) = (0, 0); // a live update may belong to a prior part
         if (Interlocked.Exchange(ref _resync, 1) == 0)
         {
             _hooks.Log.Warn($"Bridge \"{Name}\": the game stopped reading, so lines for it are being dropped (settings, button presses). " +
@@ -117,48 +120,56 @@ public sealed partial class LaniakeaBridge
     }
 
     // Menu thread: after an overflow, every setting (and whether the menu is open) again, so the game's view is complete.
-    // At most half a queue at a time, the rest after the game has read it: a resync
-    // can never overflow the queue itself and start over forever.
+    // Send at most half the line capacity per part, or less if we hit the byte
+    // limit. A full buffer during this part resumes at the first unsent item.
     private void Resync(BridgeServer.Session session)
     {
         if (!ReferenceEquals(_session, session) || !_server.IsCurrent(session) ||
             Interlocked.Exchange(ref _resync, 0) == 0) return;
         var batch = Math.Max(1, _server.QueueSize / 2);
-        var skip = _resyncSent;
-        var sent = 0;
+        var visited = 0;
         var more = false;
-        foreach (var (name, value) in _hooks.Settings().Skip(skip))
+        _sendingResyncPart = true;
+        try
         {
-            if (sent == batch)
+            foreach (var setting in _hooks.SettingsFrom(_resyncCursor))
             {
-                more = true;
-                break;
+                if (visited == batch) { more = true; break; }
+                if (setting.Available)
+                {
+                    var result = SendSetting(setting.Name, setting.Value);
+                    if (result == BridgeServer.SendResult.Unavailable) return;
+                    if (result == BridgeServer.SendResult.Full) { more = true; break; }
+                    if (result == BridgeServer.SendResult.Queued) _resyncSent++;
+                }
+                visited++;
             }
-
-            SendSetting(name, value);
-            sent++;
         }
+        finally { _sendingResyncPart = false; }
 
-        if (Volatile.Read(ref _resync) != 0)
-        {
-            _resyncSent = 0; // a line of this part was lost too: start over once the game has read
-            ResyncIfIdle();
-            return;
-        }
-
+        _resyncCursor += visited;
         if (more)
         {
-            _resyncSent = skip + sent;
             Interlocked.Exchange(ref _resync, 1); // the next part once the game has read this one
             ResyncIfIdle();
             return;
         }
 
-        _resyncSent = 0;
-        SendReady(session);
+        // Ready/visibility also need space. Keep the completed item's index so
+        // a full last batch does not trigger a replay before the marker can fit.
+        _sendingResyncPart = true;
+        try { SendReady(session); }
+        finally { _sendingResyncPart = false; }
+        if (Volatile.Read(ref _resync) != 0)
+        {
+            ResyncIfIdle();
+            return;
+        }
+        var sent = _resyncSent;
+        (_resyncCursor, _resyncSent) = (0, 0);
         var lost = Interlocked.Exchange(ref _lostPresses, 0);
         if (lost > 0) Notifications.Show($"Bridge caught up. Dropped button actions: {lost}.", NoticeKind.Error);
-        _hooks.Log.Info($"Bridge \"{Name}\": the game reads again; {skip + sent} settings sent again" +
+        _hooks.Log.Info($"Bridge \"{Name}\": the game reads again; {sent} settings sent again" +
             (lost > 0 ? $", {lost} button press{(lost == 1 ? " was" : "es were")} lost." : "."));
     }
 }

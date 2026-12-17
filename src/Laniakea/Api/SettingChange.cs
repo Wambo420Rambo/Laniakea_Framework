@@ -38,7 +38,7 @@ public sealed class SettingChange(string name, object? oldValue, object? newValu
     /// <summary>The member's name in your settings class (a hotkey rebind is <c>Member.hotkey</c>).</summary>
     public string Name { get; init; } = name;
 
-    /// <summary>A copy of the value before the change.</summary>
+    /// <summary>A copy of the value before the change, or null if its custom codec couldn't reconstruct it.</summary>
     public object? OldValue { get; init; } = oldValue;
 
     /// <summary>The value now in your settings object.</summary>
@@ -50,6 +50,8 @@ public sealed class SettingChange(string name, object? oldValue, object? newValu
     // The row it came from, for the bridge's shared-row filter.
     internal Model.Row? Row { get; init; }
     internal Model.Row? HotkeyRow { get; init; }
+    internal Model.ControlSnapshot? OldSnapshot { get; init; }
+    internal Model.ListMembership? OldMembership { get; init; }
 
     /// <summary>"Name: old -> new (Reason)", for logs.</summary>
     public override string ToString() => $"{Name}: {OldValue} -> {NewValue} ({Reason})";

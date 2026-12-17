@@ -19,33 +19,44 @@ public sealed partial class LaniakeaLink
     // Raised each time the settings are cleared, so handles drop entries of a menu that left.
     private int _generation;
     private bool _saidSettingLimit;
+    private const int SettingByteLimit = 8 * 1024 * 1024;
+    private long _settingBytes;
 
     // Called under _gate. True if the peer's setting was accepted.
     private bool Store(string name, string text)
     {
+        if (!LineFramer.ValidName(name)) return false;
         if (!_values.TryGetValue(name, out var entry))
         {
-            if (_values.Count >= MaxTracked)
-            {
-                if (!_saidSettingLimit)
-                {
-                    _saidSettingLimit = true;
-                    Say($"The menu sent over {MaxTracked} different settings; new setting names are ignored.");
-                }
-                return false;
-            }
+            var bytes = LineFramer.RetainedBytes(name) + LineFramer.RetainedBytes(text);
+            if (_values.Count >= MaxTracked || _settingBytes + bytes > SettingByteLimit)
+                return ReportSettingLimit(_values.Count >= MaxTracked);
             _values[name] = new SettingEntry(text);
-            return true;
+            _settingBytes += bytes;
         }
-
-        if (entry.Text != text)
+        else if (entry.Text != text)
         {
+            var bytes = LineFramer.RetainedBytes(text) - LineFramer.RetainedBytes(entry.Text);
+            if (_settingBytes + bytes > SettingByteLimit) return ReportSettingLimit();
+            _settingBytes += bytes;
             entry.Text = text;
             entry.Version++;
             entry.CachedType = null;
             entry.Cached = null;
         }
         return true;
+    }
+
+    private bool ReportSettingLimit(bool names = false)
+    {
+        if (!_saidSettingLimit)
+        {
+            _saidSettingLimit = true;
+            Say(names
+                ? $"The menu sent over {MaxTracked} different settings; new setting names are ignored."
+                : "The shared settings memory budget was reached; extra data is ignored.");
+        }
+        return false;
     }
 
     private static class Cacheable<T>

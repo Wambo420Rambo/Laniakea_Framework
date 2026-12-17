@@ -140,9 +140,14 @@ is saved and wins, and "Reset theme" goes back to them.
 | `KeysOnlyWhenTargetFocused` | `bool` | `true` | The menu key, hotkeys, config keys, `Hold` binds and presses of `Toggle` binds only count while the game or the menu is in front. A `Toggle` bind that is on stays on in the background. The panic key always works, and an `Always` bind stays on. No effect without a target: then keys count in every program. |
 | `CloseWhenTargetExits` | `bool` | `true` | Close the menu (and save) when the game closes. `false`: wait and follow it when it starts again. |
 
-Without a `Target`, the overlay covers the main screen. When a bridge is
-connected and there is no `Target`, the overlay follows the connected game's
-window.
+Without a configured target, the overlay covers the main screen. A connected
+Bridge can then follow the game's window automatically. An explicit process
+name, process ID or window handle takes precedence.
+
+**Unreleased:** When tracking a process by name, ID or Bridge, the overlay can
+switch from a hidden window to a matching visible window of the same process.
+A minimised window waits for restore. An explicit `TargetWindow` stays tied
+to its handle.
 
 :::caution Exclusive fullscreen
 Exclusive fullscreen hides every overlay, Laniakea UI's too: Windows gives the

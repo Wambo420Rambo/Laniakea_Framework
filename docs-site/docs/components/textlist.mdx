@@ -57,6 +57,10 @@ Plus the [common properties](./index.mdx#common-properties).
 
 Attribute-only: there is no `ui.TextList(...)` call.
 
+**Unreleased:** The limits also apply to values loaded from disk or assigned
+through the menu API. Null entries are skipped; overlong entries are shortened
+without splitting a UTF-16 surrogate pair.
+
 ## Errors at start-up
 
 - A member that is not a `List<string>`.

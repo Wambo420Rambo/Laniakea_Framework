@@ -6,11 +6,12 @@ public sealed partial class LaniakeaApp<TSettings>
 {
     /// <summary>
     /// Stops the menu and waits for it to close and save. On the menu's own
-    /// thread (a handler, or your render thread with <see cref="Attach"/>) it
-    /// closes at once instead, since no later frame may come to do it.
-    /// Before startup, disposal closes the app without starting it or saving settings.
-    /// For an attached menu, dispose on the thread that called <see cref="Attach"/>
-    /// before destroying its renderer. From another thread, use <see cref="Stop"/>
+    /// thread this requests shutdown without waiting. Before startup, disposal
+    /// closes the app without starting it or saving settings.
+    /// With <see cref="Attach"/>, dispose on the host render thread after submitting
+    /// or discarding outstanding draw data, before destroying the renderer. If
+    /// called from inside Draw, finish the frame with <see cref="LaniakeaFrame.CompleteFrame"/>
+    /// to complete a deferred close. From another thread, use <see cref="Stop"/>
     /// and keep the host drawing until <see cref="Closed"/> completes.
     /// </summary>
     /// <exception cref="InvalidOperationException">An attached menu is still running

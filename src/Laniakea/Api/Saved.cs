@@ -98,8 +98,16 @@ public sealed class Saved<T> : Persistence.ISavedValue
     {
         try
         {
-            if (json is not null && Persistence.ValueJson.Read<T>(json) is { } read)
+            if (json is null)
+            {
+                // A missing key never calls Read; an explicit null does.
+                if (default(T) is null)
+                    lock (_gate) _value = default!;
+            }
+            else if (Persistence.ValueJson.Read<T>(json) is { } read)
+            {
                 lock (_gate) _value = read;
+            }
         }
         catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException or FormatException)
         {

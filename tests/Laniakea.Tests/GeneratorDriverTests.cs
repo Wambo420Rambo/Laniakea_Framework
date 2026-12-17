@@ -162,6 +162,32 @@ public class GeneratorDriverTests
         Assert.DoesNotContain(hints, hint => hint.StartsWith("LaniakeaShape.Generic_"));
     }
 
+    [Fact]
+    public void An_inaccessible_type_in_a_custom_attribute_leaves_just_that_shape_to_reflection()
+    {
+        var compilation = Compile(Tree("""
+            using System.Runtime.CompilerServices;
+            public sealed class TypeToggleAttribute : ControlAttribute
+            {
+                public TypeToggleAttribute(Type[] types, [CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+                    : base(line, file) { }
+                public override Control CreateControl(Type valueType) => new ToggleAttribute().CreateControl(valueType);
+            }
+            public sealed class PrivateArgument
+            {
+                private sealed class Hidden { }
+                [TypeToggle(new Type[] { typeof(Hidden) })] public bool On;
+            }
+            public sealed class PublicArgument
+            {
+                [TypeToggle(new Type[] { typeof(Dictionary<,>) })] public bool On;
+            }
+            """, "S.cs"));
+        var result = RunAndCompile(compilation);
+        Assert.DoesNotContain(result.GeneratedSources, source => source.HintName.StartsWith("LaniakeaShape.PrivateArgument."));
+        Assert.Contains(result.GeneratedSources, source => source.HintName.StartsWith("LaniakeaShape.PublicArgument."));
+    }
+
     // Runs the generator, checks that its output compiles, and returns its run result.
     private static GeneratorRunResult RunAndCompile(CSharpCompilation compilation)
     {

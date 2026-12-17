@@ -12,6 +12,8 @@ public sealed partial class LaniakeaLink
     // Keys of the warnings already given since the menu connected: each is said once.
     private readonly HashSet<string> _warned = new HashSet<string>(StringComparer.Ordinal);
     private volatile bool _saidWaiting;
+    private const int WarningByteLimit = 2 * 1024 * 1024;
+    private long _warnedBytes, _missingBytes;
 
     /// <summary>
     /// Raised in <see cref="Poll"/> with a line about what the link did, or why
@@ -30,10 +32,17 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public bool LogTraffic { get; set; }
 
-    private void Say(string text) => Queue(() => Deliver(Log, text));
+    private void Say(string text) => QueueLog(LineFramer.Preview(text, 1024));
 
     // Caller holds _gate.
-    private bool FirstWarning(string key) => _warned.Count < MaxTracked && _warned.Add(key);
+    private bool FirstWarning(string key)
+    {
+        key = LineFramer.Preview(key, LineFramer.MaxNameChars + 64);
+        var bytes = LineFramer.RetainedBytes(key);
+        if (_warned.Count >= MaxTracked || _warnedBytes + bytes > WarningByteLimit || !_warned.Add(key)) return false;
+        _warnedBytes += bytes;
+        return true;
+    }
 
     private void Warn(string key, string text)
     {
@@ -67,19 +76,21 @@ public sealed partial class LaniakeaLink
     // Called under _gate.
     private void ReportMissing(string name, string call)
     {
-        if (_missing.Contains(name)) return;
-        if (_missing.Count >= MaxTracked)
+        if (!LineFramer.ValidName(name) || _missing.Contains(name)) return;
+        var bytes = LineFramer.RetainedBytes(name);
+        if (_missing.Count >= MaxTracked || _missingBytes + bytes > WarningByteLimit)
         {
             if (FirstWarning("cap:missing"))
                 Say($"Over {MaxTracked} different missing setting names were reported; new ones are not logged.");
             return;
         }
         _missing.Add(name);
+        _missingBytes += bytes;
         Say($"{call}(\"{name}\"): the menu has no setting with that name, so the fallback is used.{Names.Hint(name, _values.Keys.ToArray())}");
     }
 
     private void CannotConvert(string call, string name, string type, string text) =>
-        Warn($"convert:{type}:{name}", $"{call}(\"{name}\"): the menu's value \"{text}\" doesn't convert to {type}, so the fallback is used.");
+        Warn($"convert:{type}:{name}", $"{call}(\"{name}\"): the menu's value \"{LineFramer.Preview(text)}\" doesn't convert to {type}, so the fallback is used.");
 
     private void Unhandled(string button)
     {

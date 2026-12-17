@@ -20,7 +20,11 @@ public interface ILaniakeaBackend
     /// </summary>
     IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height);
 
-    /// <summary>Frees a texture from <see cref="CreateTexture"/>. Called a frame after its last use.</summary>
+    /// <summary>
+    /// Frees a texture from <see cref="CreateTexture"/> after its draw data has
+    /// been consumed or discarded. During attached shutdown
+    /// <see cref="LaniakeaFrame.CompleteFrame"/> can supply that safe point.
+    /// </summary>
     void DestroyTexture(IntPtr texture);
 
     /// <summary>
@@ -39,6 +43,11 @@ public interface ILaniakeaBackend
     /// </summary>
     float DpiScale => 1f;
 
-    /// <summary>Ends the program's overlay: the user pressed Unload or the panic key, or your code called Stop.</summary>
+    /// <summary>Signals the overlay to stop, for example after Unload, the panic key, or Stop.</summary>
+    /// <remarks>
+    /// This can be called within the host's frame. Do not destroy the host's ImGui
+    /// context, renderer or draw resources here before its current draw data has
+    /// been submitted or discarded.
+    /// </remarks>
     void Close();
 }

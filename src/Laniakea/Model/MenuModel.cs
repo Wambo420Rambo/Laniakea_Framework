@@ -35,6 +35,7 @@ internal sealed class MenuModel
         _hidden = hidden;
         _ownPagesAt = ownPagesAt < 0 ? _pages.Length : ownPagesAt;
         Regroup();
+        EnsureUniqueIds(AllRows);
         _byMember = AllRows
             .Where(row => row.Member is { IsMethod: false })
             .GroupBy(row => row.Member!.Name, StringComparer.Ordinal)
@@ -45,6 +46,22 @@ internal sealed class MenuModel
                 .Where(row => row.Control is ProfileControl)
                 .Select(row => new SearchResult(page, section, row))))
             .FirstOrDefault();
+    }
+
+    // Independently annotated hidden members can share a path and still have
+    // different saved keys and typed selectors. Keep their ImGui state separate.
+    private static void EnsureUniqueIds(IReadOnlyList<Row> rows)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (used.Add(row.Id)) continue;
+            var id = row.Id;
+            var index = 2;
+            string distinct;
+            do { distinct = id + "~" + index++; } while (!used.Add(distinct));
+            row.DisambiguateId(distinct);
+        }
     }
 
     // Groups appear in the order their first page appears.
@@ -113,16 +130,17 @@ internal sealed class MenuModel
     /// names the member. <paramref name="store"/> is the settings file section
     /// the rows are saved in.
     /// </summary>
-    public static MenuModel Build(object settings, string store = Rows.UserStore)
+    public static MenuModel Build(object settings, string store = Rows.UserStore, HashSet<Type>? listPath = null)
     {
         var builder = new MenuBuilder();
-        Walk(builder, settings, store, null, "", 0);
+        Walk(builder, settings, store, null, "", 0, listPath);
         return new MenuModel(builder.Finish(), builder.Hidden);
     }
 
     // One settings object's members; a [Section] or [Page] on a member whose
     // type is a class becomes a card or page with that object's own members.
-    private static void Walk(MenuBuilder builder, object settings, string store, MemberBinding? owner, string prefix, int depth)
+    private static void Walk(MenuBuilder builder, object settings, string store, MemberBinding? owner, string prefix, int depth,
+        HashSet<Type>? listPath)
     {
         foreach (var member in MemberOrder.InFileOrder(settings.GetType()))
         {
@@ -136,12 +154,12 @@ internal sealed class MenuModel
             if (member.Attribute<SeparatorAttribute>() is { } separator)
                 builder.AddRow(Rows.Separator(member, separator, store, prefix), null, "");
             if (member.Attribute<ControlAttribute>() is { } control)
-                builder.AddRow(Rows.Create(settings, member, control, store, owner, prefix),
+                builder.AddRow(Rows.Create(settings, member, control, store, owner, prefix, listPath),
                     string.IsNullOrWhiteSpace(control.OptionsOf) ? null : prefix + control.OptionsOf.Trim(), Rows.Where(member, control));
             else if (Nested.Holds(member))
             {
                 var (inner, binding) = Nested.Open(settings, member, owner, prefix, depth);
-                Walk(builder, inner, store, binding, binding.Name + ".", depth + 1);
+                Walk(builder, inner, store, binding, binding.Name + ".", depth + 1, listPath);
                 builder.EndCard();
             }
         }

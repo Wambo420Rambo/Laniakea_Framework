@@ -57,11 +57,18 @@ internal static class ShapeJson
             .Where(member => member.Kind != MemberKind.Method && !member.IsStatic)
             .OrderByDescending(member => Depth(member.DeclaringType))
             .ThenBy(member => member.Kind == MemberKind.Field ? 1 : 0);
-        var seen = new HashSet<string>();
         var entries = new List<Entry>();
+        var ignored = new Dictionary<string, Type?>();
         foreach (var member in ordered)
         {
-            if (!seen.Add(member.Name)) continue; // hidden by a derived class's member of the same name
+            var read = member.PublicGet && member.CanRead;
+            var write = member.Kind == MemberKind.Field ? read && !member.IsInitOnly : member.PublicSet && member.CanWrite;
+            if (!read && !write) continue;
+
+            // The reflection resolver omits a virtual base property when the
+            // derived slot is always ignored. The source metadata resolver
+            // handles the other collisions by effective JSON name itself.
+            if (member.IsVirtualProperty && ignored.GetValueOrDefault(member.Name) == member.ValueType) continue;
             string? name = null;
             JsonIgnoreCondition? ignore = null;
             foreach (var attribute in member.Attributes)
@@ -72,8 +79,9 @@ internal static class ShapeJson
                 else return null; // [JsonInclude], [JsonConverter]...: reflection knows them all
             }
 
-            if (!member.PublicGet || !member.CanRead) continue;
-            entries.Add(new Entry(member, name, ignore, member.Kind == MemberKind.Field ? !member.IsInitOnly : member.PublicSet && member.CanWrite));
+            if (ignore == JsonIgnoreCondition.Always)
+                ignored[member.Name] = member.IsVirtualProperty ? member.ValueType : null;
+            entries.Add(new Entry(member, name, ignore, write));
         }
 
         return entries;

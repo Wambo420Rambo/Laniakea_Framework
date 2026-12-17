@@ -8,8 +8,9 @@ internal interface IListItemSource
 {
     /// <summary>The current item rows, rebuilt only when the list changes.</summary>
     IReadOnlyList<Laniakea.Model.Row> ItemRows { get; }
-    IReadOnlyList<ListEntry> ForSearch(Model.MemberBinding member);
+    IReadOnlyList<ListEntry> ForSearch(Model.Row owner);
     float Reveal(Model.Row target, Theme theme);
+    float? MeasureReveal(Model.Row target, Theme theme);
 }
 
 /// <summary>
@@ -24,7 +25,6 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
 
     private readonly string? _titleFrom;
     private readonly int _max;
-    private readonly Dictionary<object, ListEntry> _byItem = new(ReferenceEqualityComparer.Instance);
     private readonly List<ListEntry> _entries = [];
     private readonly Func<float, int, int> _dragTarget;
     private int _serial;
@@ -40,7 +40,6 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
         _titleFrom = titleFrom;
         _max = max;
         _dragTarget = DragTarget;
-        _ = Model.MenuModel.Build(New()!); // mistakes in the item class show at start-up, not on first open
     }
 
     /// <summary>Opens every item's editor (for tests).</summary>
@@ -77,7 +76,7 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
             changed = true;
         }
 
-        if (Sync(value)) changed = true; // a null item was replaced: report it so it is saved
+        if (Sync(value, context.BoundRow, context.Id)) changed = true; // a null item was replaced: report it so it is saved
         var y = bounds.Y + line;
         if (_entries.Count == 0)
         {

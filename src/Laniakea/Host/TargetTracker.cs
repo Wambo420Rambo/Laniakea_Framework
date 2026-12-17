@@ -2,17 +2,23 @@ using Laniakea.Rendering;
 
 namespace Laniakea.Host;
 
+internal enum WindowVisibility { Visible, Minimized, Hidden }
+
 /// <summary>What <see cref="TargetTracker"/> asks Windows. Faked in the tests.</summary>
 internal interface IWindowSource
 {
     /// <summary>
     /// The main window of a process named <paramref name="name"/> (no ".exe") or with id <paramref name="processId"/>,
     /// only of class <paramref name="windowClass"/> when it is set, or zero.
+    /// With <paramref name="showingOnly"/>, skip minimized and zero-size windows.
     /// </summary>
-    IntPtr Find(string? name, int processId, string? windowClass);
+    IntPtr Find(string? name, int processId, string? windowClass, bool showingOnly = false);
 
-    /// <summary>The window's client area in screen pixels; false once the window is gone.</summary>
-    bool TryGetClientArea(IntPtr window, out Rect area, out bool minimized);
+    /// <summary>
+    /// A live window's visibility and, when visible, its client area in screen pixels.
+    /// False once the window is gone or its area can't be read.
+    /// </summary>
+    bool TryGetClientArea(IntPtr window, out Rect area, out WindowVisibility visibility);
 
     /// <summary>The window in front (the one getting the keyboard), or zero.</summary>
     IntPtr Foreground();
@@ -26,9 +32,9 @@ internal interface IWindowSource
 
 /// <summary>
 /// Finds and follows <see cref="LaniakeaOptions.Target"/>: where its client area
-/// is, whether it is minimized, and whether it (or Laniakea UI) is in front.
+/// is, whether it is visible, and whether it (or Laniakea UI) is in front.
 /// An existing window's position and focus are checked every frame.
-/// Searching for a missing target is throttled.
+/// Searching for a missing target or a hidden window's replacement is throttled.
 /// </summary>
 internal sealed class TargetTracker
 {
@@ -41,6 +47,8 @@ internal sealed class TargetTracker
     private readonly bool _keysOnlyInFront;
     private readonly int _ownProcess = Environment.ProcessId;
     private long _lastLookup = long.MinValue;
+    private WindowVisibility _visibility;
+    private int _windowProcessId; // the selected window's actual owner; zero for a fixed HWND
 
     /// <param name="processId">A process to follow instead of the options' target (a bridged game).</param>
     public TargetTracker(LaniakeaOptions options, IWindowSource source, int processId = 0)
@@ -74,14 +82,11 @@ internal sealed class TargetTracker
     /// <summary>True while the target's window exists.</summary>
     public bool Found => Window != IntPtr.Zero;
 
-    /// <summary>True while the target is minimized.</summary>
-    public bool Minimized { get; private set; }
-
     /// <summary>The target's client area (the game's picture, no title bar) in screen pixels.</summary>
     public Rect Area { get; private set; }
 
-    /// <summary>True when there is something to draw over: found, not minimized, not zero-sized.</summary>
-    public bool Showing => Found && !Minimized && Area.W > 0 && Area.H > 0;
+    /// <summary>True when there is something to draw over: found, visible and not zero-sized.</summary>
+    public bool Showing => Found && _visibility == WindowVisibility.Visible && Area.W > 0 && Area.H > 0;
 
     /// <summary>True when the target or one of this program's windows (the overlay) is in front.</summary>
     public bool InFront { get; private set; }
@@ -103,8 +108,10 @@ internal sealed class TargetTracker
             // Moving and resizing are independent of target discovery. The usual
             // case is one cheap read of a known HWND, not a window enumeration.
             if (!Read(Window)) Lookup(now);
+            else if (_visibility == WindowVisibility.Hidden && _windowProcessId > 0 && LookupDue(now))
+                FollowReplacement(now);
         }
-        else if (_lastLookup == long.MinValue || now - _lastLookup >= _pollMilliseconds)
+        else if (LookupDue(now))
         {
             Lookup(now);
         }
@@ -122,6 +129,18 @@ internal sealed class TargetTracker
             _source.Activate(Window);
     }
 
+    private bool LookupDue(long now) => _lastLookup == long.MinValue || now - _lastLookup >= _pollMilliseconds;
+
+    // Some programs hide a window and keep it alive after showing its replacement.
+    // Stay with that process and window class; a hidden target alone isn't a loss.
+    private void FollowReplacement(long now)
+    {
+        _lastLookup = now;
+        var replacement = _source.Find(null, _windowProcessId, _windowClass, showingOnly: true);
+        if (replacement != IntPtr.Zero && Read(replacement, mustBeShowing: true))
+            Window = replacement;
+    }
+
     private void Lookup(long now)
     {
         _lastLookup = now;
@@ -133,22 +152,25 @@ internal sealed class TargetTracker
         if (window != IntPtr.Zero && Read(window))
         {
             Window = window;
+            _windowProcessId = _fixedWindow == IntPtr.Zero ? _source.ProcessOf(window) : 0;
             EverFound = true;
             if (!wasFound) Appeared?.Invoke();
             return;
         }
 
         Window = IntPtr.Zero;
-        Minimized = false;
+        _windowProcessId = 0;
         Area = default;
         if (wasFound) Lost?.Invoke();
     }
 
-    private bool Read(IntPtr window)
+    private bool Read(IntPtr window, bool mustBeShowing = false)
     {
-        if (!_source.TryGetClientArea(window, out var area, out var minimized)) return false;
-        Minimized = minimized;
-        if (!minimized) Area = area;
+        if (!_source.TryGetClientArea(window, out var area, out var visibility)) return false;
+        if (mustBeShowing && (visibility != WindowVisibility.Visible || area.W <= 0 || area.H <= 0))
+            return false;
+        _visibility = visibility;
+        if (visibility == WindowVisibility.Visible) Area = area;
         return true;
     }
 }

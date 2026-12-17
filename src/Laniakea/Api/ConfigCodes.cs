@@ -1,4 +1,5 @@
 using Laniakea.Configs;
+using Laniakea.Lists;
 
 namespace Laniakea;
 
@@ -39,12 +40,13 @@ public sealed class ConfigCodes
     public ConfigResult FromCode(string code)
     {
         if (_sharing.Read(code, out var settings) is { } problem) return ConfigResult.Refused(problem);
-        var edits = _sharing.Prepare(settings);
-        if (edits.Count == 0) return ConfigResult.Refused("No valid settings in this code match this menu.");
+        var import = _sharing.Prepare(settings);
+        if (import.Edits.Count == 0)
+            return ConfigResult.Refused(import.BlockedLists.Count > 0 ? ListProjection.LocalOnly : "No valid settings in this code match this menu.");
         var result = ConfigResult.Accepted();
         _apply(() =>
         {
-            try { result.Complete(_sharing.Apply(edits), settings.Count - edits.Count); }
+            try { result.Complete(_sharing.Apply(import), settings.Count - import.Edits.Count); }
             catch (Exception error)
             {
                 result.Fail(error.Message);

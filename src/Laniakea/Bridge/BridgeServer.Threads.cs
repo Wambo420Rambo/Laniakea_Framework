@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.IO.Pipes;
 
 namespace Laniakea.Bridge;
@@ -44,11 +43,11 @@ internal sealed partial class BridgeServer
     }
 
     // Writes the queued lines; tells the bridge each time the queue runs empty (it re-sends after an overflow).
-    private static void Pump(BlockingCollection<string> outgoing, StreamWriter writer, Action drained, CancellationToken token)
+    private static void Pump(BufferedLines outgoing, StreamWriter writer, Action drained, CancellationToken token)
     {
         try
         {
-            foreach (var line in outgoing.GetConsumingEnumerable(token))
+            while (outgoing.TryTake(out var line, Timeout.Infinite, token))
             {
                 writer.WriteLine(line);
                 if (outgoing.Count == 0) drained();

@@ -44,8 +44,9 @@ public sealed partial class LaniakeaApp<TSettings>
     /// between ImGui's <c>NewFrame</c> and <c>Render</c>. Laniakea UI calls
     /// <see cref="ILaniakeaBackend.Close"/> when the user unloads, presses the
     /// panic key or your code calls <see cref="Stop"/>; <see cref="Closed"/>
-    /// completes after the final save attempt. Like <see cref="Start"/>, only
-    /// one Laniakea UI menu may run per process.
+    /// completes after the final save attempt. Use <see cref="LaniakeaFrame.CompleteFrame"/>
+    /// after your backend submits or discards draw data so an in-frame close can free its pictures.
+    /// Like <see cref="Start"/>, only one Laniakea UI menu may run per process.
     /// </summary>
     /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or the same title runs elsewhere.</exception>
     public LaniakeaFrame Attach(ILaniakeaBackend backend)
@@ -56,17 +57,18 @@ public sealed partial class LaniakeaApp<TSettings>
         MenuRuntime? runtime = null;
         try
         {
-            var closing = new ClosingBackend(backend, () => runtime?.Shutdown(), () =>
-            {
-                Error ??= runtime?.Error;
-                Finish();
-            });
+            var closing = new ClosingBackend(backend, () => runtime?.StopDrawing(),
+                () => runtime?.UsedTexturesThisFrame == true, () => runtime?.Shutdown(), () =>
+                {
+                    Error ??= runtime?.Error;
+                    Finish();
+                });
             runtime = new MenuRuntime(Setup, _options, _file, closing, _life.Posted);
             Wire(runtime);
             _life.Thread = Thread.CurrentThread;
             runtime.Start();
             (_runtime, _backend) = (runtime, closing);
-            var frame = new LaniakeaFrame(runtime, () => _life.IsRunning);
+            var frame = new LaniakeaFrame(runtime, closing, () => _life.IsRunning);
             _life.CompleteStartup();
             return frame;
         }
@@ -147,14 +149,11 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         while (true)
         {
-            var (created, _, _, starting) = _life.ObserveStart();
+            var (created, running, _, starting) = _life.ObserveStart();
+            if (running && Thread.CurrentThread == _life.Thread)
+                throw new InvalidOperationException("Run cannot wait for this app from its startup or render thread. Call Stop to close it.");
             if (created) Start();
-            else if (starting is not null)
-            {
-                if (Thread.CurrentThread == _life.Thread)
-                    throw new InvalidOperationException("Run cannot wait for this app to start from its startup thread.");
-                if (!starting.GetAwaiter().GetResult()) continue;
-            }
+            else if (starting is not null && !starting.GetAwaiter().GetResult()) continue;
 
             Closed.GetAwaiter().GetResult();
             return;

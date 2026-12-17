@@ -43,25 +43,22 @@ public sealed class LogEntry(DateTime time, LogLevel level, string text)
 /// <see cref="LaniakeaOptions.LogFile"/> when set. Safe from any thread; writing
 /// never waits for the disk. (Crashes still go to error.log as before.)
 /// </summary>
-public sealed class LaniakeaLog
+public sealed partial class LaniakeaLog
 {
     private readonly object _gate = new();
     private readonly LogEntry[] _ring;
     private readonly string? _file;
     private int _next;
     private int _count;
-    private Task _writing = Task.CompletedTask;
+    private const int EntryChars = 4096;
+    private const int MemoryByteLimit = 4 * 1024 * 1024;
+    private int _ringBytes;
 
-    /// <summary>
-    /// The log file's size limit: past it the file becomes <c>&lt;name&gt;.1</c> (replacing the
-    /// one before) and a new file starts, so a long session can't fill the disk. The test seam.
-    /// </summary>
-    internal long MaxFileBytes = 10 * 1024 * 1024;
-
-    internal LaniakeaLog(int size, string? file)
+    internal LaniakeaLog(int size, string? file, Action<string, string, long>? append = null)
     {
         _ring = new LogEntry[Math.Clamp(size, 10, 100_000)];
         _file = file;
+        _append = append ?? Append;
     }
 
     /// <summary>Runs for every line, on the thread that wrote it.</summary>
@@ -78,27 +75,34 @@ public sealed class LaniakeaLog
     /// stack trace is kept in <see cref="LogEntry.Details"/> and written to the log file.
     /// </summary>
     public void Error(string text, Exception? error = null) =>
-        Add(new LogEntry(DateTime.Now, LogLevel.Error, error is null ? text : $"{text}: {error.GetType().Name}: {error.Message}")
+        Add(new LogEntry(DateTime.Now, LogLevel.Error, Clip(error is null ? text : $"{text}: {error.GetType().Name}: {error.Message}"))
         {
-            Details = error?.ToString(),
+            Details = error is null ? null : Clip(error.ToString()),
         });
 
     /// <summary>Writes a line.</summary>
-    public void Write(LogLevel level, string text) => Add(new LogEntry(DateTime.Now, level, text ?? ""));
+    public void Write(LogLevel level, string text) => Add(new LogEntry(DateTime.Now, level, Clip(text ?? "")));
+
+    private static string Clip(string text) => text.Length <= EntryChars ? text : text[..(EntryChars - 3)] + "...";
+    private static int Bytes(LogEntry entry) => 128 + (entry.Line.Length + entry.Text.Length + (entry.Details?.Length ?? 0)) * 2;
 
     private void Add(LogEntry entry)
     {
         lock (_gate)
         {
+            var bytes = Bytes(entry);
+            while (_count == _ring.Length || _ringBytes + bytes > MemoryByteLimit)
+            {
+                var oldest = (_next - _count + _ring.Length) % _ring.Length;
+                _ringBytes -= Bytes(_ring[oldest]);
+                _ring[oldest] = null!;
+                _count--;
+            }
             _ring[_next] = entry;
             _next = (_next + 1) % _ring.Length;
-            _count = Math.Min(_count + 1, _ring.Length);
-            if (_file is { } file)
-            {
-                var limit = MaxFileBytes;
-                _writing = _writing.ContinueWith(_ => Append(file, entry.Details is null ? entry.Line : entry.Line + Environment.NewLine + entry.Details, limit),
-                    TaskScheduler.Default);
-            }
+            _count++;
+            _ringBytes += bytes;
+            if (_file is { } file) EnqueueFile(file, entry, bytes);
         }
 
         foreach (var listener in Delegate.EnumerateInvocationList(Written))
@@ -122,21 +126,10 @@ public sealed class LaniakeaLog
     /// <summary>Forgets the lines kept in memory (the file keeps them).</summary>
     public void Clear()
     {
-        lock (_gate) (_next, _count) = (0, 0);
-    }
-
-    /// <summary>Waits until every line so far is in the file (for tests and closing).</summary>
-    internal bool Flush(TimeSpan wait)
-    {
-        Task writing;
-        lock (_gate) writing = _writing;
-        try
+        lock (_gate)
         {
-            return writing.Wait(wait);
-        }
-        catch (AggregateException)
-        {
-            return false; // a failed append is already reported through its own path; closing must continue
+            Array.Clear(_ring);
+            (_next, _count, _ringBytes) = (0, 0, 0);
         }
     }
 
@@ -148,21 +141,6 @@ public sealed class LaniakeaLog
         {
             var start = (_next - _count + _ring.Length) % _ring.Length;
             for (var i = 0; i < _count; i++) into.Add(_ring[(start + i) % _ring.Length]);
-        }
-    }
-
-    private static void Append(string file, string line, long maxBytes)
-    {
-        try
-        {
-            var folder = Path.GetDirectoryName(file);
-            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder); // a LogFile in a sub-folder would otherwise write nothing
-            if (new FileInfo(file) is { Exists: true } info && info.Length >= maxBytes) File.Move(file, file + ".1", overwrite: true);
-            File.AppendAllText(file, line + Environment.NewLine);
-        }
-        catch (Exception)
-        {
-            // A log that can't be written must not take the app down, nor stop the lines after it.
         }
     }
 }

@@ -27,10 +27,19 @@ namespace Laniakea.Bridge
                     case string s: Quote(text, s); break;
                     case bool b: text.Append(b ? "true" : "false"); break;
                     case Enum e: Quote(text, e.ToString()); break;
-                    case float f: text.Append(float.IsNaN(f) || float.IsInfinity(f) ? "null" : f.ToString("R", CultureInfo.InvariantCulture)); break;
-                    case double d: text.Append(double.IsNaN(d) || double.IsInfinity(d) ? "null" : d.ToString("R", CultureInfo.InvariantCulture)); break;
-                    case decimal m: text.Append(m.ToString(CultureInfo.InvariantCulture)); break;
-                    case IFormattable formattable: text.Append(formattable.ToString(null, CultureInfo.InvariantCulture)); break;
+                    case char c: Quote(text, c.ToString()); break;
+                    case DateTime date: Quote(text, date.ToString("O", CultureInfo.InvariantCulture)); break;
+                    case float f:
+                        if (float.IsNaN(f) || float.IsInfinity(f)) Quote(text, f.ToString("R", CultureInfo.InvariantCulture));
+                        else text.Append(f.ToString("R", CultureInfo.InvariantCulture));
+                        break;
+                    case double d:
+                        if (double.IsNaN(d) || double.IsInfinity(d)) Quote(text, d.ToString("R", CultureInfo.InvariantCulture));
+                        else text.Append(d.ToString("R", CultureInfo.InvariantCulture));
+                        break;
+                    case sbyte or byte or short or ushort or int or uint or long or ulong or decimal:
+                        text.Append(((IFormattable)value).ToString(null, CultureInfo.InvariantCulture));
+                        break;
                     case IEnumerable items:
                         text.Append('[');
                         var first = true;

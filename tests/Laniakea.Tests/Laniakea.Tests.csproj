@@ -54,6 +54,7 @@
     <!-- The wire-format cases both ends of the bridge are checked against. -->
     <Compile Include="..\Shared\WireVectors.cs" Link="Shared\WireVectors.cs" />
     <Compile Include="..\Shared\FakeMenu.cs" Link="Shared\FakeMenu.cs" />
+    <Compile Include="..\Shared\TestMenuPipe.cs" Link="Shared\TestMenuPipe.cs" />
     <None Include="..\Shared\wire-vectors.txt" Link="wire-vectors.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\samples\Laniakea.Sample\themes\*.json" Link="SampleThemes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -92,6 +92,9 @@ flowchart LR
 
 ## Menu side
 
+Create a menu project with [the template](../getting-started/installation.md),
+then replace its `Program.cs` and `Settings.cs`:
+
 ```csharp title="Program.cs (menu app)"
 using Laniakea;
 
@@ -99,7 +102,7 @@ var settings = new Settings();
 using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
 {
     Title = "MY MENU",
-    Target = "MyGame.exe",   // optional: follow the game window
+    PanicKey = Key.End,
     StartHidden = true,
 });
 
@@ -131,11 +134,15 @@ public sealed class Settings : ILaniakeaAware
     }
 
     // A value the game publishes, shown in the menu.
-    [Label] public string Enemies => $"{_app?.Bridge?.Value("Enemies", 0)} enemies";
+    [Label] public string Enemies => $"{_app?.Bridge?.Value("Enemies", 0) ?? 0} enemies";
 }
 ```
 
 ## Game side
+
+Use the [BepInEx 5 plugin project](../getting-started/bepinex.mdx#2-the-plugin-project)
+with the same Laniakea release as the menu. This plugin only logs changes and
+publishes a sample enemy count. It doesn't change the game.
 
 ```csharp title="Plugin.cs (BepInEx 5, Unity Mono)"
 using BepInEx;
@@ -145,42 +152,41 @@ using Laniakea.Bridge;
 public sealed class Plugin : BaseUnityPlugin
 {
     private LaniakeaLink _link = null!;
+    private bool _immortal;
+    private float _speed = 1f;
 
     private void Awake()
     {
         _link = LaniakeaLink.Connect("MyGame");
         _link.Log += line => Logger.LogInfo(line);
         _link.CallbackFailed += error => Logger.LogError(error);
-        _link.On("AddRevives", () => Player.Revives += 3);   // the [Button] method's name
-        _link.MenuLost += () => Time.timeScale = 1f;         // undo what Get can't
+        _link.On("AddRevives", () => Logger.LogInfo("Add 3 revives was pressed."));
+        _link.MenuConnected += () => _link.Publish("Enemies", 3);
+        _link.MenuLost += () => LogSettings(false, 1f);
     }
 
     private void Update()
     {
-        _link.Poll();                                        // callbacks run here, on the game thread
-        if (_link.Get("Immortal", false)) Player.Health = Player.MaxHealth;
-        Time.timeScale = _link.Get("Speed", 1f);
-        _link.Publish("Enemies", Enemies.Count);
+        _link.Poll(); // callbacks run here, on the game thread
+        LogSettings(_link.Get("Immortal", false), _link.Get("Speed", 1f));
     }
 
-    private void OnDestroy() => _link.Dispose();
+    private void LogSettings(bool immortal, float speed)
+    {
+        if (_immortal == immortal && _speed == speed) return;
+        (_immortal, _speed) = (immortal, speed);
+        Logger.LogInfo($"Immortal: {immortal}, speed: {speed:0.0}x");
+    }
+
+    private void OnDestroy() => _link?.Dispose();
 }
 ```
 
-```xml title="MyGame.Bridge.csproj"
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Laniakea.Bridge" Version="1.4.0" />
-  </ItemGroup>
-</Project>
-```
-
-Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
-`CopyLocalLockFileAssemblies` copies it into the build output for you.
+Build the plugin and copy its DLL and `Laniakea.Bridge.dll` into
+`BepInEx\plugins`. Start the game and menu, press **Insert**, then change
+**Speed** or press **Add 3 revives** and check the BepInEx log. Close the menu
+with **End** to see a changed value return to its fallback. In a real plugin,
+replace `LogSettings` and the button's log with your own game code.
 
 ## Rules that keep a game safe
 
@@ -196,20 +202,22 @@ Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
   fallback.
 - **A broken callback never stops the loop.** It is reported to
   `CallbackFailed`; the other callbacks still run.
-- **Only developer settings cross.** Theme and Configs rows and members marked
-  `[NotShared]` or `[NotSaved]` are never sent, and the game can't change
-  them.
-- **Pausing `Poll` is safe.** During a loading screen the callbacks wait;
-  each setting is reported once with its newest value, and connecting or
-  losing the menu is never dropped.
+- **Only developer settings cross.** Theme and Configs rows stay in the menu,
+  as do settings marked `[NotShared]` or `[NotSaved]`. In 1.4.0, mark the whole
+  list to exclude it; those attributes don't filter fields inside an item.
+- **Callbacks wait during a loading screen.** Changes coalesce to their latest
+  values while waiting. The backlog is bounded: logs, presses and changes
+  are dropped first; old connection and visibility events can also be dropped
+  if only those remain. Check `Connected` for the current state. See
+  [Timing and limits](./wire-protocol.mdx#timing).
 - **Check a Unity build by hand.** CI runs the link on .NET Framework 4.8
   as a legacy runtime check. Before a release that changes `Laniakea.Bridge`,
   test the BepInEx 5 sample with a Unity Mono game and a separate BepInEx 6
   IL2CPP plugin with an IL2CPP game. The Mono plugin isn't an IL2CPP template.
   Check connection, `Changed`, one button, `MenuLost`, and that unloading the
   plugin leaves no `bridge` thread behind.
-- **Only your own programs connect.** The pipe is user-only and the menu
-  refuses a spoofed process id. See
+- **The pipe trusts the Windows account.** It does not authenticate a
+  particular plugin running under that account. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).
 
 ## What crosses the Bridge
@@ -226,6 +234,14 @@ as keyboard navigation should be remembered but never sent to the game, use
 `[NotShared]`. If `Get` keeps returning the fallback for an existing member,
 check these attributes before changing names or connection settings.
 
+**Unreleased:** Editing a shared `[ListOf]` item, including in a nested list,
+sends the resulting outer list under its setting name. The game reads the
+list as a whole; individual items do not have wire keys. This includes Undo
+and Redo and does not add a separate `Changed` event on the menu for the parent.
+List items omit `[NotShared]` and `[NotSaved]` fields. The game can read the
+remaining fields but cannot replace a list with exclusions. See
+[Excluded fields inside lists](../features/saving.mdx#excluded-fields-inside-listof).
+
 ## Changing settings from the game
 
 The game can ask the menu to change a setting:
@@ -240,7 +256,8 @@ link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
   read the latest value with `link.Get`, or observe changes in `Changed` when you call `Poll`.
   Setting the current value does not produce a separate acknowledgement.
 - Only settings the game can read can be changed: saved, not `[NotShared]`
-  or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows.
+  or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows. **Unreleased:**
+  A shared list with excluded item fields is read-only from the game.
 - A setting the menu shows as **locked** (its `EnableIf`, or its section's,
   is false) is refused too, exactly as a click on it would do nothing. Once the
   menu unlocks it, the game can change it again.

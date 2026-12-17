@@ -82,7 +82,8 @@ Per-control styles are records of their own: `Toggle` (`ToggleStyle`),
 
 ## Changing the theme while the menu runs
 
-Set `menu.Theme`, from any thread. The menu shows it from the next frame:
+Set `menu.Theme` from any thread. A running menu applies changes from other
+threads as it draws frames. For example, watch a saved accent:
 
 ```csharp
 menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour));
@@ -93,6 +94,9 @@ menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour))
 - With the Theme page it is the *Default* entry: a user who picked another
   theme or accent keeps it. The accent follows the app theme until the user
   picks one; the Theme page saves the accent that is showing.
+- **Unreleased:** A change to `menu.Theme` rebases presets and the last-read
+  theme definitions without waiting for the files. If a theme file is temporarily
+  unreadable, the previous theme set remains available and reads are retried.
 
 The [Astra sample](../getting-started/sample-astra.mdx#theme-and-preview) has
 a whole page of such settings.
@@ -102,8 +106,9 @@ a whole page of such settings.
 Theme files are JSON in `ThemesFolder` (off by default; `"themes"` is the usual name, placed like the
 settings file: next to the exe, or in `%LOCALAPPDATA%\<LocalAppDataFolder>\` when that
 can't be written; see [where files go](./saving.mdx#where-the-files-go)),
-read live: a saved file shows up in the Theme page's list at once. A file
-names its parent and only what differs:
+checked about once a second while the menu draws. A saved file appears in
+the Theme page's list after the next check. A file names its parent and only
+what differs:
 
 ```json title="themes/ocean.json"
 { "name": "Ocean", "parent": "Midnight", "Accent": "#33AAFF", "CardRadius": 8, "Toggle": { "Width": 36 } }
@@ -114,6 +119,7 @@ names its parent and only what differs:
 - Sizes are numbers; a style record such as `"Toggle"` is an object of its fields.
 - A bad value keeps the parent's; unknown names are skipped. Each problem is
   reported with its line, in a notification naming the file.
+- **Unreleased:** A file with duplicate JSON keys is invalid and is not applied.
 - A size of zero or less rejects the whole file; the current theme stays.
 - A file over 256 KB is reported and skipped.
 - The Theme page's **Edit colours** opens an editor that saves such a file.

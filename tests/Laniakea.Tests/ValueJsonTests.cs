@@ -53,6 +53,39 @@ public sealed class ValueJsonTests
         public Point[] Many = [new()];
     }
 
+    public class PersistedBase
+    {
+        public int Score = 9;
+    }
+
+    public sealed class PrivateNameHider : PersistedBase
+    {
+        private new int Score = 123;
+        public int DerivedValue = 3;
+        public int ReadPrivate() => Score;
+    }
+
+    public class RenamedBase
+    {
+        [JsonPropertyName("base_amount")] public int Amount = 11;
+        public int SameName = 13;
+        public int FieldToProperty = 14;
+        public virtual int Overridden { get; set; } = 15;
+        public virtual int IgnoredOverride { get; set; } = 16;
+        public int WriteOnlyValue;
+    }
+
+    public sealed class RenamedDerived : RenamedBase
+    {
+        [Toggle] public bool Enabled;
+        [JsonPropertyName("current_amount")] public new int Amount = 21;
+        public new int SameName = 23;
+        public new int FieldToProperty { get; set; } = 24;
+        public override int Overridden { get; set; } = 25;
+        [JsonIgnore] public override int IgnoredOverride { get; set; } = 26;
+        public int WriteOnly { set => WriteOnlyValue = value; }
+    }
+
     public sealed class InitOnly
     {
         public string Name { get; init; } = "x";
@@ -87,6 +120,8 @@ public sealed class ValueJsonTests
         [Saved] public Dictionary<string, Point> Named = new() { ["a"] = new() };
         [Saved] public Holder Holder = new();
         [Saved] public InitOnly Init = new();
+        [Saved] public PrivateNameHider HiddenName = new();
+        [Saved] public RenamedDerived RenamedMembers = new();
         [Saved] public List<Positional> Records = [new("a") { Weight = 1.5f }];
         [Saved] public Collections More = new();
         [Saved] public WithConverter Odd = new();
@@ -133,6 +168,40 @@ public sealed class ValueJsonTests
 
         var back = JsonSerializer.Deserialize(written, GeneratedOnly.GetTypeInfo(type));
         Assert.Equal(expected, JsonSerializer.Serialize(back, ByReflection.GetTypeInfo(type)));
+    }
+
+    [Fact]
+    public void A_private_derived_member_does_not_hide_a_persisted_public_base_member()
+    {
+        var value = new PrivateNameHider { Score = 12 };
+        var generated = GeneratedOnly.GetTypeInfo(typeof(PrivateNameHider));
+        var json = JsonSerializer.Serialize(value, generated);
+        Assert.Equal(JsonSerializer.Serialize(value, ByReflection), json);
+        var back = Assert.IsType<PrivateNameHider>(JsonSerializer.Deserialize(json, generated));
+        Assert.Equal(12, ((PersistedBase)back).Score);
+        Assert.Equal(123, back.ReadPrivate());
+    }
+
+    [Fact]
+    public void Generated_json_preserves_distinct_wire_names_and_the_runtime_collision_rules()
+    {
+        var value = new RenamedDerived();
+        var generated = GeneratedOnly.GetTypeInfo(typeof(RenamedDerived));
+        var json = JsonSerializer.Serialize(value, generated);
+        Assert.Equal(JsonSerializer.Serialize(value, ByReflection), json);
+        Assert.Equal(json, ValueJson.Write(value)!.ToJsonString());
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(11, document.RootElement.GetProperty("base_amount").GetInt32());
+        Assert.Equal(21, document.RootElement.GetProperty("current_amount").GetInt32());
+        Assert.Equal(23, document.RootElement.GetProperty("SameName").GetInt32());
+        Assert.Equal(24, document.RootElement.GetProperty("FieldToProperty").GetInt32());
+        Assert.Equal(25, document.RootElement.GetProperty("Overridden").GetInt32());
+        Assert.False(document.RootElement.TryGetProperty("IgnoredOverride", out _));
+        var input = """{"base_amount":31,"current_amount":41,"WriteOnly":51}""";
+        var back = Assert.IsType<RenamedDerived>(JsonSerializer.Deserialize(input, generated));
+        Assert.Equal(31, ((RenamedBase)back).Amount);
+        Assert.Equal(41, back.Amount);
+        Assert.Equal(51, back.WriteOnlyValue);
     }
 
     [Fact]

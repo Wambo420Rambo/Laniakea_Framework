@@ -10,13 +10,13 @@ on:
     branches: [main]
     paths:
       - 'docs-site/**'
+      - 'tests/package-*.cs'
+      - 'tests/package-smoke.ps1'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deploy at a time; don't cancel a running one.
 concurrency:
@@ -24,6 +24,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  stable-feed:
+    name: Verify the documented public packages
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - run: ./tests/package-smoke.ps1 -PublicFeed
+        shell: pwsh
+
   build:
     runs-on: ubuntu-latest
     defaults:
@@ -43,7 +57,12 @@ jobs:
           path: docs-site/build
 
   deploy:
-    needs: build
+    # Manual runs on other refs can verify docs but must not publish that ref.
+    if: github.ref == 'refs/heads/main'
+    needs: [build, stable-feed]
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

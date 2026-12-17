@@ -59,6 +59,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         _imgui = ImGui.CreateContext();
         ImGui.SetCurrentContext(_imgui);
         var io = ImGui.GetIO();
+        unsafe { io.NativePtr->IniFilename = null; } // only our own context; the Attach host owns its own layout
         io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
         var keyboardNavigation = Runtime.Context.CaptureKeyboardNavigation();
         io.ConfigFlags = NavigationFlags(io.ConfigFlags, keyboardNavigation);
@@ -164,7 +165,11 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
         : 1f;
 
     /// <summary>Ends the loop after this frame; <see cref="Run"/> then frees everything and returns.</summary>
-    void ILaniakeaBackend.Close() => _closing = true;
+    void ILaniakeaBackend.Close()
+    {
+        _closing = true;
+        Runtime.StopDrawing();
+    }
 
     public void Dispose()
     {

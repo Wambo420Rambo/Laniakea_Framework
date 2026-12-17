@@ -32,8 +32,9 @@ internal sealed partial class ConfigsControl
         value.Hotkeys.Clear();
         if (saved["keys"] is JsonObject keys)
             foreach (var (name, key) in keys)
-                if (Enum.TryParse<Key>(Text(key), out var parsed) && Enum.IsDefined(parsed) && parsed != Key.None)
-                    value.Hotkeys[ConfigStore.Clean(name)] = parsed;
+                if (ConfigStore.IsExistingName(name) && Enum.TryParse<Key>(Text(key), out var parsed) &&
+                    Enum.IsDefined(parsed) && parsed != Key.None)
+                    value.Hotkeys[name] = parsed;
         return true;
     }
 
@@ -105,22 +106,25 @@ internal sealed partial class ConfigsControl
 
     private void Save(ControlContext context, ConfigList list, string name, bool clear)
     {
-        var clean = ConfigStore.Clean(name);
-        var existed = clean.Length > 0 && list.Store.Exists(clean);
-        if (existed && !ConfirmOverwrite(clean, Environment.TickCount64))
+        var selected = clear ? ConfigStore.Clean(name) : name;
+        var existed = list.Store.Exists(selected);
+        if (existed && !ConfirmOverwrite(selected, Environment.TickCount64))
         {
-            Notifications.Show($"Save again to replace \"{clean}\".", NoticeKind.Info);
+            Notifications.Show($"Save again to replace \"{selected}\".", NoticeKind.Info);
             return;
         }
-        if (!Report(list.Store.Save(clean), existed ? $"Saved over \"{clean}\"" : $"Saved config \"{clean}\"")) return;
-        list.Active = clean;
+        var problem = clear && !existed ? list.Store.Save(selected) : list.Store.SaveExisting(selected);
+        if (!Report(problem, existed ? $"Saved over \"{selected}\"" : $"Saved config \"{selected}\"")) return;
+        list.Active = selected;
         if (clear) _name = "";
         context.Changed();
     }
 
     private static void Load(ControlContext context, ConfigList list, string name)
     {
-        if (!Report(list.Store.Load(name), $"Loaded config \"{name}\"")) return;
+        var blocked = false;
+        var problem = list.Store.Load(name, () => blocked = true);
+        if (!Report(problem, blocked ? $"Loaded config \"{name}\". Protected lists were kept." : $"Loaded config \"{name}\"")) return;
         list.Active = name;
         context.Changed();
     }

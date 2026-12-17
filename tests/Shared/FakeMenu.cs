@@ -23,7 +23,7 @@ internal sealed class FakeMenu : IDisposable
 
     public FakeMenu(string name, params (string Name, string Value)[] settings)
     {
-        _pipe = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        _pipe = TestMenuPipe.Open(Wire.PipeName(name));
         _thread = new Thread(() => Serve(settings)) { IsBackground = true, Name = "fake menu" };
         _thread.Start();
     }

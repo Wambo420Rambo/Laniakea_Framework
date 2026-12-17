@@ -26,6 +26,7 @@ public sealed class ShapeMember
     // Reserved in the existing generated wire format so old generated code and
     // the public factory signatures remain unchanged.
     internal const int SelectorAlias = 64;
+    internal const int VirtualProperty = 128;
     internal Type? AliasOwner { get; private init; }
 
     /// <summary>A field or property: <paramref name="get"/> null when it can't be read, <paramref name="set"/> null when it can't be written.</summary>

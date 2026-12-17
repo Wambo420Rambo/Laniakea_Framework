@@ -77,7 +77,10 @@ the oldest. A sound starts up to about 60 ms after `Play`.
 **Unreleased:** Closing stops audio, discards pending requests and rejects new
 work on the closing menu. The app waits at most one second for cleanup.
 A blocked device or file call can finish later on its old audio thread.
-A new menu can start its own sound thread.
+A new menu can start its own sound thread. The queue retains at most 256
+requests or 1 MiB of estimated request data. The worker reports skipped
+requests when it resumes processing. `StopAll` can make room by dropping
+older queued work.
 
 ## See also
 

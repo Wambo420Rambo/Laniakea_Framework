@@ -123,7 +123,7 @@ public sealed class LifecycleTests : IDisposable
     {
         var backend = new FakeBackend();
         var finished = 0;
-        var shutdown = new ClosingBackend(backend,
+        var shutdown = new ClosingBackend(backend, () => { }, () => false,
             () => throw new InvalidOperationException("texture disposal failed"),
             () => finished++);
 

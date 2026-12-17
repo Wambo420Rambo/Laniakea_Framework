@@ -64,6 +64,12 @@ internal sealed class ReflectedMember : SettingsMember
     public override Func<object, T> Getter<T>() => Accessors.Getter<T>(_field, _property);
     public override Action<object, T> Setter<T>() => Accessors.Setter<T>(_field, _property);
 
+    public override bool CanCall => _method is { ContainsGenericParameters: false } method
+        && !Unsupported(method.ReturnType)
+        && (Parameters.Count == 0 || (Parameters.Count == 1 && !Unsupported(Parameters[0])));
+
+    private static bool Unsupported(Type type) => type.IsByRef || type.IsByRefLike || type.IsPointer || type.IsFunctionPointer;
+
     public override object? Call(object? target, object? argument = null)
     {
         try

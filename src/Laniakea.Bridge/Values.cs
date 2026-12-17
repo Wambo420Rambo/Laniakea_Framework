@@ -19,6 +19,7 @@ namespace Laniakea.Bridge
             string text => text,
             bool flag => flag ? "true" : "false",
             Enum named => named.ToString(),
+            DateTime date => date.ToString("O", Invariant),
             IEnumerable items => Json.Write(items),
             _ when Size(value.GetType()) > 0 => Join(value),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
@@ -37,8 +38,8 @@ namespace Laniakea.Bridge
         {
             value = default!;
             if (!TryParse(Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T), text, out var parsed)) return false;
-            value = (T)parsed!;
-            return true;
+            if (parsed is T typed) { value = typed; return true; }
+            return parsed is null && default(T) is null;
         }
 
         // Scalars parse without exceptions: a setting that doesn't convert is an
@@ -75,17 +76,25 @@ namespace Laniakea.Bridge
                 case TypeCode.Single: { if (!float.TryParse(text, Real, Invariant, out var v)) return false; value = v; return true; }
                 case TypeCode.Double: { if (!double.TryParse(text, Real, Invariant, out var v)) return false; value = v; return true; }
                 case TypeCode.Decimal: { if (!decimal.TryParse(text, NumberStyles.Number, Invariant, out var v)) return false; value = v; return true; }
-                case TypeCode.DateTime: { if (!DateTime.TryParse(text, Invariant, DateTimeStyles.None, out var v)) return false; value = v; return true; }
+                case TypeCode.DateTime: { if (!DateTime.TryParse(text, Invariant, DateTimeStyles.RoundtripKind, out var v)) return false; value = v; return true; }
                 default: return false;
             }
         }
 
-        // A member name (any case), a number, or flags joined by commas, like Enum.Parse, without its exceptions.
+        // A member name (any case), one in-range integer, or named flags.
         private static bool TryEnum(Type type, string text, out object? value)
         {
             value = null;
+            text = text.Trim();
             if (text.Length == 0) return false;
-            var unsigned = Enum.GetUnderlyingType(type) == typeof(ulong);
+            var underlying = Enum.GetUnderlyingType(type);
+            if (text[0] is >= '0' and <= '9' or '-' or '+')
+            {
+                if (!TryScalar(Type.GetTypeCode(underlying), text, out var number)) return false;
+                value = Enum.ToObject(type, number!);
+                return true;
+            }
+            var unsigned = underlying == typeof(ulong);
             var names = Enum.GetNames(type);
             var values = Enum.GetValues(type);
             ulong bits = 0;
@@ -93,21 +102,6 @@ namespace Laniakea.Bridge
             {
                 var part = raw.Trim();
                 if (part.Length == 0) return false;
-                if (part[0] is >= '0' and <= '9' or '-' or '+')
-                {
-                    if (unsigned)
-                    {
-                        if (!ulong.TryParse(part, Integer, Invariant, out var number)) return false;
-                        bits |= number;
-                    }
-                    else
-                    {
-                        if (!long.TryParse(part, Integer, Invariant, out var number)) return false;
-                        bits |= unchecked((ulong)number);
-                    }
-                    continue;
-                }
-
                 var found = false;
                 for (var i = 0; i < names.Length && !found; i++)
                 {

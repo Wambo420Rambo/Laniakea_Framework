@@ -421,6 +421,7 @@ Laniakea.LaniakeaError.LogFile : System.String { get; }
 Laniakea.LaniakeaError.Message : System.String { get; }
 Laniakea.LaniakeaError.ToString() -> System.String
 Laniakea.LaniakeaError.Where : System.String { get; }
+Laniakea.LaniakeaFrame.CompleteFrame() -> System.Void
 Laniakea.LaniakeaFrame.Draw() -> System.Void
 Laniakea.LaniakeaFrame.IsRunning : System.Boolean { get; }
 Laniakea.LaniakeaLog.Clear() -> System.Void

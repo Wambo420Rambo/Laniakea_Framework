@@ -10,7 +10,7 @@ internal static class Rows
     public const string MenuStore = "menu";
 
     public static Row Create(object settings, SettingsMember member, ControlAttribute attribute, string store,
-        MemberBinding? owner = null, string prefix = "")
+        MemberBinding? owner = null, string prefix = "", HashSet<Type>? listPath = null)
     {
         var binding = new MemberBinding(settings, member, owner, prefix);
         var where = Where(member, attribute);
@@ -18,7 +18,9 @@ internal static class Rows
         Control control;
         try
         {
-            control = attribute.CreateControl(binding.Type, settings);
+            control = attribute is ListOfAttribute list
+                ? list.CreateChecked(binding.Type, listPath ?? [])
+                : attribute.CreateControl(binding.Type, settings);
         }
         catch (NotSupportedException reason)
         {
@@ -84,13 +86,16 @@ internal static class Rows
         if (string.IsNullOrWhiteSpace(name)) return null;
         name = name.Trim();
         var type = binding.Target.GetType();
-        var method = Shapes.Find(type, name, m =>
-            m.Kind == MemberKind.Method && !m.IsStatic
-            && (m.Parameters.Count == 0 || (m.Parameters.Count == 1 && m.Parameters[0].IsAssignableFrom(valueType))));
+        bool Fits(SettingsMember member) => member.CanCall && !member.IsStatic
+            && (member.Parameters.Count == 0 || (member.Parameters.Count == 1 && member.Parameters[0].IsAssignableFrom(valueType)));
+        var method = Shapes.FindCallback(type, name, Fits);
         if (method is null)
             throw new InvalidOperationException(
-                $"{where}: OnChange = \"{name}\", but {type.Name} has no method {name}() or " +
-                $"{name}({TypeNames.Friendly(valueType)} value).");
+                $"{where}: OnChange = \"{name}\", but {type.Name} has no callable method {name}() or " +
+                $"{name}({TypeNames.Friendly(valueType)} value)." +
+                (!Fallback.Allowed
+                    ? " For a private callback in a referenced base, build that library with the Laniakea source generator or make its callback protected."
+                    : ""));
 
         return value => method.Call(binding.Target, value); // the live object, if it was replaced
     }

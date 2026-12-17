@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Laniakea.Model;
 
 namespace Laniakea.Tests;
@@ -65,7 +66,7 @@ public class ShapeGeneratorTests
                 if ((g.IsPublic, g.IsStatic, g.IsInitOnly) != (r.IsPublic, r.IsStatic, r.IsInitOnly)) problems.Add(where + ": flags");
                 if (r.Kind != MemberKind.Method && (g.CanRead, g.CanWrite) != (r.CanRead, r.CanWrite) && r.Attributes.Any(IsLaniakea))
                     problems.Add(where + ": read/write");
-                var want = r.Attributes.Where(IsLaniakea).Select(Describe).ToList();
+                var want = r.Attributes.Where(a => IsLaniakea(a) || a is JsonIgnoreAttribute or JsonPropertyNameAttribute).Select(Describe).ToList();
                 var got = g.Attributes.Select(Describe).ToList();
                 if (!want.SequenceEqual(got)) problems.Add($"{where}: attributes\n  {string.Join(" ", got)}\n  {string.Join(" ", want)}");
             }
@@ -184,8 +185,12 @@ public class ShapeGeneratorTests
         Assert.Contains("bad attribute", error.Message);
     }
 
-    [Fact]
-    public void A_protected_hook_in_a_referenced_base_is_available_to_the_generated_model()
+    [Theory]
+    [InlineData("protected", false, false)]
+    [InlineData("private", true, false)]
+    [InlineData("private", false, false)]
+    [InlineData("private", true, true)]
+    public void A_hook_in_a_referenced_base_is_available_to_the_generated_model(string visibility, bool generateBase, bool abstractBase)
     {
         // Emit the base as real metadata, just like a referenced NuGet or project assembly.
         var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -193,15 +198,27 @@ public class ShapeGeneratorTests
         const string prelude = "using Laniakea;\n";
         var token = TestContext.Current.CancellationToken;
         var options = new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary);
+        var modifier = abstractBase ? "abstract " : "";
         var library = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("ExternalShapeBase",
-            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(prelude + """
-                public class ExternalSettingsBase
+            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(prelude + $$"""
+                public class ExternalSettingsAncestor
+                {
+                    public int Calls;
+                    public void Refresh(bool _) => Calls += 10;
+                }
+                public {{modifier}}class ExternalSettingsBase : ExternalSettingsAncestor
                 {
                     [Toggle(OnChange = nameof(Refresh))] public bool On;
-                    public int Calls;
-                    protected void Refresh(bool _) => Calls++;
+                    {{visibility}} new void Refresh(bool _) => Calls++;
                 }
                 """, cancellationToken: token)], refs, options);
+        if (generateBase)
+        {
+            var baseGenerator = Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver.Create(new Analyzers.Shapes.ShapeGenerator());
+            _ = baseGenerator.RunGeneratorsAndUpdateCompilation(library, out var updated, out var baseDiagnostics, token);
+            Assert.Empty(baseDiagnostics);
+            library = (Microsoft.CodeAnalysis.CSharp.CSharpCompilation)updated;
+        }
         using var baseBytes = new MemoryStream();
         var emittedBase = library.Emit(baseBytes, cancellationToken: token);
         Assert.True(emittedBase.Success, string.Join("\n", emittedBase.Diagnostics));
@@ -228,10 +245,39 @@ public class ShapeGeneratorTests
         Assert.NotNull(row.OnChange);
         row.OnChange(true);
         Assert.Equal(1, type.GetField("Calls")!.GetValue(settings));
+        if (generateBase)
+        {
+            Assert.True(Shapes.IsGenerated(type.BaseType!));
+            Assert.DoesNotContain(type.BaseType!, Shapes.ReflectedTypes);
+        }
 
         static Assembly? AssemblyLoadContextDefault(AssemblyName name) =>
             System.Runtime.Loader.AssemblyLoadContext.Default.Assemblies.FirstOrDefault(a => AssemblyName.ReferenceMatchesDefinition(a.GetName(), name));
     }
+    public sealed class GeneratedRefCallback
+    {
+        [Toggle(OnChange = nameof(Refresh))] public bool On;
+        private void Refresh(ref bool _) { }
+    }
+
+    private sealed class ReflectedRefCallback
+    {
+        [Toggle(OnChange = nameof(Refresh))] public bool On;
+        private void Refresh(ref bool _) { }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_by_ref_callback_is_rejected_when_the_menu_is_built(bool generated)
+    {
+        var settings = generated ? (object)new GeneratedRefCallback() : new ReflectedRefCallback();
+        Assert.Equal(generated, Shapes.IsGenerated(settings.GetType()));
+        var error = Assert.Throws<InvalidOperationException>(() => MenuModel.Build(settings));
+        Assert.Contains("OnChange", error.Message);
+        Assert.Contains("Refresh", error.Message);
+    }
+
     public sealed class LabelIsNotAMemberReference
     {
         public const string VisualLabel = "constant";

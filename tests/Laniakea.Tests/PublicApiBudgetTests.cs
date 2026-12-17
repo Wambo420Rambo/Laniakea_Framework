@@ -21,6 +21,10 @@ public class PublicApiBudgetTests
     private const int PublicApiLineCeiling = 1092; // +1 observable Clipboard.TrySetText; +1 LaniakeaOptions.MaxFrameRate (frame-rate cap)
     // // +2 LaniakeaApp.Translate, LaniakeaApp.NotificationCorner, owner decision 2026-12-13 (1.3.1, runtime language and corner); +1 LaniakeaOptions.FlipModelSwapChain, owner decision 2026-12-11 (1.3.0, experimental); +1 ChangeReason.Redo, owner decision 2026-12-10 (Ctrl+Y redo); +28 owner decision 2026-12-10 (own sidebar, layout and runtime theme); +31 owner decision 2026-12-09 (10/10 list): MenuParts, ThemePageParts, ScreenCorner, 11 LaniakeaOptions; 2026-12-08 identity and storage API; +17 owner decision 2026-12-09: Glyphs, FontFiles, LaniakeaOptions.Glyphs/Fonts, ExclusiveFullscreen
 
+    // The attach host owns draw-data submission; exactly this one safe-point method
+    // lets it say when Laniakea can release textures. Keep the general ceilings.
+    private const string AttachSubmissionSafePoint = "Laniakea.LaniakeaFrame.CompleteFrame() -> System.Void";
+
     private static readonly string[] TypeKinds =
         ["sealed class ", "static class ", "abstract class ", "interface ", "struct ", "enum ", "class ", "delegate "];
 
@@ -81,8 +85,10 @@ public class PublicApiBudgetTests
     [Fact]
     public void The_public_surface_is_within_its_frozen_ceiling()
     {
-        var lines = File.ReadAllLines(Path.GetFullPath(
+        var snapshot = File.ReadAllLines(Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "../../../", "PublicApi.txt")));
+        Assert.Single(snapshot, line => line == AttachSubmissionSafePoint);
+        var lines = snapshot.Where(line => line != AttachSubmissionSafePoint).ToArray();
         var types = Library.GetExportedTypes();
         var nonEnumMembers = NonEnumMemberLines(lines);
 

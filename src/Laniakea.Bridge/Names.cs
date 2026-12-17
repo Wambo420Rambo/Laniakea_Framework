@@ -19,14 +19,16 @@ internal static class Names
     /// <summary>The known name that differs only in case, or by at most a quarter of its letters (at least 2); else null.</summary>
     public static string? Closest(string name, IEnumerable<string> known)
     {
-        if (string.IsNullOrEmpty(name)) return null;
+        if (!LineFramer.ValidName(name)) return null;
+        var normalized = name.ToUpperInvariant();
         string? best = null;
         var bestDistance = int.MaxValue;
         foreach (var candidate in known)
         {
             if (string.Equals(candidate, name, StringComparison.Ordinal)) continue;
             if (string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase)) return candidate;
-            var distance = Distance(name.ToUpperInvariant(), candidate.ToUpperInvariant());
+            if (!LineFramer.ValidName(candidate)) continue;
+            var distance = Distance(normalized, candidate.ToUpperInvariant());
             if (distance < bestDistance) (best, bestDistance) = (candidate, distance);
         }
 

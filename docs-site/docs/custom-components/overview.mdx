@@ -56,7 +56,9 @@ public sealed class StepperControl : Control<int>
 }
 ```
 
-```csharp title="Settings.cs"
+Add this field to your settings class:
+
+```csharp title="Inside Settings"
 [Stepper(Label = "Burst")] public int Burst = 3;
 ```
 
@@ -102,6 +104,11 @@ You never write the field yourself. Change `value` and return.
 | `Hidden` | `false` | Save the value but show no row, like `[Saved]`. |
 | `Sanitize(ref T)` | nothing | Keep a value from a file, config, code or `Set` inside your limits. |
 | `ToJson(T)` / `FromJson(JsonNode, ref T)` | System.Text.Json with fields and enum names | Custom persistence. Return `false` from `FromJson` to keep the default; an exception there keeps the default too, and the other values still load. |
+
+**Unreleased:** The runtime uses the same codec to copy saved custom values
+for `OldValue` and undo. If the codec cannot decode a copy of the previous
+value, the menu leaves the whole edit out of undo history rather than
+restoring only part of it.
 
 ## `ControlContext` at a glance
 

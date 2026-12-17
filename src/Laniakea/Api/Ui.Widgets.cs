@@ -151,7 +151,7 @@ public sealed partial class Ui
     {
         // Clamp a value handed in out of range (a Saved<T> loaded below a slider's minimum), so it renders right, not wrong until touched.
         control.Sanitize(ref value);
-        var slot = Row(label, control.Height(Theme));
+        var slot = Row(label, control.LayoutHeight(Theme, label));
         var before = value;
         control.Draw(Context(slot, widget, label), ref value);
         return Report(!EqualityComparer<T>.Default.Equals(before, value));

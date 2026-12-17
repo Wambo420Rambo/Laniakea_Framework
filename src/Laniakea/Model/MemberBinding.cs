@@ -38,12 +38,15 @@ internal sealed class MemberBinding
     /// For a nested object it is read through its owner each time, so replacing
     /// <c>settings.Aim = new()</c> moves the rows to the new object.
     /// </summary>
-    public object Target => (_owner is null ? _target : _owner.Inner())
+    internal object? TargetOrNull => _owner is null ? _target : _owner.Inner();
+
+    public object Target => TargetOrNull
         ?? throw new InvalidOperationException($"{Name}: its nested settings object is null. Set {(_owner?.Name ?? "the card")} to an instance.");
 
     // The nested object this member holds, through a getter of its own (no boxing: it is a class).
     private Func<object, object?>? _inner;
-    private object? Inner() => (_inner ??= _member.Getter<object?>())(Target);
+    private object? Inner() => TargetOrNull is { } target
+        ? (_inner ??= _member.Getter<object?>())(target) : null;
 
     /// <summary>The key in the settings file and configs: <see cref="SavedAsAttribute"/>, or the member's name.</summary>
     public string SavedName { get; }
@@ -58,6 +61,8 @@ internal sealed class MemberBinding
     public Type Type { get; }
 
     public bool IsMethod => _member.Kind == MemberKind.Method;
+
+    internal SettingsMember Declaration => _member;
 
     // Compare the leaf and its owners against the expression metadata, without
     // rediscovering the generated member or its accessors through reflection.
@@ -86,6 +91,7 @@ internal sealed class MemberBinding
     public string? ReadProblem =>
         _member.Kind == MemberKind.Property && !_member.CanRead ? "has no getter"
         : IsMethod && _member.Parameters.Count > 0 ? "must take no parameters"
+        : IsMethod && !_member.CanCall ? "must be an invokable non-generic method"
         : null;
 
     /// <summary>The same member's value on another object of the same class (for Reset).</summary>

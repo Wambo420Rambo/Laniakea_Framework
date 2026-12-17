@@ -6,6 +6,16 @@ namespace Laniakea.Host;
 internal sealed partial class MenuRuntime
 {
     private bool _shutdown;
+    private bool _initialFontsRequested;
+
+    internal void StopDrawing()
+    {
+        _shutdown = true;
+        Context.Textures.AcceptsReads = false;
+    }
+
+    internal bool UsedTexturesThisFrame => Context.Textures.LastFrameUsed is { } frame &&
+        ImGuiNET.ImGui.GetCurrentContext() != IntPtr.Zero && frame == ImGuiNET.ImGui.GetFrameCount();
 
     /// <summary>
     /// Frees everything this app made with the backend (its pictures). Called
@@ -14,7 +24,7 @@ internal sealed partial class MenuRuntime
     public void Shutdown()
     {
         Context.MakeCurrent();
-        _shutdown = true;
+        StopDrawing();
         Textures.ReleaseAll();
     }
 
@@ -27,8 +37,10 @@ internal sealed partial class MenuRuntime
         _wantedScale = _skin.Scale;
         _wantedSizes = (_skin.Theme.TitleFontSize, _skin.Theme.BodyFontSize, _skin.Theme.CaptionFontSize);
         (Context.Fonts.Glyphs, Context.Fonts.Files) = (_options.Glyphs, _options.Fonts);
-        Fonts.Load(_backend, _skin.Theme, _skin.Scale);
-        Textures.Attach(_backend);
+        RequestInitialFonts();
+        Textures.Attach(_backend, trackFrameUse: _backend is ClosingBackend);
         CreateTarget();
     }
+
+    private void RequestInitialFonts() => _initialFontsRequested = Fonts.Load(_backend, _skin.Theme, _skin.Scale);
 }

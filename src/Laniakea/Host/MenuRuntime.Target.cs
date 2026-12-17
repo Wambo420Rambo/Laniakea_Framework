@@ -119,11 +119,11 @@ internal sealed partial class MenuRuntime
     /// <summary>Off Windows nothing is ever found.</summary>
     private sealed class NoWindows : IWindowSource
     {
-        public IntPtr Find(string? name, int processId, string? windowClass) => IntPtr.Zero;
+        public IntPtr Find(string? name, int processId, string? windowClass, bool showingOnly = false) => IntPtr.Zero;
 
-        public bool TryGetClientArea(IntPtr window, out Rect area, out bool minimized)
+        public bool TryGetClientArea(IntPtr window, out Rect area, out WindowVisibility visibility)
         {
-            (area, minimized) = (default, false);
+            (area, visibility) = (default, default);
             return false;
         }
 

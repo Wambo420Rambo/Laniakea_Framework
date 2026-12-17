@@ -18,5 +18,7 @@ Use `dotnet new laniakea -n MyMod --languageSwitch` for an English/German
 selector. The language changes while the menu runs and is saved locally.
 Extend the starter dictionary in `Program.cs` for the rest of the interface.
 
-Needs the .NET 10 SDK on Windows 10 or 11 (64-bit). Documentation:
+Needs the .NET 10 SDK and Windows x64. Windows 11 is the baseline; see
+[Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation#what-you-need)
+for supported Windows 10 exceptions. Documentation:
 <https://wambo420rambo.github.io/Laniakea_Framework/>. MIT licensed.

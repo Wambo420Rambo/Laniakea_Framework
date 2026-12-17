@@ -42,9 +42,11 @@ public sealed partial class LaniakeaApp<TSettings>
         ObjectDisposedException.ThrowIf(_closing, this);
         if (_bridge is not null) throw new InvalidOperationException($"This menu already has a bridge (\"{_bridge.Name}\").");
         var game = new GameSettings(Setup, () => _file.MarkChanged(Environment.TickCount64));
+        if (game.NotSharedCount > 0)
+            Log.Warn($"Bridge \"{name}\": {game.NotSharedCount} settings have ambiguous or invalid wire names and are not shared.");
         var bridge = new LaniakeaBridge(name, new BridgeHooks(
             _life.Post,
-            game.All,
+            game.SlotsFrom,
             () => Visible,
             processId => _runtime?.FollowProcess(processId),
             () =>
@@ -59,9 +61,10 @@ public sealed partial class LaniakeaApp<TSettings>
         Setup.Context.Bridge = bridge;
         Changed += change =>
         {
-            if (GameSettings.Includes(change.Row) && change.Name == change.Row!.Member!.Name)
-                bridge.SettingChanged(change.Name, change.NewValue);
+            if (change.Row?.Control is not Lists.IListItemSource && game.NameFor(change) is { } wireName)
+                bridge.SettingChanged(wireName, change.NewValue);
         };
+        Setup.Changes.Settled += changes => PublishChangedLists(game, bridge, changes);
         ButtonPressed += press =>
         {
             if (press.ForwardToBridge && bridge.Pressed(press.Name))
@@ -71,5 +74,29 @@ public sealed partial class LaniakeaApp<TSettings>
         Hidden += () => bridge.MenuToggled(false);
         Closing += bridge.Dispose; // the game's MenuLost fires: its features turn off
         return bridge;
+    }
+
+    private static void PublishChangedLists(GameSettings game, LaniakeaBridge bridge, IReadOnlyList<SettingChange> changes)
+    {
+        if (!bridge.Connected) return;
+        HashSet<Model.Row>? sent = null;
+        foreach (var change in changes)
+        {
+            // A rebind has no value row. An item's value belongs to its
+            // outer shared list, not to an independently addressable key.
+            if (SharedListRoot(change.Row) is not { } root || !(sent ??= []).Add(root)) continue;
+            if (game.TryWireValue(root, out var name, out var value)) bridge.SettingChanged(name, value);
+        }
+    }
+
+    private static Model.Row? SharedListRoot(Model.Row? row)
+    {
+        while (row is { Member: { Persisted: true, Shared: true } })
+        {
+            if (row.OwningList is not { } owner)
+                return row.Control is Lists.IListItemSource ? row : null;
+            row = owner;
+        }
+        return null;
     }
 }

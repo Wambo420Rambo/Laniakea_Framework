@@ -19,8 +19,12 @@ internal static partial class Textures
     {
         public readonly Dictionary<string, Entry> Loaded = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<IntPtr> ToRemove = [];
+        public readonly List<KeyValuePair<string, Entry>> Evictable = [];
         public ILaniakeaBackend? Backend;
         public long CachedBytes, Access, PreviousFrame;
+        public bool AcceptsReads = true;
+        public bool TrackFrameUse;
+        public int? LastFrameUsed;
     }
 
     private static State S => Host.LaniakeaContext.Current.Textures;
@@ -52,12 +56,17 @@ internal static partial class Textures
         // more pictures than the idle cache can hold. Evict old paths first.
         if (s.Loaded.Count > MaxEntries || s.CachedBytes > MaxCachedBytes)
         {
-            foreach (var pair in s.Loaded.OrderBy(pair => pair.Value.Used))
+            // A large visible set may exceed the idle budget every frame.
+            // Don't allocate or sort that set when none of it can be freed.
+            foreach (var pair in s.Loaded)
+                if (pair.Value.Used <= s.PreviousFrame) s.Evictable.Add(pair);
+            s.Evictable.Sort(static (a, b) => a.Value.Used.CompareTo(b.Value.Used));
+            foreach (var pair in s.Evictable)
             {
-                if (pair.Value.Used > s.PreviousFrame ||
-                    (s.Loaded.Count <= MaxEntries && s.CachedBytes <= MaxCachedBytes)) break;
+                if (s.Loaded.Count <= MaxEntries && s.CachedBytes <= MaxCachedBytes) break;
                 Forget(pair.Key);
             }
+            s.Evictable.Clear();
         }
         s.PreviousFrame = s.Access;
         foreach (var handle in s.ToRemove)
@@ -71,7 +80,7 @@ internal static partial class Textures
         handle = IntPtr.Zero;
         size = Vector2.Zero;
         var s = S;
-        if (s.Backend is not { } backend || string.IsNullOrWhiteSpace(path))
+        if (!s.AcceptsReads || s.Backend is not { } backend || string.IsNullOrWhiteSpace(path))
             return false;
         var Loaded = s.Loaded;
 
@@ -89,6 +98,8 @@ internal static partial class Textures
 
         entry.Used = ++s.Access;
         if (entry.FailedStamp is not null) return false;
+        if (s.TrackFrameUse && ImGuiNET.ImGui.GetCurrentContext() != IntPtr.Zero)
+            s.LastFrameUsed = ImGuiNET.ImGui.GetFrameCount();
         handle = entry.Animation?.At(now) ?? entry.Handle;
         size = entry.Size;
         return true;
@@ -120,8 +131,7 @@ internal static partial class Textures
         if (stamp.Item1 is <= 0 or > MaxFileBytes) return failed;
         try
         {
-            var bytes = File.ReadAllBytes(path);
-            if (bytes.LongLength > MaxFileBytes) return failed;
+            var bytes = Persistence.FileLimits.ReadBytes(path, MaxFileBytes, "picture");
             if (PictureDecoder.IsGif(bytes) && AnimatedFrames.Load(backend, bytes) is { } animation)
                 return new Entry(animation.First, animation.Size, null, Animation: animation);
 

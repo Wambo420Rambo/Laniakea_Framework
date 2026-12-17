@@ -8,6 +8,22 @@ namespace Laniakea.Tests;
 [Collection(TestCategories.WindowsDesktopCollection)]
 public sealed class FileLimitsTests : IDisposable
 {
+    [Fact]
+    public void The_bounded_reader_keeps_BOM_detection_and_rejects_an_oversized_binary()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            const string text = "Größe 茶";
+            File.WriteAllText(path, text, System.Text.Encoding.Unicode);
+            byte[] expected = File.ReadAllBytes(path);
+            Assert.Equal(text, FileLimits.ReadText(path, expected.Length, "test"));
+            Assert.Equal(expected, FileLimits.ReadBytes(path, expected.Length, "test"));
+            Assert.Throws<IOException>(() => FileLimits.ReadBytes(path, expected.Length - 1, "test"));
+        }
+        finally { File.Delete(path); }
+    }
+
     private sealed class Sample
     {
         [Slider(0, 1000)] public float Fov = 90;

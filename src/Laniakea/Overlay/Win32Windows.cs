@@ -14,11 +14,13 @@ internal sealed class Win32Windows : IWindowSource
     private IntPtr _best;
     private long _bestArea;
     private string? _wanted;
+    private bool _showingOnly;
 
     // The largest visible top-level window of the process(es): the game's, not a launcher splash or a tool window.
-    public IntPtr Find(string? name, int processId, string? windowClass)
+    public IntPtr Find(string? name, int processId, string? windowClass, bool showingOnly = false)
     {
         _wanted = windowClass;
+        _showingOnly = showingOnly;
         _ids.Clear();
         if (processId > 0) _ids.Add((uint)processId);
         if (name is not null)
@@ -63,8 +65,11 @@ internal sealed class Win32Windows : IWindowSource
         GetWindowThreadProcessId(window, out var id);
         if (!_ids.Contains(id) || !IsWindowVisible(window) || GetWindow(window, GW_OWNER) != IntPtr.Zero) return true;
         if (_wanted is null ? (GetWindowLong(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0 || IsConsole(window) : !IsClass(window, _wanted)) return true;
+        if (_showingOnly && IsIconic(window)) return true;
         if (!GetClientRect(window, out var rect)) return true;
-        var area = (long)(rect.Right - rect.Left) * (rect.Bottom - rect.Top) + 1; // +1: a minimized game still counts
+        var (width, height) = (rect.Right - rect.Left, rect.Bottom - rect.Top);
+        if (_showingOnly && (width <= 0 || height <= 0)) return true;
+        var area = (long)width * height + 1; // +1: a minimized game still counts at initial discovery
         if (area > _bestArea) (_best, _bestArea) = (window, area);
         return true;
     }
@@ -79,14 +84,19 @@ internal sealed class Win32Windows : IWindowSource
         return _className.AsSpan(0, Math.Max(length, 0)).Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
-    public bool TryGetClientArea(IntPtr window, out Rect area, out bool minimized)
+    public bool TryGetClientArea(IntPtr window, out Rect area, out WindowVisibility visibility)
     {
         area = default;
-        minimized = false;
+        visibility = WindowVisibility.Visible;
         if (!IsWindow(window)) return false;
         if (IsIconic(window))
         {
-            minimized = true;
+            visibility = WindowVisibility.Minimized;
+            return true;
+        }
+        if (!IsWindowVisible(window))
+        {
+            visibility = WindowVisibility.Hidden;
             return true;
         }
 

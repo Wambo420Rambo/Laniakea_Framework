@@ -37,7 +37,9 @@ internal sealed class ShapeContext(Compilation compilation)
     /// <summary>A class whose members (or a base class's) carry a Page, Tab, Section, Separator or control attribute.</summary>
     public bool IsSettingsClass(INamedTypeSymbol type)
     {
-        if (type.TypeKind != TypeKind.Class || type.IsStatic || type.IsAbstract) return false;
+        // An abstract base is not a menu root, but its own assembly can still
+        // supply descriptors for private callbacks used by a derived settings class.
+        if (type.TypeKind != TypeKind.Class || type.IsStatic) return false;
         for (var t = type; t is not null && t.SpecialType != SpecialType.System_Object; t = t.BaseType)
             if (_declaresRows.GetOrAdd(t, DeclaresRows)) return true;
         return false;
@@ -82,18 +84,22 @@ internal sealed class ShapeContext(Compilation compilation)
             static a => a.GetTypeByMetadataName("Laniakea.Generated.LaniakeaShapes") is null ? No : Yes) == Yes;
 
     /// <summary>True when generated code in this assembly can name the type (public, or internal here, all the way out).</summary>
-    public bool CanName(ITypeSymbol type)
+    public bool CanName(ITypeSymbol type, bool typeOf = false)
     {
         switch (type)
         {
-            case IArrayTypeSymbol array: return CanName(array.ElementType);
+            case IArrayTypeSymbol array: return CanName(array.ElementType, typeOf);
             case IPointerTypeSymbol or IFunctionPointerTypeSymbol or ITypeParameterSymbol or IDynamicTypeSymbol: return false;
-            case INamedTypeSymbol named:
-                if (named.IsFileLocal) return false;
-                foreach (var argument in named.TypeArguments)
-                    if (!CanName(argument)) return false;
+            case INamedTypeSymbol named when named.TypeKind != TypeKind.Error:
                 for (var t = named; t is not null; t = t.ContainingType)
-                    if (!Reaches(t)) return false;
+                {
+                    if (t.IsFileLocal || !Reaches(t)) return false;
+                    // typeof(Dictionary<,>) is legal without referencing its type
+                    // parameters; constructors and member bindings use closed types.
+                    if (typeOf && t.IsUnboundGenericType) continue;
+                    foreach (var argument in t.TypeArguments)
+                        if (!CanName(argument, typeOf)) return false;
+                }
                 return true;
             default: return false;
         }

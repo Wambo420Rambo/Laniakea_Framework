@@ -76,9 +76,8 @@ internal static class Shapes
             }
         }
 
-        if (Reflected.TryGetValue(type, out var members)) return members;
         if (!Fallback.Allowed) throw Fallback.Missing($"{type.Name} has no generated description", Fix);
-        return Reflected.GetOrAdd(type, Reflect(type));
+        return ReflectionShape(type);
     }
 
     private const string Fix =
@@ -92,13 +91,40 @@ internal static class Shapes
     internal static IReadOnlyList<SettingsMember> ReflectedOf(Type type) => Reflect(type);
 
     /// <summary>The most derived member called <paramref name="name"/> that <paramref name="fits"/>.</summary>
-    public static SettingsMember? Find(Type type, string name, Func<SettingsMember, bool> fits)
+    public static SettingsMember? Find(Type type, string name, Func<SettingsMember, bool> fits) =>
+        Find(Of(type), name, fits);
+
+    // The consumer generator cannot see private methods in external reference
+    // metadata. Check each nearer external declaring type's own descriptors
+    // before accepting a visible inherited match from farther up the hierarchy.
+    public static SettingsMember? FindCallback(Type type, string name, Func<SettingsMember, bool> fits)
     {
-        var members = Of(type);
+        var visible = Find(type, name, fits);
+        if (visible?.DeclaringType == type) return visible;
+        for (var owner = type.BaseType; owner is not null && owner != typeof(object); owner = owner.BaseType)
+        {
+            if (owner.Assembly != type.Assembly)
+            {
+                if (IsGenerated(owner) && Find(Of(owner), name, fits, owner) is { } generated) return generated;
+                if (Fallback.Allowed && Find(ReflectionShape(owner), name, fits, owner) is { } reflected) return reflected;
+            }
+            if (owner == visible?.DeclaringType) break;
+        }
+        return visible;
+    }
+
+    private static SettingsMember? Find(IReadOnlyList<SettingsMember> members, string name, Func<SettingsMember, bool> fits,
+        Type? declaring = null)
+    {
         for (var i = members.Count - 1; i >= 0; i--)
-            if (members[i].Name == name && fits(members[i])) return members[i];
+            if (members[i] is { } member && member.Name == name && (declaring is null || declaring == member.DeclaringType) && fits(member))
+                return member;
         return null;
     }
+
+    [RequiresUnreferencedCode(Fallback.Reason)]
+    private static IReadOnlyList<SettingsMember> ReflectionShape(Type type) =>
+        Reflected.GetOrAdd(type, static key => Reflect(key));
 
     [RequiresUnreferencedCode(Fallback.Reason)]
     private static object ReflectCreate(Type type) => Activator.CreateInstance(type)!;

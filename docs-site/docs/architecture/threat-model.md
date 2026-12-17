@@ -34,13 +34,19 @@ flowchart LR
 | Threat | Answer | Evidence |
 |---|---|---|
 | Another Windows user or another machine opens the bridge | The pipe's access list admits only the current user; network logons are denied | `BridgeServer.Security.cs`, `BridgeRobustnessTests` |
-| A program lies about which process it is | The menu asks Windows for the client's real process id and refuses a mismatch | `BridgeServer.cs`, `BridgeRobustnessTests` |
-| Broken or hostile lines on the pipe (huge, deeply nested, invalid UTF-8, wrong order) | Line limit 1 MiB, nesting limit 64, startup order checked, a 10 s handshake timeout; the connection is dropped, the menu keeps running | `LineFramer.cs`, `FuzzTests`, `WireConformanceTests` |
+| A program lies about which process it is | When Windows reports the client's actual process id, the menu refuses a conflicting claim | `BridgeServer.cs`, `BridgeRobustnessTests` |
+| Oversized lines or an incomplete or out-of-order startup | Lines over 1 MiB or broken startup close that connection, not the menu. Startup has a 10 s timeout. | `LineFramer.cs`, `FuzzTests`, `WireConformanceTests` |
+| A collection value the receiver can't decode | Typed reads use the caller's fallback; typed changes are refused. The game won't parse collection JSON nested beyond 64 levels. | `Values.Json.Read.cs`, `BridgeText.cs`, `ValueJsonTests` |
 | A game that floods or stops reading | Bounded queues and 10,000-name caps on both sides; dropped lines are logged and the settings sent again | `BridgeRobustnessTests`, `BridgeGameSideTests` |
 | Oversized or corrupt files | Size limits per file type; an oversized settings file is moved aside, not overwritten | `FileLimits.cs`, `FileLimitsTests`, `SettingsFileTests` |
 | A share code that expands into something huge | 64 KB of text, 1 MB of JSON | `ShareCode.cs`, `FuzzTests` |
 | A picture from the network | Only local paths are read | `FileLimits.cs` |
 | Different elevation on each side | The game reports why it can't connect and sets `link.Problem` | `BridgeRobustnessTests.A_pipe_that_refuses_access_is_reported_once_with_the_reason` |
+
+**Unreleased:** The Windows client verifies that the pipe belongs to its own
+account and does not allow impersonation. Estimated byte budgets complement
+line-count and distinct-name limits. See [Security](../features/security.md)
+for the limits and the same-account trust boundary.
 
 ## Out of scope
 
@@ -54,12 +60,12 @@ flowchart LR
 
 ## Supply chain
 
-- Dependabot keeps NuGet packages, the docs site's npm packages, the .NET SDK
-  within .NET 10 and GitHub Actions current (`.github/dependabot.yml`).
-- Workflow actions are pinned to their full commit SHA and updated weekly by
-  Dependabot (`.github/workflows/`).
+- Dependency updates are reviewed manually. This includes NuGet packages, the
+  docs site's npm packages, the .NET 10 SDK and GitHub Actions.
+- Workflow actions are pinned to their full commit SHA (`.github/workflows/`).
 - Release packages are pushed with NuGet Trusted Publishing (no stored API key)
   and get a GitHub build-provenance attestation, which can be checked with
   `gh attestation verify <file> --repo Wambo420Rambo/Laniakea_Framework`.
-- Release builds are deterministic (`ContinuousIntegrationBuild`) and ship
-  SourceLink PDBs.
+- Release builds enable deterministic compilation and ship SourceLink PDBs.
+  The release workflow checks the archived packages after extraction. This
+  does not assert identical archive bytes across different build machines.

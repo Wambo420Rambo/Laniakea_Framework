@@ -134,7 +134,9 @@ internal static partial class PictureDialog
                 Title = title,
                 Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
             };
-            return GetOpenFileNameW(ref dialog) ? Marshal.PtrToStringUni(buffer) : null;
+            if (GetOpenFileNameW(ref dialog)) return Marshal.PtrToStringUni(buffer);
+            CheckDialogError(CommDlgExtendedError());
+            return null; // the dialog was cancelled
         }
         finally
         {
@@ -142,6 +144,12 @@ internal static partial class PictureDialog
             Marshal.FreeHGlobal(filter);
             Marshal.FreeHGlobal(title);
         }
+    }
+
+    internal static void CheckDialogError(uint error)
+    {
+        // A zero return from GetOpenFileNameW can mean either cancel or failure.
+        if (error != 0) throw new InvalidOperationException($"Windows couldn't open the picture picker (error 0x{error:X8}).");
     }
 
     private const int OFN_PATHMUSTEXIST = 0x00000800;
@@ -180,4 +188,7 @@ internal static partial class PictureDialog
     [LibraryImport("comdlg32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetOpenFileNameW(ref OpenFileName dialog);
+
+    [LibraryImport("comdlg32.dll")]
+    private static partial uint CommDlgExtendedError();
 }

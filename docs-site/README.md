@@ -18,10 +18,12 @@ the new packages are available on NuGet:
 
 1. Update `stable-version.txt` and check the package pins and version labels
    in Installation, Your first menu, and the rest of the site.
-2. Run `./tests/package-smoke.ps1 -PublicFeed` from the repository root and
-   `npm run build` from `docs-site/`.
-3. Merge the docs update to `main`. The Pages workflow repeats the public
-   package checks and deploys the site.
+2. Run `./tests/package-smoke.ps1 -PublicFeed` on Windows from the repository
+   root, and `npm run build` from `docs-site/`. The package check downloads the
+   exact three published packages and runs a headless menu and Bridge round trip
+   in separate processes. It does not start a game.
+3. Merge the docs update to `main`. Pages deploys only after the public package
+   check and the site build both pass.
 
 `build/` and `.docusaurus/` are generated and ignored. Do not publish a local
 build: the CI workflow builds from a clean checkout, which keeps local absolute

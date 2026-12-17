@@ -24,16 +24,16 @@ return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions { Title = "MY MENU" 
 using var menu = LaniakeaMenu.Create(new Settings(), options);
 menu.Loaded  += () => StartMyWork(menu.Settings);
 menu.Changed += change => menu.Log.Info(change.ToString());
-menu.Start();          // returns at once; the overlay runs on its own thread
-menu.Closed.Wait();    // or menu.Run() to start and wait in one call
+menu.Start();          // loads settings, then starts the overlay's thread
+menu.Closed.Wait();    // call menu.Run() instead of these two lines to start and wait
 ```
 
 | Method | What it does |
 |---|---|
-| `LaniakeaMenu.Run(settings, options)` | Create, then `Run`. Shows a message box naming the member if the class has a mistake. |
+| `LaniakeaMenu.Run(settings, options)` | Creates, starts and waits. Returns `0`, or `1` after a reported error; a message box follows `ErrorDialog`. Passing `null` for `settings` throws. |
 | `LaniakeaMenu.Create(settings, options)` | Builds the menu without opening it. Throws `InvalidOperationException` for a mistake in the class (naming the member) or for options that can't work together, and `ArgumentNullException` for a `null` settings object. |
-| `menu.Start()` | Loads the settings file and opens the overlay on its own thread. Returns at once. Throws `InvalidOperationException` if another Laniakea UI menu is already running in this process. |
-| `menu.Run()` | `Start`, then waits until the menu has closed. |
+| `menu.Start()` | Loads settings and raises `Loaded` on the calling thread, then starts the overlay's own thread without waiting for it to close. Throws `InvalidOperationException` if another Laniakea UI menu is already running in this process. |
+| `menu.Run()` | Starts if needed and waits for `Closed`. Returns no exit code; check `Error`. Call it from outside the app's startup or render thread. |
 | `menu.Stop()` | Closes the menu, saves, and completes `Closed`. Returns at once. Does nothing before `Start` or `Attach`, or after the menu closed. |
 | `menu.Attach(backend)` | Draws Laniakea UI inside your own ImGui program instead. See [Rendering](../architecture/rendering.md#your-own-imgui-program). |
 | `LaniakeaMenu.Notify(text, kind)` | A notification. See [Notifications](./notifications.mdx). |
@@ -62,7 +62,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 
 | Event | Raised |
 |---|---|
-| `Loaded` | Once in `Start` (or `Attach`), after the settings file was read (or there was none). Runs on the thread that called `Start`, before the render thread exists. |
+| `Loaded` | After the settings file was read, or none was found. Runs on the thread that calls `Start` or `Attach`, before the first frame. |
 | `Changed` | For every setting that changes, whatever changed it. Gets a `SettingChange`. |
 | `Frame` | On the menu thread at the start of every frame, before the menu draws. Keep it quick. |
 | `Shown`, `Hidden` | When the menu opens or closes. The overlay keeps running while hidden. |
@@ -160,7 +160,8 @@ and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
 **Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
 `Pages` also wait for the final save. While the menu runs, they are queued
-between frames.
+between frames. A `Set` after the old menu retires can change its in-memory
+settings but does not write its settings file.
 
 `Start` (and `Attach`) read the settings file **after** your constructor runs,
 so a `Set` made before `Start` can be overwritten by a saved value. For values
@@ -233,9 +234,9 @@ behind is dimmed. Both are safe from any thread.
 
 ## `ILaniakeaApp` and `ILaniakeaAware`
 
-A `[Button]` method or a property of the settings class can't name
-`LaniakeaApp<Settings>` without a loop in its own type. Implement `ILaniakeaAware`
-and keep the `ILaniakeaApp` it gets: the same app without its settings type.
+If your settings object needs to call menu commands, implement `ILaniakeaAware`
+and keep the `ILaniakeaApp` passed to it. This exposes the same app without a
+dependency on a particular `LaniakeaApp<TSettings>`.
 
 ```csharp
 public sealed class Settings : ILaniakeaAware

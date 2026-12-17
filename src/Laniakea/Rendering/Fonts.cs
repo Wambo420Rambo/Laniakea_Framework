@@ -79,13 +79,14 @@ internal static partial class Fonts
         (S.TitleSize, S.BodySize, S.CaptionSize);
 
     /// <summary>Bakes the three fonts at the theme's sizes × <paramref name="scale"/>. Can be called again to change the scale.</summary>
-    public static void Load(ILaniakeaBackend backend, Theme theme, float scale = 1f)
+    public static bool Load(ILaniakeaBackend backend, Theme theme, float scale = 1f)
     {
         // False while an earlier replacement is still waiting for its frame; the host asks again later.
         var state = S;
-        if (!backend.RebuildFonts(() => Build(state, theme, scale))) return;
+        if (!backend.RebuildFonts(() => Build(state, theme, scale))) return false;
         state.Requested = scale;
         (state.TitleSize, state.BodySize, state.CaptionSize) = (theme.TitleFontSize, theme.BodyFontSize, theme.CaptionFontSize);
+        return true;
     }
 
     /// <summary>

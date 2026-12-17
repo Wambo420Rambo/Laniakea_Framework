@@ -101,13 +101,23 @@ public class GuardRailTests
     }
 
     [Fact]
-    public void No_source_file_uses_DllImport()
+    public void Only_the_legacy_bridge_security_shim_uses_DllImport()
     {
         var source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src"));
+        // The shipping menu can use source-generated LibraryImport. The
+        // dependency-free netstandard2.0 bridge cannot, including on .NET
+        // Framework 4.8 and Unity hosts, so whitelist only its owner check.
+        var shim = Path.Combine("Laniakea.Bridge", "LaniakeaLink.PipeTrust.cs");
         var found = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(file => File.ReadAllText(file).Contains("[DllImport"))
-            .Select(Path.GetFileName);
-        Assert.Empty(found); // LibraryImport only (source-generated, trimming- and AOT-friendly)
+            .Select(file => Path.GetRelativePath(source, file));
+        Assert.Equal(shim, Assert.Single(found));
+
+        var imports = typeof(Laniakea.Bridge.LaniakeaLink).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
+            .Where(method => method.IsDefined(typeof(System.Runtime.InteropServices.DllImportAttribute)))
+            .Select(method => method.Name).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(["EqualSid", "GetCurrentProcess", "GetSecurityInfo", "GetTokenInformation", "LocalFree", "OpenProcessToken"], imports);
     }
 }

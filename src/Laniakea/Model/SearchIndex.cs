@@ -17,7 +17,7 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
     private int _language = -1;
     private string? _query;
     internal int LastScoredEntryCount { get; private set; }
-    private readonly List<(SearchResult Owner, Lists.IListItemSource Source)> _lists = [];
+    private readonly List<(Row Owner, Lists.IListItemSource Source, int Count)> _lists = [];
     private readonly List<(Lists.ListEntry Item, string? Title)> _items = [];
 
     private void Refresh()
@@ -33,36 +33,47 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
             _entries.Add(new SearchResult(page, null, null));
             foreach (var section in page.Sections)
             foreach (var row in section.AllRows)
-            {
-                if (row.Member is null) continue;
-                var entry = new SearchResult(page, section, row);
-                if (row.Label.Length > 0) _entries.Add(entry);
-                if (row.Control is not Lists.IListItemSource source) continue;
-                _lists.Add((entry, source));
-                foreach (var item in source.ForSearch(row.Member))
-                {
-                    var title = item.Title?.Get<string>();
-                    _items.Add((item, title));
-                    foreach (var child in item.Rows)
-                        if (child.Member is not null && child.Label.Length > 0)
-                            _entries.Add(new SearchResult(page, section, child, item, row) { IndexedItemTitle = title });
-                }
-            }
+                IndexRow(page, section, row, null);
+        }
+    }
+
+    private void IndexRow(Page page, Section section, Row row, SearchListPath? path)
+    {
+        if (row.Member is null) return;
+        if (row.Label.Length > 0) _entries.Add(new SearchResult(page, section, row, path));
+        if (row.Control is not Lists.IListItemSource source ||
+            path is { Depth: >= ListOfAttribute.MaxEditorDepth }) return;
+
+        var items = ReadItems(source, row);
+        _lists.Add((row, source, items.Count));
+        var first = _items.Count;
+        // Keep this list's entries contiguous for the allocation-free steady check.
+        foreach (var item in items) _items.Add((item, item.Title?.Get<string>()));
+        for (var i = 0; i < items.Count; i++)
+        {
+            var (item, title) = _items[first + i];
+            // Runtime subtypes can add links that the declared schema did not have.
+            if (path?.ContainsItem(item.Item) == true) continue;
+            var containing = new SearchListPath(row, item, string.IsNullOrEmpty(title) ? item.Fallback : title, path);
+            foreach (var child in item.Rows) IndexRow(page, section, child, containing);
         }
     }
 
     private bool ItemsChanged()
     {
         var i = 0;
-        foreach (var (owner, source) in _lists)
+        foreach (var (owner, source, count) in _lists)
         {
-            var items = source.ForSearch(owner.Row!.Member!);
-            for (var j = 0; j < items.Count; j++, i++)
-                if (i >= _items.Count || items[j] != _items[i].Item ||
-                    items[j].Title?.Get<string>() != _items[i].Title) return true;
+            var items = ReadItems(source, owner);
+            if (items.Count != count) return true;
+            for (var j = 0; j < count; j++, i++)
+                if (items[j] != _items[i].Item || items[j].Title?.Get<string>() != _items[i].Title) return true;
         }
-        return i != _items.Count;
+        return false;
     }
+
+    private static IReadOnlyList<Lists.ListEntry> ReadItems(Lists.IListItemSource source, Row owner) =>
+        owner.Member?.TargetOrNull is null ? [] : source.ForSearch(owner);
 
     public IReadOnlyList<SearchResult> Find(string query, int limit = 8)
     {
@@ -123,8 +134,9 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
     private static int Score(SearchResult entry, string query, Host.LaniakeaContext app)
     {
         var score = Match(app.Tr(entry.Title), query) * 2;
-        if (score == 0 && entry.Item is { } item)
-            score = Match(entry.IndexedItemTitle ?? item.Fallback, query);
+        if (score == 0)
+            for (var path = entry.Path; path is not null && score < 3; path = path.Parent)
+                score = Math.Max(score, Match(path.Title, query));
         if (score == 0 && entry.Section is { } section)
             score = Match(app.Tr(section.Title), query);
         if (score == 0 && entry.Row?.Description is { } description && query.Length >= 3)

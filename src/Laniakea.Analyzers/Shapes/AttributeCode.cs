@@ -33,15 +33,16 @@ internal static class AttributeCode
         var arguments = new List<string>();
         for (var i = 0; i < attribute.ConstructorArguments.Length; i++)
         {
-            var value = Constant(attribute.ConstructorArguments[i]);
-            if (value is null) return null;
-            arguments.Add("(" + constructor.Parameters[i].Type.ToDisplayString(Full) + ")" + value);
+            var parameter = constructor.Parameters[i].Type;
+            var value = Constant(laniakea, attribute.ConstructorArguments[i]);
+            if (value is null || !laniakea.CanName(parameter)) return null;
+            arguments.Add("(" + parameter.ToDisplayString(Full) + ")" + value);
         }
 
         var named = new List<string>();
         foreach (var pair in attribute.NamedArguments)
         {
-            var value = Constant(pair.Value);
+            var value = Constant(laniakea, pair.Value);
             if (value is null) return null;
             named.Add(SyntaxFacts.GetKeywordKind(pair.Key) != SyntaxKind.None ? "@" + pair.Key + " = " + value : pair.Key + " = " + value);
         }
@@ -51,14 +52,16 @@ internal static class AttributeCode
     }
 
     /// <summary>A constant as C#: a literal, a cast enum value, typeof, or an array of those.</summary>
-    public static string? Constant(TypedConstant constant)
+    private static string? Constant(ShapeContext laniakea, TypedConstant constant)
     {
         if (constant.Kind == TypedConstantKind.Error) return null;
         if (constant.Kind == TypedConstantKind.Array)
         {
             if (constant.IsNull) return "null";
-            var element = ((IArrayTypeSymbol)constant.Type!).ElementType.ToDisplayString(Full);
-            var items = constant.Values.Select(Constant).ToList();
+            var type = ((IArrayTypeSymbol)constant.Type!).ElementType;
+            if (!laniakea.CanName(type)) return null;
+            var element = type.ToDisplayString(Full);
+            var items = constant.Values.Select(item => Constant(laniakea, item)).ToList();
             if (items.Any(item => item is null)) return null;
             return "new " + element + "[] { " + string.Join(", ", items.Select(item => "(" + element + ")" + item)) + " }";
         }
@@ -67,9 +70,11 @@ internal static class AttributeCode
         switch (constant.Kind)
         {
             case TypedConstantKind.Type:
-                return constant.Value is ITypeSymbol t && t.TypeKind != TypeKind.Error ? "typeof(" + t.ToDisplayString(Full) + ")" : null;
+                return constant.Value is ITypeSymbol t && laniakea.CanName(t, typeOf: true)
+                    ? "typeof(" + t.ToDisplayString(Full) + ")" : null;
             case TypedConstantKind.Enum:
-                return "((" + constant.Type!.ToDisplayString(Full) + ")" + Literal(constant.Value) + ")";
+                return constant.Type is { } enumType && laniakea.CanName(enumType)
+                    ? "((" + enumType.ToDisplayString(Full) + ")" + Literal(constant.Value) + ")" : null;
             default:
                 return constant.Value is { } value ? Literal(value) : "null";
         }

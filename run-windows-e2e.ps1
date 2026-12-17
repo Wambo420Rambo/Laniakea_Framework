@@ -13,48 +13,51 @@ param(
     [switch]$GPU,
     [switch]$Visual,
     [switch]$UpdateVisuals,
-    [string]$Trait = ""
+    [string]$Trait = "",
+    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $env:DOTNET_NOLOGO = '1'
 
-if (-not $NoBuild) {
-    dotnet build "$root\Laniakea.slnx" -c Debug --nologo
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
-}
-
-$testArgs = @(
-    'test', "$root\tests\Laniakea.Tests\Laniakea.Tests.csproj",
-    '-c', 'Debug', '--nologo', '--',
-    '--output', 'normal'
-)
 $previousDesktop = $env:LANIAKEA_DESKTOP_TESTS
 $previousVisuals = $env:LANIAKEA_UPDATE_VISUALS
-if ($UpdateVisuals) {
-    # Look at TestResults\visual first: this accepts whatever the renderer draws now.
-    $env:LANIAKEA_UPDATE_VISUALS = '1'
-    $Visual = $true
-}
-if ($Desktop) {
-    $testArgs += @('--filter-trait', 'Category=Desktop')
-    # Without the switch every Desktop fact skips (TestCategories.RequireDesktop).
-    $env:LANIAKEA_DESKTOP_TESTS = '1'
-} elseif ($Visual) {
-    $testArgs += @('--filter-trait', 'Category=Visual')
-} elseif ($GPU) {
-    $testArgs += @('--filter-trait', 'Category=GPU')
-} elseif ($Trait) {
-    $testArgs += @('--filter-trait', $Trait)
-}
-
+Push-Location $root
 try {
+    if (-not $NoBuild) {
+        dotnet build "$root\Laniakea.slnx" -c $Configuration --nologo
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    }
+
+    $testArgs = @('test', '--project', "$root\tests\Laniakea.Tests\Laniakea.Tests.csproj",
+        '-c', $Configuration, '--no-build', '--nologo', '--output', 'normal')
+    $frameworkArgs = @()
+
+    if ($UpdateVisuals) {
+        # Look at TestResults\visual first: this accepts whatever the renderer draws now.
+        $env:LANIAKEA_UPDATE_VISUALS = '1'
+        $Visual = $true
+    }
+    if ($Desktop) {
+        # Explicit qualification must not succeed by skipping the desktop cases.
+        $testArgs += @('--minimum-expected-tests', '10')
+        $frameworkArgs = @('--filter-trait', 'Category=Desktop', '--fail-skips', 'on')
+        $env:LANIAKEA_DESKTOP_TESTS = '1'
+    } elseif ($Visual) {
+        $frameworkArgs = @('--filter-trait', 'Category=Visual')
+    } elseif ($GPU) {
+        $frameworkArgs = @('--filter-trait', 'Category=GPU')
+    } elseif ($Trait) {
+        $frameworkArgs = @('--filter-trait', $Trait)
+    }
+    if ($frameworkArgs.Count) { $testArgs += @('--') + $frameworkArgs }
     & dotnet @testArgs
     $code = $LASTEXITCODE
 }
 finally {
     if ($Desktop) { $env:LANIAKEA_DESKTOP_TESTS = $previousDesktop }
     if ($UpdateVisuals) { $env:LANIAKEA_UPDATE_VISUALS = $previousVisuals }
+    Pop-Location
 }
 exit $code

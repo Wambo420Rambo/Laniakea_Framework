@@ -15,7 +15,7 @@ internal sealed partial class MenuRuntime
     {
         var until = System.Diagnostics.Stopwatch.GetTimestamp() + PostedBudgetTicks;
         var first = true;
-        while ((first || System.Diagnostics.Stopwatch.GetTimestamp() <= until) && _posted.TryDequeue(out var action))
+        while (!_shutdown && (first || System.Diagnostics.Stopwatch.GetTimestamp() <= until) && _posted.TryDequeue(out var action))
         {
             first = false;
             try

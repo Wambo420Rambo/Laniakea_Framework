@@ -54,12 +54,21 @@ while (window.IsOpen && frame.IsRunning)
     clock.Restart();
 
     ImGui.NewFrame();
-    frame.Draw(); // Laniakea UI: the menu, notifications, panels and OnDraw
-    ImGui.Render();
-
-    device.Begin(menu.Settings.Background);
-    renderer.Render(ImGui.GetDrawData());
-    device.Present(vsync: true);
+    try
+    {
+        frame.Draw(); // Laniakea UI: the menu, notifications, panels and OnDraw
+        ImGui.Render();
+        if (window.IsOpen)
+        {
+            device.Begin(menu.Settings.Background);
+            renderer.Render(ImGui.GetDrawData());
+            device.Present(vsync: true);
+        }
+    }
+    finally
+    {
+        frame.CompleteFrame(); // draw data has been submitted, or is abandoned on exit
+    }
 }
 
 stop.Cancel();

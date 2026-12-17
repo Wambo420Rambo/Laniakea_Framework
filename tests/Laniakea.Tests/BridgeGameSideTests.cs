@@ -69,8 +69,14 @@ public sealed class BridgeGameSideTests : IDisposable
         Assert.Equal("Aim.Fov", fov.Name);
         Assert.Equal(60f, fov.Fallback);
         Assert.Equal(90f, fov.Value);
+        const int reads = 10_000;
         var sink = 0f;
-        Assert.Equal(0, Allocated(10_000, () => sink += fov.Value));
+        Action read = () => sink += fov.Value;
+        // Warm the same delegate for a full batch so tiered JIT setup is
+        // outside the measured steady-state reads, even in an isolated run.
+        _ = Allocated(reads, read);
+        Assert.Equal(0, Allocated(reads, read));
+        Assert.Equal(2 * (reads + 1) * 90f, sink);
 
         menu.Send(Wire.Set, "Aim.Fov", "75.5");
         Until(() => fov.Value == 75.5f, link);
@@ -216,12 +222,13 @@ public sealed class BridgeGameSideTests : IDisposable
     public void Publishing_a_number_costs_only_the_line_it_sends()
     {
         var (menu, link) = Connected(("Fov", "90"));
-        var count = 0;
-        // The boxed number, its text, the fields and the line: no builders, no warning keys.
-        var bytes = Allocated(100, () => link.Publish("Enemies", ++count));
-        Assert.True(bytes / 100 <= 256, $"{bytes / 100} bytes per Publish");
+        var count = 1;
+        link.Publish("Enemies", count);
         Assert.True(menu.Heard.TryTake(out var line, 5000, TestContext.Current.CancellationToken));
         Assert.Equal(new[] { Wire.Publish, "Enemies", "1" }, line);
+        // Under load intermediate telemetry may coalesce. Keep the scalar path cheap.
+        var bytes = Allocated(100, () => link.Publish("Enemies", ++count));
+        Assert.True(bytes / 100 <= 256, $"{bytes / 100} bytes per Publish");
     }
 
     private static object Tracking(LaniakeaLink link, string field) =>

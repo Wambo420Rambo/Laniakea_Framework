@@ -25,7 +25,7 @@ cd MyMod
 dotnet run
 ```
 
-Or add it to an existing .NET 10 project:
+Or add it to an existing `net10.0-windows` project:
 
 ```
 dotnet add package Laniakea
@@ -33,45 +33,53 @@ dotnet add package Laniakea
 
 ## A menu in one class
 
+Use this as `Program.cs` in an empty app. If you started from the template,
+remove its separate `Settings.cs` first.
+
 ```csharp
 using Laniakea;
+
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
+{
+    Title = "My Mod",
+    AutoSave = true,
+});
 
 public sealed class Settings
 {
     [Page("Player", Icon = Icon.User)]
-    [Section("Cheats")]
-    [Toggle(Hotkey = Key.F6)]        public bool  GodMode;
-    [Slider(1, 10, Step = 0.5f)]     public float Speed = 1;
-    [Keybind]                        public Bind  Fly = new(Key.F, BindMode.Hold);
+    [Section("Settings")]
+    [Toggle(Hotkey = Key.F6)] public bool Enabled;
+    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
+    [Keybind] public Bind Fly = new(Key.F, BindMode.Hold);
 
-    [Button("Add 100 gold")]
-    public void AddGold() => MyGame.Gold += 100;   // your own game code
+    [Button("Reset speed")]
+    public void ResetSpeed() => Speed = 1;
 }
-
-LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
-{
-    Title = "My Mod",
-    Target = "MyGame.exe",   // sit on the game's window and follow it
-    AutoSave = true,         // remember every change
-});
 ```
 
-Press **Insert** and the menu opens over the game.
+Press **Insert** to open the menu. Add `Target = "YourGame.exe"` to follow a
+specific game window when you're ready to integrate your game code.
 
 ## Three ways to use it
 
 | Your project | How |
 |---|---|
-| A .NET 10 tool or mod | Reference `Laniakea` and read the settings object directly. |
-| A Unity game with BepInEx (Mono or IL2CPP), or any older .NET | The menu runs as its own small app. Your plugin references **Laniakea.Bridge** (`netstandard2.0`, no dependencies) and reads the settings over a named pipe. |
-| Your own ImGui program | `menu.Attach(yourBackend)` draws Laniakea UI inside your loop. |
+| A compatible .NET 10 Windows process | Reference `Laniakea`; no Bridge. In a game plugin, call `Create` and `Start` instead of blocking game startup with `Run`. |
+| A separate menu process | Use `Laniakea` for the menu. Add `Laniakea.Bridge` (`netstandard2.0`, no dependencies) to the game plugin only if the two processes need to exchange data or actions. |
+| An existing compatible ImGui loop | `menu.Attach(yourBackend)` draws Laniakea UI inside your loop. |
+
+Older Unity/BepInEx runtimes are examples of hosts that cannot load
+`net10.0-windows` in-process. The decision depends on runtime and process,
+not on which game engine the mod uses.
 
 Laniakea UI is a **UI and transport framework**. It has no memory reading,
 offsets, hooks or injection. Your game code stays your own.
 
 ## Requirements
 
-- .NET 10 (`net10.0-windows`), Windows 10 or 11, 64-bit.
+- .NET 10 (`net10.0-windows`), Windows x64. Windows 11 is the baseline; see
+  [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation#what-you-need) for supported Windows 10 exceptions.
 - Drawing: ImGui on DX11, with a software fallback (WARP).
 - Exclusive fullscreen hides every overlay: run the game borderless or windowed.
 

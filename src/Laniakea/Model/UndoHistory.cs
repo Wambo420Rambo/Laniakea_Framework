@@ -59,7 +59,9 @@ internal sealed class UndoHistory
     }
 
     private static object? Previous(SettingChange change) =>
-        change.HotkeyRow is null ? change.OldValue : new KeyEdit((Key)change.OldValue!);
+        change.HotkeyRow is null
+            ? (object?)change.OldMembership ?? (object?)change.OldSnapshot ?? change.OldValue
+            : new KeyEdit((Key)change.OldValue!);
 
     /// <summary>The values an undo (or redo) replaced, from the changes it reported; null when it changed nothing.</summary>
     public static Entry? From(IReadOnlyList<SettingChange> changes)
@@ -68,6 +70,7 @@ internal sealed class UndoHistory
         var before = new List<object?>(changes.Count);
         foreach (var change in changes)
         {
+            if (change.OldMembership is null && change.OldSnapshot is { CanRestore: false }) return null;
             if ((change.Row ?? change.HotkeyRow) is not { } row) continue;
             rows.Add(row);
             before.Add(Previous(change));

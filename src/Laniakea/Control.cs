@@ -1,6 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using Laniakea.Model;
 
 namespace Laniakea;
@@ -9,7 +7,7 @@ namespace Laniakea;
 /// Draws the control on the right of a row. Derive from <see cref="Control{T}"/>,
 /// where <c>T</c> is the type of field the control edits.
 /// </summary>
-public abstract class Control
+public abstract partial class Control
 {
     // Only Control<T> (and Laniakea UI's own placeholder) derive from this.
     private protected Control() { }
@@ -62,6 +60,14 @@ public abstract class Control
     /// <summary>Puts a saved value back, kept in range. False if it doesn't fit (the member keeps its value).</summary>
     internal abstract bool Load(MemberBinding? member, JsonNode? json);
 
+    // Reconstruct a detached value through this row's own codec, not the
+    // generic JSON shape. The live setting and its reference stay untouched.
+    internal virtual bool TryCopySaved(JsonNode json, out object? value)
+    {
+        value = null;
+        return false;
+    }
+
     // Check an import without touching the live settings or running a setter.
     internal virtual bool TryPrepare(JsonNode json, out object? value, out JsonNode? canonical)
     {
@@ -74,7 +80,7 @@ public abstract class Control
 }
 
 /// <summary>A control that edits a field of type <typeparamref name="T"/>.</summary>
-public abstract class Control<T> : Control
+public abstract partial class Control<T> : Control
 {
     // Typed operations and JSON metadata for T, made from code (Native AOT), once per T.
     static Control() => TypeOps.Add<T>();
@@ -84,25 +90,6 @@ public abstract class Control<T> : Control
     /// input. Change <paramref name="value"/> to change the setting.
     /// </summary>
     public abstract void Draw(ControlContext context, ref T value);
-
-    /// <summary>
-    /// How the value is written to the settings file. The default handles
-    /// numbers, bools, strings, enums (by name), <c>Vector4</c> and plain
-    /// classes or structs with public fields. Override both this and
-    /// <see cref="FromJson"/> for a value that can't be saved that way.
-    /// </summary>
-    public virtual JsonNode? ToJson(T value) => Persistence.ValueJson.Write(value);
-
-    /// <summary>
-    /// Reads a saved value into <paramref name="value"/>. Return false if
-    /// <paramref name="json"/> doesn't fit; the setting then keeps its default.
-    /// </summary>
-    public virtual bool FromJson(JsonNode json, ref T value)
-    {
-        if (Persistence.ValueJson.Read<T>(json) is not { } loaded) return false;
-        value = loaded;
-        return true;
-    }
 
     /// <summary>
     /// Puts <paramref name="value"/> back inside what the control allows (a
@@ -121,55 +108,6 @@ public abstract class Control<T> : Control
     }
 
     internal sealed override Type ValueType => typeof(T);
-
-    internal sealed override JsonNode? Save(MemberBinding? member) => ToJson(member!.Get<T>());
-
-    internal sealed override bool Load(MemberBinding? member, JsonNode? json)
-    {
-        if (json is null || member is null) return false;
-        var value = member.Get<T>();
-        try
-        {
-            if (!FromJson(json, ref value)) return false;
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            // Any value FromJson can't read (a hand-edited file, a custom control's
-            // own exception, NotSupportedException from System.Text.Json) keeps the
-            // default: one bad value must never stop the menu from starting.
-            return false;
-        }
-
-        member.Set<T>(value);
-        Sanitize(member);
-        return true;
-    }
-
-    internal sealed override bool TryPrepare(JsonNode json, out object? value, out JsonNode? canonical)
-    {
-        value = canonical = null;
-        try
-        {
-            T candidate = default!;
-            if (!FromJson(json, ref candidate)) return false;
-            NormalizePreview(ref candidate);
-            canonical = ToJson(candidate);
-            value = candidate;
-            return true;
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            return false;
-        }
-    }
-
-    internal virtual void NormalizePreview(ref T value) => Sanitize(ref value);
-
-    internal sealed override void Restore(MemberBinding member, object? value)
-    {
-        if (value is T typed) Load(member, ToJson(typed));
-        else if (value is null && default(T) is null) member.Set<T>(default!);
-    }
 
     internal sealed override void Draw(ControlContext context, MemberBinding? member)
     {

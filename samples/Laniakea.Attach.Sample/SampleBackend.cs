@@ -45,5 +45,9 @@ internal sealed unsafe class SampleBackend(Dx11Renderer renderer, ToolWindow win
     public float DpiScale => window.DpiScale;
 
     /// <summary>Unload, the panic key or <c>menu.Stop()</c>: end the program's loop.</summary>
-    public void Close() => window.Close();
+    public void Close()
+    {
+        _pendingFonts = null;
+        window.Close();
+    }
 }

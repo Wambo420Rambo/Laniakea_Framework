@@ -53,6 +53,10 @@ internal sealed partial class ChangeTracker
     /// <summary>Raised once per changed setting, after its <c>OnChange</c> method.</summary>
     public event Action<SettingChange>? Changed;
 
+    // Internal consumers can publish composite settings after the full batch,
+    // without synthesizing public Changed events or extra history entries.
+    internal event Action<IReadOnlyList<SettingChange>>? Settled;
+
     /// <summary>Goes up by one for every setting that changes.</summary>
     public long Version => Interlocked.Read(ref _version);
 
@@ -107,63 +111,6 @@ internal sealed partial class ChangeTracker
         }
         _dirty.Clear();
         _snapshotStale = false;
-    }
-
-    /// <summary>The last changes, for Ctrl+Z. Loading the file and undoing aren't recorded.</summary>
-    public UndoHistory History { get; } = new();
-
-    /// <summary>
-    /// Puts back the values from before the newest recorded change and reports
-    /// them as <see cref="ChangeReason.Undo"/>. The values it replaced go on the
-    /// redo list. Returns the rows it put back, or null if there was nothing to undo.
-    /// </summary>
-    public Row[]? Undo()
-    {
-        if (History.Pop() is not { } entry) return null;
-        var changes = Put(entry, ChangeReason.Undo);
-        if (UndoHistory.From(changes) is { } redo) History.PushRedo(redo);
-        return entry.Rows;
-    }
-
-    /// <summary>
-    /// Brings back what the last <see cref="Undo"/> took back and reports it as
-    /// <see cref="ChangeReason.Redo"/>; Ctrl+Z then undoes it again. Returns the
-    /// rows it changed, or null if there was nothing to redo.
-    /// </summary>
-    public Row[]? Redo()
-    {
-        if (History.PopRedo() is not { } entry) return null;
-        var changes = Put(entry, ChangeReason.Redo);
-        if (UndoHistory.From(changes) is { } undo) History.PushUndo(undo);
-        return entry.Rows;
-    }
-
-    private IReadOnlyList<SettingChange> Put(UndoHistory.Entry entry, ChangeReason reason)
-    {
-        for (var i = entry.Rows.Length - 1; i >= 0; i--)
-        {
-            var row = entry.Rows[i];
-            if (entry.Before[i] is UndoHistory.KeyEdit edit) row.Hotkey!.Key = edit.Key;
-            else row.Control.Restore(row.Member!, entry.Before[i]);
-        }
-
-        return Check(reason, entry.Rows);
-    }
-
-    private object? _defaults;
-
-    /// <summary>
-    /// Sets <paramref name="row"/> back to the value a new settings object has,
-    /// and reports it as <see cref="ChangeReason.Reset"/>. False if the class
-    /// has no parameterless constructor or the row isn't tracked.
-    /// </summary>
-    public bool ResetRow(Row row)
-    {
-        if (_createCopy is null || !_slots.ContainsKey(row)) return false;
-        _defaults ??= _createCopy();
-        row.Control.Load(row.Member!, row.Control.Save(row.Member!.For(_defaults)));
-        CheckAndSettle(ChangeReason.Reset, [row]);
-        return true;
     }
 
     private object Copy()

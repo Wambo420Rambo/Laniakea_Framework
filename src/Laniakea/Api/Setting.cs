@@ -48,7 +48,7 @@ public sealed class Setting<TValue>
     /// </summary>
     public void Set(TValue value) => _onMenuThread(() =>
     {
-        if (_member.Target is null) return;
+        if (_member.TargetOrNull is null) return;
         _member.Set(value);
         foreach (var row in _rows)
             if (row.Control.Saved) row.Control.Sanitize(row.Member!);

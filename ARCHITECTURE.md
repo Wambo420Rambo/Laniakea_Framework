@@ -16,7 +16,7 @@ conformance cases (`tests/Shared/wire-vectors.txt`).
 
 ## Subsystems of the menu
 
-| Folder | Job | May depend on |
+| Folder | Job | Typical dependencies and intended limits |
 |---|---|---|
 | `Api` | The public app: `LaniakeaMenu`, `LaniakeaApp<T>`, `Set`, `Setting`, events | everything below |
 | `Host` | Lifecycle, the menu runtime, frames, posted work | Model, Persistence, Rendering, Overlay, Audio, Input, Shell |
@@ -24,11 +24,19 @@ conformance cases (`tests/Shared/wire-vectors.txt`).
 | `Shell`, `Layout`, `Panels`, `Builtin`, `Configs`, `Controls` | What the menu draws | Model, Rendering, Persistence |
 | `Model`, `Lists`, `Generated` | Rows, controls and values of the settings class | Persistence (not Host, Overlay, Shell, Bridge) |
 | `Persistence` | Settings and config files, background writer | Model (not Host, Overlay, Rendering) |
-| `Rendering`, `Drawing`, `Input`, `Audio` | Painting, input mapping, sound | nothing above them |
+| `Rendering`, `Drawing`, `Input`, `Audio` | Painting, input mapping, sound | lower-level code; see shared utilities below |
 | `Bridge` | The menu's end of the pipe | Host, Model, Persistence (not Overlay, Shell, Rendering) |
 
-**Held by** `ArchitectureTests` (no part reaches up; only Host names Overlay;
-the game side references only `netstandard`).
+`ArchitectureTests` checks selected rules for Rendering, Audio, Input,
+Persistence, Model, Lists and Bridge, plus references to Overlay across the
+menu. It uses resolved source symbols, including aliases and linked files,
+in a standalone Roslyn compilation, not a full SDK build with generated code.
+
+Exceptions name the exact folder-relative file and type: shared app state
+for rendering, input and search; the model's bridge value parser; sound
+notices; the bounded reader shared by sound and pictures; and the public
+overlay and clipboard entry points. The compiled game-side assembly is
+checked separately: it references only `netstandard`.
 
 ## Rules and where they are checked
 

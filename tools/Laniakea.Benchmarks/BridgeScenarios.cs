@@ -137,7 +137,7 @@ internal static class BridgeScenarios
         }, host);
         var menuSeconds = clock.Elapsed.TotalSeconds;
         var menuBytes = GC.GetTotalAllocatedBytes(precise: false) - allocatedStart;
-        scenario.Add("Menu to game offered rate", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s",
+        scenario.Add("Menu to game offered rate", ReportWriter.Rate(menuMessages / menuSeconds) + " submissions/s",
             $"{menuMessages} submitted; first draw finished {ReportWriter.Number(firstFrame, 1)} ms after submission started. Rate ends at final value, not verified per-message delivery.");
         scenario.Add("Menu to game cost per submitted change", ReportWriter.Number(menuBytes / (double)menuMessages) + " B/msg",
             "whole-process allocations through the final value, divided by submissions");
@@ -167,14 +167,14 @@ internal static class BridgeScenarios
         }
 
         var publishSeconds = publishClock.Elapsed.TotalSeconds;
-        scenario.Add("Game to menu offered rate", ReportWriter.Rate(gameMessages / publishSeconds) + " msg/s",
+        scenario.Add("Game to menu offered rate", ReportWriter.Rate(gameMessages / publishSeconds) + " submissions/s",
             $"{gameMessages} submissions in {batch}-line batches; only each final value is verified");
 
         report.Highlight("Bridge", "Latency P50", ReportWriter.Number(Percentile(latencies, 0.50), 3) + " ms");
         report.Highlight("Bridge", "Latency P95", ReportWriter.Number(Percentile(latencies, 0.95), 3) + " ms");
         report.Highlight("Bridge", "Latency P99", ReportWriter.Number(Percentile(latencies, 0.99), 3) + " ms");
         report.Highlight("Bridge", "Latency max", ReportWriter.Number(latencies[^1], 3) + " ms");
-        report.Highlight("Bridge", "Offered rate (menu→game)", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s");
+        report.Highlight("Bridge", "Offered rate (menu→game)", ReportWriter.Rate(menuMessages / menuSeconds) + " submissions/s");
     }
 
     /// <summary>
@@ -259,51 +259,42 @@ internal static class BridgeScenarios
         return bottom == 0 ? 0 : top / bottom;
     }
 
-    /// <summary>A client that says hello and then never reads: the queue and the pipe fill, lines drop, and the menu logs it.</summary>
+    // Controlled slow reader on our own temporary pipe. A single update per frame
+    // reaches the transport instead of being coalesced with the rest of a burst.
     private static void QueueFull(ScenarioResult scenario, HeadlessHost<BridgeSettings> host, LaniakeaBridge bridge, string name, bool quick)
     {
-        try
+        const int queueSize = 64;
+        bridge.QueueSize = queueSize;
+        WaitUntil(() => !bridge.Connected, host);
+
+        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(name), PipeDirection.InOut, PipeOptions.Asynchronous);
+        pipe.Connect(5000);
+        var hello = Encoding.UTF8.GetBytes(Wire.Line(Wire.Hello, Wire.Protocol.ToString(CultureInfo.InvariantCulture),
+            Environment.ProcessId.ToString(CultureInfo.InvariantCulture)) + "\n");
+        pipe.Write(hello, 0, hello.Length);
+        pipe.Flush();
+        WaitUntil(() => bridge.Connected, host);
+
+        var text = host.App.Setting(s => s.SlowReaderText);
+        var body = new string('x', 8192 - 4);
+        var maxFrames = quick ? 256 : 512;
+        var allocated = GC.GetTotalAllocatedBytes(precise: false);
+        var clock = Stopwatch.StartNew();
+        var frames = 0;
+        while (frames < maxFrames && !bridge.IsSyncing)
         {
-            // The connected link goes away first; the raw client below takes its place.
-            bridge.QueueSize = 64;
-            var deadline = Environment.TickCount64 + 5000;
-            while (bridge.Connected && Environment.TickCount64 < deadline) Thread.Sleep(5);
-
-            using var pipe = new NamedPipeClientStream(".", Wire.PipeName(name), PipeDirection.InOut, PipeOptions.Asynchronous);
-            pipe.Connect(5000);
-            var hello = Encoding.UTF8.GetBytes(Wire.Line(Wire.Hello, Wire.Protocol.ToString(CultureInfo.InvariantCulture),
-                Environment.ProcessId.ToString(CultureInfo.InvariantCulture)) + "\n");
-            pipe.Write(hello, 0, hello.Length);
-            pipe.Flush();
-            var connected = Environment.TickCount64 + 5000;
-            while (!bridge.Connected && Environment.TickCount64 < connected) Thread.Sleep(5);
-
-            var value = host.App.Setting(s => s.Value);
-            var messages = quick ? 2000 : 10_000;
-            var allocated = GC.GetTotalAllocatedBytes(precise: false);
-            var clock = Stopwatch.StartNew();
-            for (var i = 1; i <= messages; i++) value.Set(i);
+            if (!bridge.Connected) throw new InvalidOperationException("The slow-reader fixture disconnected before saturation.");
+            text.Set(body + (++frames).ToString("D4", CultureInfo.InvariantCulture));
             host.Draw();
-            var elapsed = clock.Elapsed.TotalMilliseconds;
-            var bytes = GC.GetTotalAllocatedBytes(precise: false) - allocated;
-            var waited = Environment.TickCount64 + 3000;
-            var logged = false;
-            while (!logged && Environment.TickCount64 < waited)
-            {
-                host.Draw();
-                logged = host.App.Log.Entries.Any(entry => entry.Text.Contains("stopped reading"));
-                Thread.Sleep(5);
-            }
+        }
 
-            if (!logged) scenario.Notes.Add("The bounded queue did not report a drop in this run.");
-            scenario.Add("Full queue (64), 10k changes", ReportWriter.Number(elapsed, 1) + " ms",
-                $"{ReportWriter.Number(bytes / 1024d)} KiB allocated; drop logged: {(logged ? "yes" : "no")}");
-            scenario.Notes.Add("The full-queue run only checks that the bounded queue stays bounded and reports the drop; the resync itself is covered by BridgeRobustnessTests.");
-        }
-        catch (Exception error)
-        {
-            scenario.Notes.Add("Full-queue run skipped: " + error.Message);
-        }
+        var elapsed = clock.Elapsed.TotalMilliseconds;
+        var bytes = GC.GetTotalAllocatedBytes(precise: false) - allocated;
+        if (!bridge.IsSyncing || !host.App.Log.Entries.Any(entry => entry.Text.Contains("stopped reading")))
+            throw new InvalidOperationException($"Queue saturation was not observed within {frames} frames.");
+        scenario.Add($"Slow reader: saturation ({queueSize} queued lines)", $"{frames} frames, {ReportWriter.Number(elapsed, 1)} ms",
+            $"one 8 KiB text update per frame; {ReportWriter.Number(bytes / 1024d)} KiB allocated through the first confirmed drop");
+        scenario.Notes.Add("This check stops at the overflow/resync signal. Delivery after the reader resumes is covered by BridgeRobustnessTests.");
     }
 
     private static double Percentile(double[] sorted, double percentile)

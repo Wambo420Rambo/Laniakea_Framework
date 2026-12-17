@@ -142,7 +142,7 @@ public sealed class ReviewRegressionTests : IDisposable
         const string future = """{"version":3,"settings":{"Strength":80,"Future":42}}""";
         File.WriteAllText(path, future);
         Assert.NotNull(store.Load("newer"));
-        Assert.NotNull(store.Save("newer"));
+        Assert.NotNull(store.SaveExisting("newer"));
         Assert.Equal(10, app.Settings.Strength);
         Assert.Equal(future, File.ReadAllText(path));
     }
@@ -223,7 +223,7 @@ public sealed class ReviewRegressionTests : IDisposable
         Assert.Null(store.Save("good"));
         Assert.True(app.SettingsStore.Save());
         app.Settings.Content = new string('a', 4_300_000);
-        Assert.NotNull(store.Save("good"));
+        Assert.NotNull(store.SaveExisting("good"));
         Assert.Null(store.Load("good"));
         Assert.Empty(app.Settings.Content);
         app.Settings.Content = new string('a', 17_000_000);

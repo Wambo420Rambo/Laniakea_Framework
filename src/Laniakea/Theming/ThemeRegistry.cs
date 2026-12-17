@@ -13,17 +13,22 @@ internal sealed class ThemeRegistry
     private Theme _app;
     private readonly IReadOnlyDictionary<string, Theme> _extra;
     private readonly Action<string> _report;
+    private readonly Func<string, FileInfo[]> _listFiles;
     private Dictionary<string, Theme> _themes = new(StringComparer.OrdinalIgnoreCase);
     private List<string> _names = [];
+    private List<(string File, string Text)> _sources = [];
     private string _stamp = "";
+    private bool _retryRead;
     private long _checkedAt = long.MinValue / 2; // far in the past, without overflowing now - _checkedAt
 
-    public ThemeRegistry(Theme app, IReadOnlyDictionary<string, Theme>? extra, string? folder, Action<string> report)
+    public ThemeRegistry(Theme app, IReadOnlyDictionary<string, Theme>? extra, string? folder, Action<string> report,
+        Func<string, FileInfo[]>? listFiles = null)
     {
         _app = app;
         _extra = extra ?? new Dictionary<string, Theme>();
         Folder = folder;
         _report = report;
+        _listFiles = listFiles ?? (static path => new DirectoryInfo(path).GetFiles("*.json"));
         Reload();
     }
 
@@ -42,38 +47,50 @@ internal sealed class ThemeRegistry
     {
         if (Folder is null || now - _checkedAt < CheckEvery) return;
         _checkedAt = now;
-        if (Stamp() != _stamp) Reload();
+        if (_retryRead || Stamp() != _stamp) Reload();
     }
 
     /// <summary>A new theme of the app's own: "Default", and what the presets and parentless theme files build on.</summary>
     public void SetApp(Theme app)
     {
         _app = app;
-        Reload();
+        // Rebase the last file snapshot without waiting for the current contents
+        // of any file. Tick still picks up changes when the files are readable.
+        PublishThemes();
     }
 
     public void Reload()
+    {
+        _retryRead = false;
+        var stamp = Stamp();
+        var sources = ReadSources();
+        // Keep the last complete file set while an editor is writing. At
+        // startup, still publish the available files and retry the rest.
+        if (_retryRead && Version > 0) return;
+        _stamp = stamp;
+        _sources = sources;
+        PublishThemes();
+    }
+
+    private void PublishThemes()
     {
         var themes = new Dictionary<string, Theme>(StringComparer.OrdinalIgnoreCase) { ["Default"] = _app };
         foreach (var preset in Enum.GetValues<ThemePreset>().Where(p => p != ThemePreset.Default))
             themes[preset.ToString()] = ThemeLook.Preset(_app, preset);
         foreach (var (name, theme) in _extra) themes[name] = theme;
         var names = themes.Keys.ToList();
-
-        _stamp = Stamp();
-        foreach (var name in LoadFiles(themes)) names.Add(name);
+        names.AddRange(ApplySources(themes));
         _themes = themes;
         _names = names;
         Version++;
     }
 
-    // Files can name each other as parents, in any order: keep resolving until nothing more can be.
-    private IEnumerable<string> LoadFiles(Dictionary<string, Theme> themes)
+    private List<(string File, string Text)> ReadSources()
     {
-        if (Folder is null || !Directory.Exists(Folder)) yield break;
-        var pending = new List<(string File, string Text, ThemeJson.Header Header, System.Text.Json.Nodes.JsonObject Json)>();
-        foreach (var file in SafeFiles())
+        List<(string File, string Text)> sources = [];
+        foreach (var entry in (ListFiles() ?? []).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
+            var file = entry.FullName;
             string text;
             try
             {
@@ -83,13 +100,25 @@ internal sealed class ThemeRegistry
                     continue;
                 }
 
-                text = File.ReadAllText(file);
+                text = Persistence.FileLimits.ReadText(file, Persistence.FileLimits.ThemeBytes, "theme");
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                continue; // being written right now: the next check reads it
+                _retryRead = true;
+                continue;
             }
 
+            sources.Add((file, text));
+        }
+        return sources;
+    }
+
+    // Files can name each other as parents, in any order: keep resolving until nothing more can be.
+    private IEnumerable<string> ApplySources(Dictionary<string, Theme> themes)
+    {
+        var pending = new List<(string File, string Text, ThemeJson.Header Header, System.Text.Json.Nodes.JsonObject Json)>();
+        foreach (var (file, text) in _sources)
+        {
             var header = ThemeJson.ReadHeader(text, Path.GetFileNameWithoutExtension(file), out var json, out var problem);
             if (header is null) _report($"{Path.GetFileName(file)} {problem}");
             else pending.Add((file, text, header, json!));
@@ -128,29 +157,35 @@ internal sealed class ThemeRegistry
             _report($"{Path.GetFileName(entry.File)}: its parent \"{entry.Header.Parent}\" leads back to itself, so it was skipped");
     }
 
-    private List<string> SafeFiles()
+    private FileInfo[]? ListFiles()
     {
-        try
+        if (Folder is null) return [];
+        try { return _listFiles(Folder); }
+        catch (Exception error) when (error is DirectoryNotFoundException or FileNotFoundException)
         {
-            return Directory.GetFiles(Folder!, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            return []; // a missing folder really is empty
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return [];
+            // Directory.Exists would report false here as well. Keep the last
+            // good set until we can tell whether the folder actually changed.
+            _retryRead = true;
+            return null;
         }
     }
 
     // Every file's name, size and time: any change means reload.
     private string Stamp()
     {
-        if (Folder is null || !Directory.Exists(Folder)) return "";
+        if (ListFiles() is not { } files) return _stamp;
         try
         {
-            return string.Join("|", new DirectoryInfo(Folder).GetFiles("*.json").OrderBy(f => f.Name)
+            return string.Join("|", files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(f => $"{f.Name}:{f.Length}:{f.LastWriteTimeUtc.Ticks}"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            _retryRead = true;
             return _stamp;
         }
     }

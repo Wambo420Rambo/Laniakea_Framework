@@ -1,5 +1,6 @@
 using Laniakea.Bridge;
 using Laniakea.Builtin;
+using Laniakea.Lists;
 using Laniakea.Model;
 
 namespace Laniakea;
@@ -11,44 +12,94 @@ namespace Laniakea;
 /// </summary>
 internal sealed class GameSettings(MenuSetup setup, Action changed)
 {
-    public static bool Includes(Row? row) => row is
+    private readonly SharedRows _shared = BuildIndex(setup.Model.AllRows);
+
+    private sealed record Entry(string Name, Row Row);
+    private sealed record SharedRows(Entry[] Entries, Dictionary<Row, string> ByRow, Dictionary<string, Row> ByName, int NotSharedCount);
+
+    private static bool Includes(Row row) => row is
     {
         Store: Rows.UserStore,
         Saved: true,
         Member: { IsMethod: false, Problem: null, Persisted: true, Shared: true },
     };
 
-    // Same filter as the handshake. Do not fetch or log the values for diagnostics.
-    internal string[] Describe() => setup.Model.AllRows.Where(Includes)
-        .Select(row => $"{row.Member!.Name}  ·  {TypeNames.Friendly(row.Member.Type)}")
-        .Distinct(StringComparer.Ordinal).ToArray();
-
-    /// <summary>Every setting the game can read, once per name.</summary>
-    public IEnumerable<(string Name, object? Value)> All()
+    // Keep every unambiguous member path (even when it has a persistence alias).
+    // Only hidden members require distinct SavedAs names; a conflicting name
+    // must not accidentally select a different member for read, write or change.
+    private static SharedRows BuildIndex(IReadOnlyList<Row> rows)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in setup.Model.AllRows)
-            if (Includes(row) && seen.Add(row.Member!.Name))
-                yield return (row.Member.Name, row.Member.Get());
+        var settings = rows.Where(Includes).ToArray();
+        var counts = settings.GroupBy(row => row.Member!.Name, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var candidates = new List<Entry>();
+        foreach (var row in settings)
+        {
+            var member = row.Member!;
+            var name = counts[member.Name] == 1 ? member.Name : member.SavedName;
+            if (!LineFramer.ValidName(name) || counts[member.Name] > 1 && counts.ContainsKey(name)) continue;
+            candidates.Add(new Entry(name, row));
+        }
+        var unique = candidates.GroupBy(item => item.Name, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1).Select(group => group.First()).ToArray();
+        return new SharedRows(unique, unique.ToDictionary(item => item.Row, item => item.Name),
+            unique.ToDictionary(item => item.Name, item => item.Row, StringComparer.Ordinal), settings.Length - unique.Length);
+    }
+
+    internal int NotSharedCount => _shared.NotSharedCount;
+
+    // Same index as the handshake. Do not fetch or log values for diagnostics.
+    internal string[] Describe() => _shared.Entries
+        .Select(item => $"{item.Name}  ·  {TypeNames.Friendly(item.Row.Member!.Type)}").ToArray();
+
+    internal string? NameFor(SettingChange change) =>
+        change.Row is { Member: { } member } row && member.Name == change.Name &&
+            _shared.ByRow.TryGetValue(row, out var name) ? name : null;
+
+    internal bool TryWireValue(Row row, out string name, out object? value)
+    {
+        name = "";
+        value = null;
+        if (!_shared.ByRow.TryGetValue(row, out var wireName) || row.Member is not { TargetOrNull: not null } binding)
+            return false;
+        name = wireName;
+        if (row.Control is IListTransfer list && list.Protects(ListTransfer.Bridge))
+        {
+            if (!list.TryBridgeText(binding, out var text)) return false;
+            value = text;
+        }
+        else value = binding.Get();
+        return true;
+    }
+
+    // A resync's cursor is a stable shared-row index, even if a nested owner
+    // is absent in this part. Never evaluate already visited slots again.
+    internal IEnumerable<BridgeSetting> SlotsFrom(int first)
+    {
+        for (var index = first; index < _shared.Entries.Length; index++)
+        {
+            var entry = _shared.Entries[index];
+            yield return TryWireValue(entry.Row, out _, out var value)
+                ? new(entry.Name, value) : new(entry.Name, null, Available: false);
+        }
     }
 
     /// <summary>Menu thread: a setting the game asked to change, as text. Null when it was applied, else why not.</summary>
     public string? Put(string name, string text)
     {
-        var rows = setup.Model.RowsOf(name).Where(Includes).ToList();
-        if (rows.Count == 0) return "the menu has no setting the game can change with that name";
-        // A row the menu shows as locked (EnableIf false) is locked for the game too:
-        // otherwise the menu's own guard could be bypassed and the value change while it looks frozen.
-        if (!rows.Any(row => row.Enabled))
+        if (!_shared.ByName.TryGetValue(name, out var row))
+            return "the menu has no setting the game can change with that name";
+        var binding = row.Member!;
+        if (binding.TargetOrNull is null) return "its nested settings object is null";
+        if (!row.Enabled)
             return "it is locked in the menu right now (its EnableIf, or its section's, is false), so the game can't change it either";
-        var binding = rows[0].Member!;
+        if (row.Control is IListTransfer list && list.Protects(ListTransfer.Bridge))
+            return ListProjection.LocalOnly;
         if (!BridgeText.TryParse(binding.Type, text, out var value))
-            return $"\"{text}\" isn't {TypeNames.WithArticle(TypeNames.Friendly(binding.Type))}";
-        if (binding.Target is null) return "its nested settings object is null";
+            return $"\"{LineFramer.Preview(text)}\" isn't {TypeNames.WithArticle(TypeNames.Friendly(binding.Type))}";
         binding.Set(value);
-        foreach (var row in rows)
-            row.Control.Sanitize(row.Member!);
-        if (setup.Changes.CheckAndSettle(ChangeReason.Game, rows).Count != 0) changed();
+        row.Control.Sanitize(binding);
+        if (setup.Changes.CheckAndSettle(ChangeReason.Game, [row]).Count != 0) changed();
         return null;
     }
 }

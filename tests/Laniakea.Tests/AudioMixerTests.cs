@@ -101,7 +101,7 @@ public sealed class AudioMixerTests : IDisposable
     {
         public readonly ManualResetEventSlim Entered = new();
         public readonly ManualResetEventSlim Release = new();
-        public int Started, Disposed;
+        public int Started, Disposed, Stops;
 
         public void Start(short[] samples, int channels, int rate, float gain)
         {
@@ -112,9 +112,35 @@ public sealed class AudioMixerTests : IDisposable
 
         public void Collect() { }
 
-        public void StopAll() { }
+        public void StopAll() => Interlocked.Increment(ref Stops);
 
         public void Dispose() => Disposed++;
+    }
+
+    [Fact]
+    public void A_full_audio_queue_stays_bounded_and_still_accepts_stop_all()
+    {
+        var output = new BlockingOutput();
+        var player = new SoundPlayer { Output = output, Failed = _ => { } };
+        try
+        {
+            var path = Wav("queued", 10);
+            player.Play(path, 1f);
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            for (var i = 0; i < SoundPlayer.PendingJobLimit * 2; i++) player.Play(path, 1f);
+            player.StopAll();
+
+            output.Release.Set();
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref output.Stops) > 0, TimeSpan.FromSeconds(5)));
+            Assert.InRange(output.Started, 1, SoundPlayer.PendingJobLimit);
+        }
+        finally
+        {
+            output.Release.Set();
+            player.Close();
+            output.Entered.Dispose();
+            output.Release.Dispose();
+        }
     }
 
     private string Wav(string name, int samples)

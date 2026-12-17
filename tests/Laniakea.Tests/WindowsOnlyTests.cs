@@ -27,8 +27,8 @@ public sealed class WindowsOnlyTests
         Assert.DoesNotContain("Laniakea", window.ClassName);
         Assert.DoesNotContain("laniakea-test", window.ClassName);
         Assert.NotEqual(0, DesktopProbe.GetWindowLongPtr(window.Handle, -20).ToInt64() & 0x80); // WS_EX_TOOLWINDOW: out of Alt+Tab
-        Assert.True(windows.TryGetClientArea(window.Handle, out var area, out var minimized));
-        Assert.False(minimized);
+        Assert.True(windows.TryGetClientArea(window.Handle, out var area, out var visibility));
+        Assert.Equal(WindowVisibility.Visible, visibility);
         Assert.Equal(new Rect(120, 80, 640, 360), area);
         Assert.Equal(Environment.ProcessId, windows.ProcessOf(window.Handle));
     }

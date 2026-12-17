@@ -5,11 +5,11 @@ namespace Laniakea.Lists;
 // Drawing one item's own rows with the normal row renderer.
 internal sealed partial class ListControl<T>
 {
-    IReadOnlyList<ListEntry> IListItemSource.ForSearch(Model.MemberBinding member)
+    IReadOnlyList<ListEntry> IListItemSource.ForSearch(Model.Row owner)
     {
-        var items = member.Get<List<T>>();
+        var items = owner.Member!.Get<List<T>>();
         // A search must not repair or mutate the user's collection.
-        if (!TrySyncForSearch(items)) return [];
+        if (!TrySyncForSearch(items, owner)) return [];
         return _entries;
     }
 
@@ -18,10 +18,14 @@ internal sealed partial class ListControl<T>
 
     // Search can jump to an entry on a page which has never been drawn.
     // Use the newly expanded layout for both the scroll limit and the target.
-    public float Reveal(Model.Row target, Theme theme)
+    public float Reveal(Model.Row target, Theme theme) => MeasureReveal(target, theme) ?? 0f;
+
+    float? IListItemSource.MeasureReveal(Model.Row target, Theme theme) => MeasureReveal(target, theme);
+
+    private float? MeasureReveal(Model.Row target, Theme theme)
     {
-        var offset = 0f;
-        var y = theme.RowHeight;
+        float? offset = null;
+        var y = _entries.Count == 0 ? theme.RowHeight * 1.8f : theme.RowHeight;
         foreach (var entry in _entries)
         {
             y += theme.RowHeight;
@@ -29,14 +33,20 @@ internal sealed partial class ListControl<T>
             foreach (var row in entry.Rows)
             {
                 if (!row.Visible) continue;
-                if (row == target) offset = y;
-                y += row.Control.Height(theme) + theme.RowGap;
+                if (ReferenceEquals(row, target))
+                {
+                    offset = y;
+                    _highlight = row;
+                    _until = Environment.TickCount64 + 1600;
+                }
+                // Calculate each open nested list's height even before its first draw.
+                if (row.Control is IListItemSource nested && nested.MeasureReveal(target, theme) is { } inside)
+                    offset = y + inside;
+                y += row.Control.LayoutHeight(theme, row.Label) + theme.RowGap;
             }
             y += 4f;
         }
         _height = y;
-        _highlight = target;
-        _until = Environment.TickCount64 + 1600;
         return offset;
     }
 
@@ -51,7 +61,7 @@ internal sealed partial class ListControl<T>
         {
             var row = entry.Rows[k];
             if (!row.Visible) continue;
-            var height = row.Control.Height(theme);
+            var height = row.Control.LayoutHeight(theme, row.Label);
             var area = new Rect(bounds.X + theme.ListIndent, y, bounds.W - theme.ListIndent, height);
             if (row == _highlight && Environment.TickCount64 < _until)
                 context.Painter.Fill(area, Painter.WithAlpha(theme.Accent, 0.18f), theme.FrameRadius);

@@ -53,6 +53,10 @@ Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
 | `LogFile` | `null` | A file lines are queued for writing to. Writes are best effort. At 10 MiB the next append rotates it to a single `.1` backup. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
 | `LogSize` | `500` | Lines kept in memory, clamped to 10–100,000. |
 
+**Unreleased:** The in-memory log also has a 4 MiB estimated data limit. The
+file queue keeps at most 512 pending lines or 1 MiB. When writes cannot keep
+up, the file records how many lines it skipped once the queue drains.
+
 ## What Laniakea UI writes
 
 - With a [bridge](../bridge/overview.mdx) open: the game connecting and

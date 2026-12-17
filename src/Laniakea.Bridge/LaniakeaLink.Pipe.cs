@@ -17,7 +17,7 @@ public sealed partial class LaniakeaLink
         {
             try
             {
-                using var pipe = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                using var pipe = OpenPipe();
                 _current = pipe;
                 if (_stop.IsCancellationRequested) return;
                 try
@@ -50,7 +50,12 @@ public sealed partial class LaniakeaLink
                     throw;
                 }
 
-                Talk(pipe);
+                if (IsOwnServer(pipe)) Talk(pipe);
+                else
+                {
+                    _problem = "The menu bridge owner could not be verified. Start the menu under the same Windows account as the game.";
+                    Warn("connect:owner", _problem);
+                }
             }
             catch (InvalidDataException error)
             {

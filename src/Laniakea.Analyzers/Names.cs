@@ -22,11 +22,22 @@ internal static class Names
     public static (DiagnosticDescriptor Rule, object[] Arguments)? OnChange(INamedTypeSymbol owner, string name, ITypeSymbol? valueType, LaniakeaTypes types)
     {
         var fits = All(owner).OfType<IMethodSymbol>().Any(method =>
-            method.Name == name && method.MethodKind == MethodKind.Ordinary && !method.IsStatic
+            method.Name == name && !method.IsStatic && Callable(method)
             && (method.Parameters.Length == 0
                 || (method.Parameters.Length == 1 && valueType is not null && types.Fits(valueType, method.Parameters[0].Type))));
         return fits ? null : (Rules.OnChange, [name, owner.Name, valueType?.ToDisplayString() ?? "object"]);
     }
+
+    // The generator and diagnostics must agree about which methods can receive
+    // an ordinary argument and return a value through the generated delegate.
+    internal static bool Callable(IMethodSymbol method) =>
+        method.MethodKind == MethodKind.Ordinary && !method.IsGenericMethod
+        && !method.ReturnsByRef && !method.ReturnsByRefReadonly
+        && !Unsupported(method.ReturnType) && method.Parameters.Length <= 1
+        && method.Parameters.All(p => p.RefKind == RefKind.None && !Unsupported(p.Type));
+
+    private static bool Unsupported(ITypeSymbol type) =>
+        type.IsRefLikeType || type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer;
 
     public static (DiagnosticDescriptor Rule, object[] Arguments)? OptionsOf(INamedTypeSymbol owner, string name, LaniakeaTypes types)
     {
@@ -42,7 +53,7 @@ internal static class Names
         {
             IPropertySymbol property => property.GetMethod is not null && types.Fits(property.Type, types.Strings),
             IFieldSymbol field => types.Fits(field.Type, types.Strings),
-            IMethodSymbol method => method.MethodKind == MethodKind.Ordinary && method.Parameters.Length == 0 && types.Fits(method.ReturnType, types.Strings),
+            IMethodSymbol method => Callable(method) && method.Parameters.Length == 0 && types.Fits(method.ReturnType, types.Strings),
             _ => false,
         });
         return gives ? null : (Rules.ItemsFrom, [name, owner.Name]);

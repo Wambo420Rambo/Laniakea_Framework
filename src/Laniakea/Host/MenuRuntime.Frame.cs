@@ -16,7 +16,7 @@ internal sealed partial class MenuRuntime
     /// </summary>
     public void Frame(bool keyboardPolicyCaptured = false)
     {
-        if (Error is not null) return;
+        if (_shutdown || Error is not null) return;
         Context.MakeCurrent();
         if (!keyboardPolicyCaptured) Context.CaptureKeyboardNavigation();
         try
@@ -32,17 +32,8 @@ internal sealed partial class MenuRuntime
         }
     }
 
-    private bool _started;
-
     private void RenderFrame()
     {
-        // Inside a frame the ImGui context surely exists (it may not yet in PostInitialized).
-        if (!_started)
-        {
-            DisableIniFile();
-            _started = true;
-        }
-
         // The panic key works at all times: menu hidden, unfocused, mid-capture.
         // The one exception: a panic key that is also a typing key (a letter,
         // a digit, Space; Delete and Backspace are refused by Validate) types
@@ -57,6 +48,7 @@ internal sealed partial class MenuRuntime
 
         // While a keybind is capturing or the search field is being typed in, the menu key is a key like any other.
         UpdateTarget();
+        if (_shutdown) return;
         if (_menuKey.Pressed(Context.FrameKeyDown(_options.MenuKey)) && _keysLive && !_interaction.Capturing && !_interaction.Typing)
             Menu.Toggle();
 
@@ -70,10 +62,15 @@ internal sealed partial class MenuRuntime
         SyncListRows();
         TickBinds();
         TickHotkeys();
+        if (_shutdown) return;
         TickConfigKeys();
+        if (_shutdown) return;
 
         if (!Fonts.Ready)
         {
+            // An attached host can reject the startup request while its own
+            // atlas rebuild is pending. Do not retry an already accepted one.
+            if (!_initialFontsRequested) RequestInitialFonts();
             _changes.RefreshSnapshot();
             return;
         }
@@ -88,15 +85,22 @@ internal sealed partial class MenuRuntime
         _times.BeginDraw();
         DrawUser(new DrawContext(new Painter(ImGui.GetBackgroundDrawList()), theme, TargetArea()));
         _times.EndDraw();
+        if (_shutdown) return;
         var open = Menu.Visible;
         _interaction.BeginFrame(); // panels, the menu and dialogs share one popup and one text focus
-        if (_pages?.Watermark ?? _options.Watermark)
-            _panels.DrawWatermark(open, _options.Title, (_pages?.WatermarkSize ?? 100) / 100f, _watermarkText, _pages?.FrameTimes == true ? _times : null);
-        _panels.Draw(open);
+        try
+        {
+            if (_pages?.Watermark ?? _options.Watermark)
+                _panels.DrawWatermark(open, _options.Title, (_pages?.WatermarkSize ?? 100) / 100f, _watermarkText, _pages?.FrameTimes == true ? _times : null);
+            _panels.Draw(open, _drawingStopped);
+            if (_shutdown) return;
 
-        Menu.Draw();
-        _panels.DrawNotices(open);
-        _interaction.EndFrame();
+            Menu.Draw();
+            if (_shutdown) return;
+            _panels.DrawNotices(open);
+        }
+        finally { _interaction.EndFrame(); }
+        if (_shutdown) return;
 
         ReportEdits();
         UndoAndReset();

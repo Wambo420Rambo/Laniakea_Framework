@@ -19,8 +19,8 @@ as cheap.
 
 The repository also ships `tools/Laniakea.Benchmarks`: it measures the hidden,
 open and 1,000-row menus, both custom sample menus (Astra and Wayfinder),
-headless and on a real overlay, plus bridge latency and throughput. Current
-numbers and the test setup are in the
+headless and on a real overlay, plus Bridge latency and offered rates. The
+recorded numbers (with date and test setup) are in the
 [README](https://github.com/Wambo420Rambo/Laniakea_Framework#performance);
 the full run is in
 [PERFORMANCE.md](https://github.com/Wambo420Rambo/Laniakea_Framework/blob/main/PERFORMANCE.md).
@@ -29,10 +29,13 @@ the full run is in
 
 | Need | Do | Cost |
 |---|---|---|
-| One `bool`, number, enum or `Key` | Read the field: `settings.Esp` | A field read, from any thread. |
-| A larger value (`Vector4`, `Bind`, list) | Copy it into a local once per use | One copy. |
-| Several values that must belong together | `menu.Snapshot()` | A full copy when something changed; the same object again until then. |
+| One `bool`, `int`, `float` or `Key` | Read the field when the latest value is sufficient, for example `settings.Esp`. | An individual field read, not a frame boundary. |
+| Larger values (`Vector4`, `Bind`), collections, or several values that must agree | Read `menu.Snapshot()` and treat it as read-only. | A frame snapshot is refreshed when something changed and reused until then. |
 | Whether anything changed | Compare `menu.Version` with the last one you saw | One read. |
+
+Assigning a larger live field to a local does not make the read atomic. A local
+list variable would still point at the same mutable list. See
+[Threads](./menu-app.mdx#threads) for the full rules.
 
 ## Changing settings from a loop
 
@@ -164,8 +167,25 @@ What still needs the fallback:
 | A saved class using `System.Text.Json` attributes other than `[JsonIgnore]` and `[JsonPropertyName]` (for example `[JsonInclude]`, `[JsonConverter]`, `[JsonConstructor]`), or with more than one public constructor and none without parameters. | Drop the attribute, or give the class a public parameterless constructor. |
 | A saved value of another type (for example `Queue<T>`, a tuple, a struct of your own). | Use one of the types above, or override `ToJson` and `FromJson` in your control. |
 
+**Unreleased:** When a settings class derives from a type in another
+assembly, build that assembly with the generator as well if a base-class
+setting uses a private `OnChange` method. The menu can use generated callbacks
+from the base assembly; normal builds can fall back to reflection. In a
+trimmed build, an inaccessible callback without a generated descriptor fails
+at startup. Use an accessible `protected` callback, or generate the base
+assembly's descriptor. Custom attributes with argument types the generator
+cannot name also need the reflection fallback.
+
 Open the menu in the published app once and check that a changed setting
 survives a restart.
+
+## Reloading plugins
+
+If a host and an in-process plugin share the framework assembly, unloading the
+plugin's collectible `AssemblyLoadContext` is not supported. Generated shapes
+and JSON metadata can retain types for the life of that assembly. For a
+separate menu, restart the companion process independently; a Bridge-only game
+plugin should call `link.Dispose()` on unload.
 
 ## See also
 

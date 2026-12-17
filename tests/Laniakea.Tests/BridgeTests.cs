@@ -585,7 +585,7 @@ public sealed class BridgeTests : IDisposable
         Assert.Contains("Aim.Fov  ·  float", fields);
         Assert.DoesNotContain(fields, field => field.Contains("Draft") || field.Contains("Hidden"));
         Assert.DoesNotContain(fields, field => field.Contains(app.Settings.Name));
-        Assert.Equal(new GameSettings(app.Setup, () => { }).All().Select(item => item.Name),
+        Assert.Equal(new GameSettings(app.Setup, () => { }).SlotsFrom(0).Where(item => item.Available).Select(item => item.Name),
             fields.Select(field => field.Split("  ·  ")[0]));
     }
 

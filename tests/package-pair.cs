@@ -1,16 +1,14 @@
 using ImGuiNET;
 using Laniakea;
-using Laniakea.Bridge;
 using System.Diagnostics;
 using System.Numerics;
 
-// Compiled into a temporary copy of the template by package-smoke.ps1. Both sides
-// come from the checked feed, not ProjectReferences or duplicated wire constants.
+// Runs against the independently restored PackageGame.exe in the sibling game folder.
+// This is a real two-process named pipe test, without opening a desktop window.
 internal static class PackagePair
 {
     internal static int Run<T>(LaniakeaApp<T> menu, Func<bool> enabled) where T : class
     {
-        const string setting = "Enabled"; // generated template's toggle
         var context = ImGui.CreateContext();
         try
         {
@@ -19,41 +17,51 @@ internal static class PackagePair
             io.DeltaTime = 1f / 60;
             var backend = new PackageFrame();
             var frame = menu.Attach(backend);
+            var initial = enabled();
 
             var pipe = $"package-smoke-{Guid.NewGuid():N}";
-            var bridge = menu.OpenBridge(pipe);
-            using var link = LaniakeaLink.Connect(pipe);
-            PumpUntil(() => link.Connected, "Bridge did not reach ready");
-
-            var initial = enabled();
-            if (link.Get(setting, !initial) != initial)
-                throw new InvalidOperationException("The initial menu setting did not reach the game-side package.");
-
-            link.Set(setting, !initial);
-            PumpUntil(() => enabled() != initial && link.Get(setting, initial) != initial,
-                "The game-side change did not reach the menu and return over Bridge");
-            return 0;
-
-            void PumpUntil(Func<bool> done, string failure)
+            using var bridge = menu.OpenBridge(pipe);
+            bridge.CloseWhenGameExits = false;
+            var start = new ProcessStartInfo(Path.GetFullPath("../game/PackageGame.exe", AppContext.BaseDirectory))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+            };
+            start.ArgumentList.Add(pipe);
+            start.ArgumentList.Add(initial.ToString());
+            using var child = Process.Start(start) ?? throw new InvalidOperationException("Could not start the packaged game process.");
+            try
             {
                 var timer = Stopwatch.StartNew();
-                do
+                while (!child.HasExited && timer.Elapsed < TimeSpan.FromSeconds(22))
                 {
                     backend.ApplyFonts();
                     ImGui.NewFrame();
                     frame.Draw();
                     ImGui.Render();
-                    link.Poll();
-
+#if LANIAKEA_HAS_COMPLETE_FRAME
+                    frame.CompleteFrame(); // This headless host discards the draw data.
+#endif
                     if (menu.Error is { } menuError)
-                        throw new InvalidOperationException($"Menu failed: {menuError}");
-                    if (link.Problem is { } problem)
-                        throw new InvalidOperationException($"{failure}: {problem}");
-                    if (done()) return;
+                        throw new InvalidOperationException("Menu failed in the packaged process test.", menuError);
                     Thread.Sleep(10);
-                } while (timer.Elapsed < TimeSpan.FromSeconds(8));
+                }
 
-                throw new TimeoutException($"{failure}. Menu connected: {bridge.Connected}.");
+                if (!child.HasExited) throw new TimeoutException("The packaged game process never completed.");
+                if (child.ExitCode != 0)
+                    throw new InvalidOperationException($"Packaged game failed with code {child.ExitCode}: {child.StandardError.ReadToEnd()}");
+                if (enabled() == initial)
+                    throw new InvalidOperationException("The change from the other process never reached the menu.");
+                return 0;
+            }
+            finally
+            {
+                if (!child.HasExited)
+                {
+                    child.Kill(entireProcessTree: true);
+                    child.WaitForExit(2000);
+                }
             }
         }
         catch (Exception error)

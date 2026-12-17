@@ -5,6 +5,30 @@ package. Newest first.
 
 ## Unreleased
 
+### Audit hardening
+
+- Retire the settings writer before a closed menu releases its ownership. Late
+  edits to that closed instance remain local. Preserve the selected on-disk
+  config identity, explicit saved nulls and recover gracefully from invalid JSON.
+- Keep host-owned ImGui state intact, retry initial fonts and finish attached
+  frames safely before releasing textures referenced by their draw data.
+- Reject recursive list schemas with a diagnostic; keep undo snapshots in the
+  control's codec and disambiguate UI/Bridge identities for hidden members.
+- Find rows in unopened nested `[ListOf]` editors and reveal their owning
+  items on selection. Shared item edits, Undo and Redo send the outer list
+  to the connected game.
+- Honor `[NotShared]` and `[NotSaved]` inside list items, and prevent imports
+  or game requests from overwriting protected lists with mismatched items.
+- When following a process by name, ID or Bridge, follow a replacement visible
+  window of that process if the tracked window becomes hidden. A minimised
+  window waits for restore; a fixed `TargetWindow` stays fixed.
+- Align generated JSON and callbacks with supported inheritance and attribute
+  visibility; fix callback selection across referenced assemblies.
+- Bound Bridge, file-log and audio backlogs, and keep queued callbacks scoped
+  to their peer. The wire protocol version is unchanged.
+- Verify exact package bytes from isolated feeds, a separate process Bridge
+  round trip and the extracted ZIP; correct package and integration docs.
+
 - Runtime `Translate`, `NotificationCorner`, `Theme` and `Pages` changes wait
   for the final save when they arrive late, like late `Set` calls.
 - Translation callbacks run outside the translation cache lock, and a result
@@ -23,7 +47,7 @@ package. Newest first.
 - Recovery idle frames no longer inflate the next frame's delta time.
 - A picture picker that throws reports the error instead of crashing its
   background thread.
-- `global.json` stays on .NET 10 (Dependabot ignores major SDK bumps), and the
+- `global.json` stays on .NET 10, and the
   documentation matches the measured allocation numbers, `link.Problem`, the
   two value codecs, the source-build SDK and the overlay loop order.
 

@@ -32,6 +32,7 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     private bool _readOnly;
     private bool _initialized;
     private bool _hasFile;
+    private bool _retired;
 
     internal void EnsureInitialSave(long now)
     {
@@ -101,7 +102,7 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// <summary>A setting changed: save soon.</summary>
     public void MarkChanged(long now)
     {
-        if (!AutoSave || _readOnly) return;
+        if (!AutoSave || _readOnly || _retired) return;
         _firstEdit ??= now;
         _changedAt = now;
     }
@@ -120,7 +121,7 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// </summary>
     public void Tick(long now)
     {
-        if (_readOnly) return;
+        if (_readOnly || _retired) return;
         if (_writer.TakeFailure() is not null && _changedAt is null)
             _changedAt = _queuedAt + RetryMilliseconds - DebounceMilliseconds;
         if (_changedAt is not { } at || (now - at < DebounceMilliseconds &&
@@ -143,34 +144,15 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
 
     private long _queuedAt;
 
-    /// <summary>Waits for background writes to finish (for tests and close).</summary>
-    internal bool WaitForWrites() => _writer.Flush(CloseWait);
-
-    /// <summary>On close: waits for a write in progress, then saves anything still waiting, on this thread.</summary>
-    public void Flush()
-    {
-        if (_readOnly) return;
-        var finished = _writer.Flush(CloseWait);
-        // Stop can skip the frame that would report edits, and Closing can edit too.
-        if (Values.TakeChanged()) MarkChanged(Environment.TickCount64);
-        if (_changedAt is not null || _writer.TakeFailure() is not null)
-            Save();
-        else if (!finished)
-        {
-            _pendingSave = null;
-            _problem = "The final save is still pending.";
-        }
-    }
-
     /// <summary>
     /// Writes the file now, in the same worker queue as background saves, so
     /// older text can never land after it. False if it couldn't be written in
-    /// time (see <see cref="Problem"/>); a timed-out write stays queued.
+    /// time (see <see cref="Problem"/>); a timed-out write stays queued until retirement.
     /// </summary>
     public bool Save()
     {
         _firstEdit = _changedAt = null;
-        if (_readOnly) return false;
+        if (_readOnly || _retired) return false;
         if (Path is null) return true;
 
         try
