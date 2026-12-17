@@ -47,7 +47,7 @@ package. Newest first.
 - Recovery idle frames no longer inflate the next frame's delta time.
 - A picture picker that throws reports the error instead of crashing its
   background thread.
-- `global.json` stays on .NET 10 (Dependabot ignores major SDK bumps), and the
+- `global.json` stays on .NET 10, and the
   documentation matches the measured allocation numbers, `link.Problem`, the
   two value codecs, the source-build SDK and the overlay loop order.
 

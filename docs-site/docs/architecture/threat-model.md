@@ -60,10 +60,9 @@ for the limits and the same-account trust boundary.
 
 ## Supply chain
 
-- Dependabot keeps NuGet packages, the docs site's npm packages, the .NET SDK
-  within .NET 10 and GitHub Actions current (`.github/dependabot.yml`).
-- Workflow actions are pinned to their full commit SHA and updated weekly by
-  Dependabot (`.github/workflows/`).
+- Dependency updates are reviewed manually. This includes NuGet packages, the
+  docs site's npm packages, the .NET 10 SDK and GitHub Actions.
+- Workflow actions are pinned to their full commit SHA (`.github/workflows/`).
 - Release packages are pushed with NuGet Trusted Publishing (no stored API key)
   and get a GitHub build-provenance attestation, which can be checked with
   `gh attestation verify <file> --repo Wambo420Rambo/Laniakea_Framework`.
