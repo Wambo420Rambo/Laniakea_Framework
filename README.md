@@ -50,7 +50,7 @@ The previews show sample runs.
 Start with the template (.NET 10 SDK on Windows):
 
 ```powershell
-dotnet new install Laniakea.Templates@1.4.0
+dotnet new install Laniakea.Templates
 dotnet new laniakea -n MyMod
 cd MyMod
 dotnet run
@@ -59,17 +59,17 @@ dotnet run
 For an existing `net10.0-windows` menu or host project:
 
 ```powershell
-dotnet add package Laniakea --version 1.4.0
+dotnet add package Laniakea
 ```
 
 Only if a **separate** menu needs to talk to the game, add the companion
 package to the **game plugin** project:
 
 ```powershell
-dotnet add package Laniakea.Bridge --version 1.4.0
+dotnet add package Laniakea.Bridge
 ```
 
-See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for source builds and offline use.
+See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for the current stable version pins, source builds and offline ZIP instructions. When using the Bridge, use matching versions for the menu and game plugin.
 
 ## Quick start
 
