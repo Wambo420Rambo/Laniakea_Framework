@@ -77,6 +77,7 @@ namespace Laniakea.Bridge
         {
             value = null;
             if (text.Length == 0) return false;
+            var unsigned = Enum.GetUnderlyingType(type) == typeof(ulong);
             var names = Enum.GetNames(type);
             var values = Enum.GetValues(type);
             ulong bits = 0;
@@ -86,8 +87,16 @@ namespace Laniakea.Bridge
                 if (part.Length == 0) return false;
                 if (part[0] is >= '0' and <= '9' or '-' or '+')
                 {
-                    if (!long.TryParse(part, Integer, Invariant, out var number)) return false;
-                    bits |= unchecked((ulong)number);
+                    if (unsigned)
+                    {
+                        if (!ulong.TryParse(part, Integer, Invariant, out var number)) return false;
+                        bits |= number;
+                    }
+                    else
+                    {
+                        if (!long.TryParse(part, Integer, Invariant, out var number)) return false;
+                        bits |= unchecked((ulong)number);
+                    }
                     continue;
                 }
 
@@ -95,14 +104,17 @@ namespace Laniakea.Bridge
                 for (var i = 0; i < names.Length && !found; i++)
                 {
                     if (!string.Equals(names[i], part, StringComparison.OrdinalIgnoreCase)) continue;
-                    bits |= unchecked((ulong)Convert.ToInt64(values.GetValue(i), Invariant));
+                    var rawValue = values.GetValue(i)!;
+                    bits |= unsigned
+                        ? Convert.ToUInt64(rawValue, Invariant)
+                        : unchecked((ulong)Convert.ToInt64(rawValue, Invariant));
                     found = true;
                 }
 
                 if (!found) return false;
             }
 
-            value = Enum.ToObject(type, unchecked((long)bits));
+            value = unsigned ? Enum.ToObject(type, bits) : Enum.ToObject(type, unchecked((long)bits));
             return true;
         }
 

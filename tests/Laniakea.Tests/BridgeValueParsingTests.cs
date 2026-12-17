@@ -11,6 +11,11 @@ public sealed class BridgeValueParsingTests
     [Flags]
     public enum Parts { None = 0, Head = 1, Body = 2, Legs = 4 }
 
+    public enum Big : ulong { None = 0, Bit = 1UL << 63, High = ulong.MaxValue }
+
+    [Flags]
+    public enum BigFlags : ulong { None = 0, Low = 1, HighBit = 1UL << 63 }
+
     [Theory]
     [InlineData("42", 42)]
     [InlineData(" 42 ", 42)]
@@ -48,6 +53,21 @@ public sealed class BridgeValueParsingTests
     {
         Assert.True(Values.TryParse("Head, legs", out Parts parts));
         Assert.Equal(Parts.Head | Parts.Legs, parts);
+    }
+
+    [Fact]
+    public void Ulong_enums_parse_names_and_numbers_above_long_max_without_throwing()
+    {
+        Assert.True(Values.TryParse("High", out Big high));
+        Assert.Equal(Big.High, high);
+        Assert.True(Values.TryParse("9223372036854775808", out Big bit));
+        Assert.Equal(Big.Bit, bit);
+        Assert.True(Values.TryParse("18446744073709551615", out Big all));
+        Assert.Equal(Big.High, all);
+        Assert.True(Values.TryParse("Low, HighBit", out BigFlags flags));
+        Assert.Equal(BigFlags.Low | BigFlags.HighBit, flags);
+        Assert.False(Values.TryParse("-1", out Big _));
+        Assert.False(Values.TryParse("Missing", out Big _));
     }
 
     [Fact]

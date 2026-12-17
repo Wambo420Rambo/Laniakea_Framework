@@ -55,15 +55,17 @@ public sealed partial class LaniakeaLink
     {
         string text;
         int version;
+        SettingEntry entry;
         lock (_gate)
         {
             if (_readySession is null) return fallback;
-            if (!_values.TryGetValue(name, out var entry))
+            if (!_values.TryGetValue(name, out var found))
             {
                 ReportMissing(name, "Get");
                 return fallback;
             }
 
+            entry = found;
             if (entry.CachedType == typeof(T)) return entry.CachedOk ? (T)entry.Cached! : fallback;
             (text, version) = (entry.Text, entry.Version);
         }
@@ -73,7 +75,8 @@ public sealed partial class LaniakeaLink
         {
             lock (_gate)
             {
-                if (_values.TryGetValue(name, out var entry) && entry.Version == version)
+                // Same entry, not just the same version: a reconnect starts again at 0.
+                if (_values.TryGetValue(name, out var current) && ReferenceEquals(current, entry) && entry.Version == version)
                     (entry.CachedType, entry.Cached, entry.CachedOk) = (typeof(T), ok ? value : null, ok);
             }
         }

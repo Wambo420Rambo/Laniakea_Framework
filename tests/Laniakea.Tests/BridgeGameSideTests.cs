@@ -93,6 +93,22 @@ public sealed class BridgeGameSideTests : IDisposable
     }
 
     [Fact]
+    public void Get_follows_a_reconnected_menu()
+    {
+        var (menu, link) = Connected(("Fov", "90"));
+        Assert.Equal(90f, link.Get("Fov", 0f));
+
+        menu.Dispose();
+        Until(() => !link.Connected, link);
+        Assert.Equal(0f, link.Get("Fov", 0f));
+
+        var next = new FakeMenu(_name, ("Fov", "110"));
+        _cleanup.Add(next);
+        Until(() => link.Connected, link);
+        Assert.Equal(110f, link.Get("Fov", 0f));
+    }
+
+    [Fact]
     public void A_value_that_does_not_convert_is_reported_once_and_then_costs_nothing()
     {
         var (_, link) = Connected(("Fov", "wide"));
