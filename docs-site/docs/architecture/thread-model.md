@@ -20,11 +20,13 @@ threads, what each one owns, and the tests that check each rule.
 | `sound` | The first sound | The audio device and decoded sounds | Its own queue |
 | `picture dialog` | Picking a picture | The Windows file dialog | Posts the result back to `render` |
 
-Your code may call `menu.Set`, `menu.Setting(...).Set` and `menu.Value` from any
-thread. A change is queued for `render` and runs between two frames, so it never
-races a user edit. A keyed change (`Set(s => s.Fov, v)`, `Set("Fov", v)`,
+Your code may call `menu.Set` and `menu.Setting(...).Set` from any thread. A
+change is queued for `render` and runs between two frames, so it never races a
+user edit. A keyed change (`Set(s => s.Fov, v)`, `Set("Fov", v)`,
 `Setting(...).Set(v)`) keeps one waiting change per setting: a newer value
 replaces the waiting one. `Set(s => ...)` queues every call.
+`menu.Setting(...).Value` reads the live member with the same thread rules as
+reading the field directly; use `menu.Snapshot()` for related values.
 
 **Tests:** `LatestChangeTests`, `LifecycleTests`, `BackgroundWriterTests`,
 `BridgeRobustnessTests`.
@@ -51,13 +53,17 @@ states against the table and makes each allowed move through the real calls.
 
 ### Lock order
 
-Take locks only in this order. Never call user code while holding one.
+Take locks only in this order. User callbacks run without a lock, except the
+late `Set` path: after the shutdown drain, its callback runs under `LateGate`
+so it cannot overlap the final save.
 
 1. `AppLifecycle.LateGate`: held by the closing app while it writes the final
    save, and by a late change while it applies and saves.
 2. `AppLifecycle._queueGate`: the work queue and the lifecycle state.
 3. `LaniakeaApp._pendingGate`: the waiting keyed changes. It is taken alone,
    never with the two above.
+4. `LaniakeaContext._translated`: the translation cache and current translator.
+   The user translator runs outside it.
 
 ## Game process (Laniakea.Bridge)
 

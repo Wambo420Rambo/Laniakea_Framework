@@ -3,6 +3,23 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## Unreleased
+
+- Runtime `Translate`, `NotificationCorner`, `Theme` and `Pages` changes wait
+  for the final save when they arrive late, like late `Set` calls.
+- Translation callbacks run outside the translation cache lock, and a result
+  from the old translator is not cached after a translator change.
+- Closing a running menu waits for the sound thread and audio device shutdown
+  before `Closed` completes.
+- The game side caps distinct setting, warning and missing-setting names per
+  connection at 10,000, matching the menu side.
+- Recovery idle frames no longer inflate the next frame's delta time.
+- A picture picker that throws reports the error instead of crashing its
+  background thread.
+- `global.json` stays on .NET 10 (Dependabot ignores major SDK bumps), and the
+  documentation matches the measured allocation numbers, `link.Problem`, the
+  two value codecs, the source-build SDK and the overlay loop order.
+
 ## 1.4.0 - 2026-12-17
 
 Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,

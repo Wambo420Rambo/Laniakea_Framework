@@ -7,11 +7,15 @@ description: What Laniakea UI costs per frame, and the fast way to read and chan
 
 <p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Api/Setting.cs</code>, <code>src/Laniakea/Api/Shared.cs</code>, <code>src/Laniakea/Api/Saved.cs</code></p>
 
-The menu is built to cost nothing you can measure while a game runs. A
-hidden menu and an open menu **allocate nothing per frame** once warmed up,
-and a code page allocates nothing either; tests fail if a change adds
-per-frame garbage (`PerformanceTests`, `CodePageTests`). This page lists the
-patterns that keep *your* side of it just as cheap.
+The framework is built to add as little work as possible while a game runs. In
+the headless test app, the framework's own drawing and the test code page
+**allocate nothing per frame** once warmed up, and the tests fail if framework
+code adds per-frame garbage (`PerformanceTests`, `CodePageTests`). Application
+code can still allocate: the sample menu's `Overlay` page allocates about
+40 B/frame for its `Uptime` label (the test allows up to 64 B/frame there), and
+the custom Astra and Wayfinder sample pages allocate 416-1472 B/frame in their
+own drawing code. This page lists the patterns that keep *your* side of it just
+as cheap.
 
 The repository also ships `tools/Laniakea.Benchmarks`: it measures the hidden,
 open and 1,000-row menus, both custom sample menus (Astra and Wayfinder),

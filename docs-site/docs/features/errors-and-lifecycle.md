@@ -37,8 +37,9 @@ flowchart LR
 | Closed | Sounds stop and the sound thread ends; `Closed` completes. `Run` returns `0`, or `1` after an error. |
 
 A `Set` that arrives after the final save waits for it, then is applied and
-saved on its own thread. The second app in the same process can start once
-`Closed` has completed.
+saved on its own thread. A late `Translate`, `NotificationCorner`, `Theme` or
+`Pages` change waits for the final save in the same way. The second app in the
+same process can start once `Closed` has completed.
 
 An exception in one event listener is reported and later
 listeners still run. A failing button listener suppresses the local button

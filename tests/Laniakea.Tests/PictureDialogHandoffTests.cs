@@ -35,4 +35,19 @@ public sealed class PictureDialogHandoffTests
         PictureDialog.Open(state, "avatar", run => run(), () => "photo.png");
         Assert.Equal("photo.png", state.Picked);
     }
+
+    [Fact]
+    public void A_picker_that_throws_marks_the_dialog_done_and_reports_the_error()
+    {
+        var errors = new List<Exception>();
+        var state = new PictureDialog.State { Failed = errors.Add };
+        Action? worker = null;
+        PictureDialog.Open(state, "avatar", run => worker = run,
+            () => throw new InvalidOperationException("picker failed"));
+
+        Assert.IsType<Action>(worker)();
+        Assert.True(state.Done);
+        Assert.Null(state.Picked);
+        Assert.IsType<InvalidOperationException>(Assert.Single(errors));
+    }
 }

@@ -13,7 +13,7 @@ description: The overlay frame loop, the order of work in each Laniakea UI frame
 flowchart TB
     subgraph prep["Before the frame"]
         direction LR
-        A["1 · Read input<br/>window messages, keys, mouse"] --> B["2 · Recover the device<br/>rebuild a lost DX11 device"] --> C["3 · Apply fonts"] --> D["4 · Follow the game<br/>place the overlay"]
+        A["1 · Read input<br/>window messages, keys, mouse"] --> B["2 · Follow the game<br/>place the overlay"] --> C["3 · Recover the device<br/>rebuild a lost DX11 device"] --> D["4 · Apply fonts"]
     end
     subgraph frame["The frame"]
         direction LR
@@ -158,7 +158,8 @@ frame.Draw();
 ```
 
 Your program owns the window, size and input. Laniakea UI asks you to stop through
-`ILaniakeaBackend.Close()`; `menu.Closed` completes after the final save.
+`ILaniakeaBackend.Close()`; `menu.Closed` completes after the final save and sound
+shutdown.
 Return your window's monitor scaling from `ILaniakeaBackend.DpiScale` (it has a
 default of `1`) so the menu grows on a monitor set above 100 %. With
 `Attach`, an error that closes the menu shows no message box unless

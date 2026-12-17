@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using Laniakea.Bridge;
 using Laniakea.Tests.Shared;
 
@@ -164,7 +166,44 @@ public sealed class BridgeGameSideTests : IDisposable
         // The boxed number, its text, the fields and the line: no builders, no warning keys.
         var bytes = Allocated(100, () => link.Publish("Enemies", ++count));
         Assert.True(bytes / 100 <= 256, $"{bytes / 100} bytes per Publish");
-        Assert.True(menu.Heard.TryTake(out var line, 5000));
+        Assert.True(menu.Heard.TryTake(out var line, 5000, TestContext.Current.CancellationToken));
         Assert.Equal(new[] { Wire.Publish, "Enemies", "1" }, line);
+    }
+
+    private static object Tracking(LaniakeaLink link, string field) =>
+        typeof(LaniakeaLink).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(link)!;
+
+    private static string[] Names(LaniakeaLink link, string field) =>
+        ((IEnumerable)Tracking(link, field)).Cast<string>().ToArray();
+
+    [Fact]
+    public void A_flood_of_unique_settings_and_refusals_is_bounded_on_the_game_side()
+    {
+        var (menu, link) = Connected(("Anchor", "1"));
+        for (var i = 0; i < 10_001; i++) menu.Send(Wire.Set, "S" + i, "1");
+        for (var i = 0; i < 10_001; i++) menu.Send(Wire.Refused, "R" + i, "no");
+        menu.Send(Wire.Menu, Wire.Open);
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!link.MenuOpen && Environment.TickCount64 < deadline) Thread.Sleep(5);
+        Assert.True(link.MenuOpen, "Timed out waiting for the flood.");
+
+        var values = (IDictionary)Tracking(link, "_values");
+        Assert.Equal(1, link.Get("S0", 0));
+        Assert.Equal(1, link.Get("S9998", 0));
+        Assert.False(values.Contains("S9999"));
+        Assert.Equal(10_000, values.Count);
+        var warned = Names(link, "_warned");
+        Assert.Equal(10_000, warned.Length);
+        Assert.Contains("cap:values", warned);
+    }
+
+    [Fact]
+    public void Asking_for_too_many_missing_settings_is_bounded_on_the_game_side()
+    {
+        var (_, link) = Connected(("Anchor", "1"));
+        for (var i = 0; i < 10_001; i++) link.Get("M" + i, 0);
+
+        Assert.Equal(10_000, Names(link, "_missing").Length);
+        Assert.Equal("cap:missing", Assert.Single(Names(link, "_warned")));
     }
 }

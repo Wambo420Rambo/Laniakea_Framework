@@ -46,7 +46,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `Visible` | `bool` | Whether the menu is showing. Set it from any thread to open or close it. |
 | `Version` | `long` | Goes up by one for every change. Compare it to skip work when nothing changed. |
 | `IsRunning` | `bool` | True between `Start` and closing. |
-| `Closed` | `Task` | Completes after shutdown and the final save attempt. Check the log for write failures. |
+| `Closed` | `Task` | Completes after the menu has closed and the final save was attempted; a running menu also stops its sound thread first. Check the log for write failures. |
 | `Error` | `Exception?` | The error that closed the menu, or `null`. |
 | `Translate` | `Func<string,string?>?` | Runtime translator. See [language switching](./options.mdx#switching-the-language-while-the-menu-runs). |
 | `NotificationCorner` | `ScreenCorner` | Runtime notification position. |
@@ -157,6 +157,9 @@ time; it counts from the next frame. Rows only, not `[Section]` cards.
 Before `Start` and after the menu closed, `Set` runs at once on your thread,
 and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
+`Translate`, `NotificationCorner`, `Theme` and `Pages` follow the same rule:
+queued between frames while the menu runs, and applied after the final save
+when they arrive late.
 
 `Start` (and `Attach`) read the settings file **after** your constructor runs,
 so a `Set` made before `Start` can be overwritten by a saved value. For values
@@ -170,7 +173,7 @@ keep your code safe:
 
 | Runs on the menu (render) thread | Safe from any thread |
 |---|---|
-| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive` |
+| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive`, `Translate`, `NotificationCorner`, `Theme` |
 
 - `Setting.Value` directly reads the live member. A local variable cannot make a
   multi-part read atomic. Copying a list reference still shares the same list.

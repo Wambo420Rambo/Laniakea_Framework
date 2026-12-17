@@ -37,6 +37,9 @@ public sealed partial class LaniakeaLink : IDisposable
     // How many callbacks may wait for Poll before the oldest are dropped.
     internal const int MaxQueuedCallbacks = 10_000;
 
+    // Cap on distinct setting, warning and missing-setting names tracked per connection.
+    internal const int MaxTracked = 10_000;
+
     // The menu drops a client that says nothing for 15 seconds: a beat at most every 5 keeps a slow
     // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop.
     internal static readonly TimeSpan MinHeartbeat = TimeSpan.FromMilliseconds(50);

@@ -26,6 +26,10 @@ updates:
     groups:
       sdk:
         patterns: ['*']
+    ignore:
+      # The SDK stays on the target framework's major (.NET 10).
+      - dependency-name: dotnet-sdk
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
     directory: /docs-site

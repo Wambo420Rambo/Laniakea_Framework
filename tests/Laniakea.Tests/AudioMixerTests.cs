@@ -97,6 +97,25 @@ public sealed class AudioMixerTests : IDisposable
         public void Dispose() => Disposed++;
     }
 
+    private sealed class BlockingOutput : ISoundOutput, IDisposable
+    {
+        public readonly ManualResetEventSlim Entered = new();
+        public readonly ManualResetEventSlim Release = new();
+        public int Disposed;
+
+        public void Start(short[] samples, int channels, int rate, float gain)
+        {
+            Entered.Set();
+            Release.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        public void Collect() { }
+
+        public void StopAll() { }
+
+        public void Dispose() => Disposed++;
+    }
+
     private string Wav(string name, int samples)
     {
         var path = Path.Combine(_folder, name);
@@ -138,8 +157,6 @@ public sealed class AudioMixerTests : IDisposable
         var path = Wav("x.wav", 10);
         player.Play(path, 1f);
         player.Close();
-        var deadline = Environment.TickCount64 + 5000;
-        while (player.Running && Environment.TickCount64 < deadline) Thread.Sleep(5);
         Assert.False(player.Running);
         Assert.Equal(1, output.Disposed);
         Assert.Equal(0, player.Cached);
@@ -147,5 +164,45 @@ public sealed class AudioMixerTests : IDisposable
         player.Play(path, 1f);
         Assert.True(player.Flush(TimeSpan.FromSeconds(5)));
         Assert.Equal(2, output.Started);
+    }
+
+    [Fact]
+    public void Close_waits_for_a_running_action_and_disposes_before_returning()
+    {
+        var output = new BlockingOutput();
+        var player = new SoundPlayer { Output = output, Failed = _ => { } };
+        try
+        {
+            player.Play(Wav("slow.wav", 10), 1f);
+            Assert.True(output.Entered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            using var closed = new ManualResetEventSlim();
+            var closer = new Thread(() =>
+            {
+                player.Close();
+                closed.Set();
+            }) { IsBackground = true };
+            closer.Start();
+            try
+            {
+                Assert.False(closed.Wait(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
+                Assert.Equal(0, output.Disposed);
+            }
+            finally
+            {
+                output.Release.Set();
+            }
+
+            Assert.True(closed.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.True(closer.Join(TimeSpan.FromSeconds(5)));
+            Assert.False(player.Running);
+            Assert.Equal(1, output.Disposed);
+        }
+        finally
+        {
+            output.Release.Set();
+            player.Close();
+            output.Entered.Dispose();
+            output.Release.Dispose();
+        }
     }
 }

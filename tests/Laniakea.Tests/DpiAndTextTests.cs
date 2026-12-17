@@ -136,4 +136,59 @@ public sealed class DpiAndTextTests : IDisposable
         context.Translate = text => text.ToUpperInvariant();
         Assert.Equal("SAVE", context.Tr("Save"));
     }
+
+    [Fact]
+    public void Changing_the_translator_inside_a_callback_does_not_cache_the_old_result()
+    {
+        var context = new LaniakeaContext();
+        context.Translate = _ =>
+        {
+            context.Translate = text => "new:" + text;
+            return "old";
+        };
+
+        Assert.Equal("old", context.Tr("Save"));
+        Assert.Equal("new:Save", context.Tr("Save"));
+    }
+
+    [Fact]
+    public void Setting_a_translator_does_not_wait_for_a_running_translation_callback()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var context = new LaniakeaContext();
+        context.Translate = _ =>
+        {
+            entered.Set();
+            release.Wait();
+            return "old";
+        };
+
+        string? translated = null;
+        var translator = new Thread(() => translated = context.Tr("Save")) { IsBackground = true };
+        translator.Start();
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+        using var changed = new ManualResetEventSlim();
+        var setter = new Thread(() =>
+        {
+            context.Translate = text => "new:" + text;
+            changed.Set();
+        }) { IsBackground = true };
+        setter.Start();
+        try
+        {
+            Assert.True(changed.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken),
+                "Setting Translate blocked behind a running translation callback.");
+        }
+        finally
+        {
+            release.Set();
+            Assert.True(translator.Join(TimeSpan.FromSeconds(5)));
+            Assert.True(setter.Join(TimeSpan.FromSeconds(5)));
+        }
+
+        Assert.Equal("old", translated);
+        Assert.Equal("new:Save", context.Tr("Save"));
+    }
 }

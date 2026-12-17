@@ -4,6 +4,7 @@ namespace Laniakea;
 public sealed partial class LaniakeaApp<TSettings>
 {
     private volatile Theme _theme;
+    private volatile Theme _requestedTheme;
 
     /// <summary>
     /// The app's own theme: <see cref="LaniakeaOptions.Theme"/> until you set another one, which the menu
@@ -18,15 +19,14 @@ public sealed partial class LaniakeaApp<TSettings>
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            if (value == _theme) return;
-            _theme = value;
-            void Apply()
+            if (value == _requestedTheme) return;
+            _requestedTheme = value;
+            OnMenuThreadState(() =>
             {
+                _theme = value;
                 if (Setup.Pages is { } pages) pages.SetApp(value);
                 else Setup.Skin.Theme = value;
-            }
-
-            if (!_life.TryQueue(Apply)) Apply();
+            });
         }
     }
 }

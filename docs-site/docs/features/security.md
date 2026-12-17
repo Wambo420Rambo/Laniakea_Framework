@@ -41,6 +41,7 @@ is opt-in and must be passed to both sides.
 | One line on the bridge | 1 MB | The connection is dropped; neither side sends such a line. |
 | Nesting of a list value on the bridge | 64 levels | The value is not read. |
 | Lines waiting for the game / for the menu | 4,096 / 1,024 | Dropped and logged once; the menu sends every setting again once the game reads. |
+| Distinct setting, warning and missing names per connection | 10,000 | New names past the cap are ignored and a warning is queued once. |
 | Callbacks waiting for `Poll` | 10,000 | Log lines first, then the oldest presses, then the oldest changes; if only connection or visibility transitions remain, the oldest of those go first. The next `Poll` says how many. |
 | Settings file | 16 MB | Not read; the defaults are used. If the file cannot be moved aside, it is left untouched and saving is disabled. |
 | Config file | 4 MB | Can't be loaded. |

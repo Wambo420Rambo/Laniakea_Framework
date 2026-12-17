@@ -14,8 +14,8 @@ internal sealed partial class ChangeTracker
         Record(reason, CheckPass(reason, only, null, false, out _));
 
     /// <summary>
-    /// <see cref="Check"/> once, then full passes with the same reason (G7)
-    /// until the changes an OnChange handler made have been reported too. A row
+    /// <see cref="Check"/> once, then full passes with the same reason until the
+    /// changes an OnChange handler made have been reported too. A row
     /// calls its OnChange at most once per call, and an A↔B cycle stops at
     /// <see cref="MaxSideEffectPasses"/> extra passes.
     /// A row a later pass changed again after it was reported (A → B → A) gets

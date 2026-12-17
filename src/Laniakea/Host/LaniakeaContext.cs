@@ -104,7 +104,11 @@ internal sealed partial class LaniakeaContext
 
     public Faults.State Faults { get; } = new();
 
-    public LaniakeaContext() => Faults.Notices = Notices;
+    public LaniakeaContext()
+    {
+        Faults.Notices = Notices;
+        Dialog.Failed = error => Laniakea.Host.Faults.Report(Faults, "Picture picker", error);
+    }
 
     public PictureDialog.State Dialog { get; } = new();
 
