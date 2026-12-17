@@ -111,12 +111,12 @@ internal sealed class TextListControl(string placeholder, int maxItems, int maxL
             if (i < first || i >= first + count) continue;
             var row = PopupList.Row(body, scroll, style.OptionHeight, 0f, i);
             var cross = new Rect(row.Right - row.H, row.Y, row.H, row.H);
-            if (popup.Clicked(cross, out var crossHovered, ".remove" + i)) remove = i;
+            if (popup.Released(cross, out var crossHovered, ".remove" + i)) remove = i;
             if (popup.Clicked(row with { W = row.W - row.H }, out _, ".row" + i)) state.PopupIndex = i;
             if (index == i) popup.Painter.Fill(row with { W = row.W - row.H }, theme.HoverStrong, style.OptionRadius);
             if (crossHovered) popup.Painter.Fill(cross.Inset(3f), theme.HoverStrong, style.OptionRadius);
             DrawCross(popup.Painter, cross, crossHovered ? theme.Danger : theme.Ink3);
-            popup.Painter.Text(TextStyle.Body, new Rect(row.X + theme.ItemInset, row.Y, row.W - row.H - theme.ItemInset, row.H),
+            popup.Painter.Literal(TextStyle.Body, new Rect(row.X + theme.ItemInset, row.Y, row.W - row.H - theme.ItemInset, row.H),
                 items[i] ?? "", theme.Ink);
         }
 

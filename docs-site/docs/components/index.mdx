@@ -41,7 +41,7 @@ Every control below is also in the [Showcase](/showcase).
 | [`[Slider(min, max)]`](./slider.mdx) | `float`, `int`, `Vector2` | Slider; a `Vector2` gives a two-handle range. |
 | [`[Number]`, `[Number(min, max)]`](./number.mdx) | `int`, `float`, `double` | Typed number box with − and +. |
 | [`[Dropdown]`](./dropdown.mdx) | `int`, enum, `[Flags]` enum, `string` | Pick one (or several for flags). |
-| [`[Keybind]`](./keybind.mdx) | `Bind` | Key plus Hold / Toggle / Always / Off. |
+| [`[Keybind]`](./keybind.mdx) | `Bind`, `Key` | `Bind` has Hold / Toggle / Always / Off; `Key` stores just a key. |
 | [`[Color]`](./color.mdx) | `Vector4` | RGBA picker with hex copy and paste. |
 | [`[Text]`](./text.mdx) | `string` | Text box, or a box of several lines. |
 | [`[TextList]`](./textlist.mdx) | `List<string>` | Editable list of short strings. |
@@ -79,7 +79,7 @@ These change how a value is saved, not how it looks. See
 | `[Saved]` | any serializable | Saved and in configs, no visible row. |
 | `[SavedAs(name)]` | any | The name in the file; keeps users' values after a rename. |
 | `[NotSaved]` | any | Never written to the settings file, configs or codes. |
-| `[NotShared]` | any | Kept out of share codes. |
+| `[NotShared]` | any | Kept out of share codes and the Bridge; still saved locally. |
 
 </div>
 
@@ -92,7 +92,7 @@ Every control attribute derives from `ControlAttribute` and has these:
 | Property | Type | Meaning |
 |---|---|---|
 | `Label` | `string?` | Row label. Default: the member name in words. |
-| `Description` | `string?` | Tooltip on the label; also found by search. |
+| `Description` | `string?` | Tooltip on the label; also found by search. See [tooltip styling](../custom-components/extension-api.mdx#tooltip). |
 | `ShowIf` | `string?` | Name of a `bool` member. Row hidden while it is false; `"!" + nameof(X)` inverts. |
 | `EnableIf` | `string?` | Like `ShowIf`, but the row stays visible, dimmed and locked. |
 | `OptionsOf` | `string?` | Moves the row under another row's options cog (⚙). |

@@ -3,7 +3,7 @@
 Measured, not estimated: this file is written by `tools/Laniakea.Benchmarks`.
 Run it in Release on the machine you want to describe.
 
-Generated: 2026-12-10 23:50:23 +01:00
+Generated: 2026-12-10 23:50:23 +01:00. These historical figures were not remeasured. Bridge offered rates time submissions through the observed final value, not confirmed individual deliveries.
 
 ## Test setup
 
@@ -58,7 +58,7 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 | Wayfinder (custom) | Frame CPU (worst of 7 pages) | 0.109 ms |
 | Wayfinder (custom) | Allocations (median page) | 1048.04 B/frame |
 | Wayfinder (custom) | Allocations (worst page) | 1472.04 B/frame — "Overview" |
-| Large menu | Frame CPU (1000 rows) | 0.055 ms |
+| Large menu | Frame CPU (100 active-page rows) | 0.055 ms |
 | Large menu | Allocations (static) | 0 B/frame |
 | Large menu | GC collections (static) | 0 / 0 / 0 over 2000 frames |
 | Large menu | Frame CPU (20 changes/frame) | 0.063 ms |
@@ -68,7 +68,7 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 | Bridge | Latency P95 | 0.052 ms |
 | Bridge | Latency P99 | 0.091 ms |
 | Bridge | Latency max | 13.855 ms |
-| Bridge | Throughput (menu→game) | 65,600 msg/s |
+| Bridge | Historical offered rate (menu→game) | 65,600 msg/s |
 | Bridge | Managed heap after 600 s | −1.89 MiB |
 
 ## A. Hidden overlay on the desktop
@@ -226,7 +226,7 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 
 - **Menu:** 10 pages, 100 sections, 1000 rows — 706 sliders, 196 toggles, 98 dropdowns, 0 other
 - **HUD panels:** 4 — all visible, drawing every frame
-- **Static frame CPU:** 0.0547 ms — 1000 rows, first page of 10
+- **Static frame CPU:** 0.0547 ms — 100 active rows on the first of 10 pages (1,000 rows total)
 - **Static allocations:** 0 B/frame
 - **Static GC collections:** 0 / 0 / 0 over 2000 frames
 - **20 changes per frame, CPU:** 0.0625 ms
@@ -241,9 +241,9 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 - **Latency P95:** 0.052 ms
 - **Latency P99:** 0.091 ms
 - **Latency min / max:** 0.013 / 13.855 ms — the worst single change: Set waits for the next headless frame, and a GC pause or the OS scheduler lands here
-- **Menu to game throughput:** 65,600 msg/s — 20000 settings in 305 ms; one frame applied them in 15.2 ms
+- **Menu to game offered rate:** 65,600 msg/s — 20,000 submissions in 305 ms through the observed final value; the first draw ended 15.2 ms after submission started.
 - **Menu to game cost:** 2273.6 B/msg — the Set queue plus one frame, not only the pipe
-- **Game to menu throughput:** 59,600 msg/s — 20000 lines in 256-line batches; the link's outgoing queue holds 1,024, so a tight burst would drop lines
+- **Game to menu offered rate:** 59,600 msg/s — 20,000 submissions in 256-line batches, timing each batch through its final value; intermediate delivery was not checked.
 - **Working set over baseline:** 18.24 MiB
 - **Threads:** 26 (+13 over baseline) — menu, bridge server, bridge send, link, link send
 - **Managed heap over baseline:** 1.73 MiB — after every bridge run
@@ -261,3 +261,14 @@ between `LaniakeaBridge` and `LaniakeaLink`.
 - The desktop scenarios run one after another in one process: the working set of a later menu (B2, B3) includes what the earlier ones left in the runtime. Compare the "over baseline" rows, not the absolute numbers, between menus.
 - Thread counts vary with the driver and the session; the report shows the median over the sample and the count before the overlay started.
 
+
+
+### Search responsiveness on Windows
+
+Run the focused checks with `dotnet test --project tests/Laniakea.Tests -c Release -- -class 'Laniakea.Tests.Search*'`.
+For a desktop comparison, use the same Windows 11 machine, menu size and display settings for both builds.
+Use several `[ListOf]` collections with hundreds of items and a query that matches many of them.
+Capture frame times separately while typing and while leaving a broad query untouched; compare the 95th
+and 99th percentiles over repeated runs rather than relying on an idle allocation count. Then select a
+result below the first screen, change a setting that reveals a result above it, and verify that the
+selected result stays in place. Rename a list item and verify that the existing query updates.

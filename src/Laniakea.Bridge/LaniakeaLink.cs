@@ -38,7 +38,7 @@ public sealed partial class LaniakeaLink : IDisposable
     internal const int MaxQueuedCallbacks = 10_000;
 
     // The menu drops a client that says nothing for 15 seconds: a beat at most every 5 keeps a slow
-    // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop (F8).
+    // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop.
     internal static readonly TimeSpan MinHeartbeat = TimeSpan.FromMilliseconds(50);
     internal static readonly TimeSpan MaxHeartbeat = TimeSpan.FromSeconds(5);
 
@@ -75,18 +75,20 @@ public sealed partial class LaniakeaLink : IDisposable
 
     private readonly string _pipe;
     private readonly string _name;
-    private int _lastBeat;
     private readonly object _gate = new object();
     private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<Action>> _buttons = new Dictionary<string, List<Action>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<ButtonSubscription>> _buttons = new Dictionary<string, List<ButtonSubscription>>(StringComparer.Ordinal);
     private const int OutgoingLimit = 1024;
-    private readonly BlockingCollection<string> _outgoing = new BlockingCollection<string>(OutgoingLimit);
+    // The writer and its producers can only reach the queue of the session they captured.
+    private sealed class Session
+    {
+        public readonly BlockingCollection<string> Outgoing = new BlockingCollection<string>(OutgoingLimit);
+    }
     private int _droppedCallbacks;
     private readonly CancellationTokenSource _stop = new CancellationTokenSource();
     private readonly Thread _thread;
-    private volatile bool _connected;
+    private volatile Session? _readySession;
     private volatile bool _menuOpen;
-    private volatile int _menuProtocol = Wire.Protocol;
     private volatile string? _problem;
     private volatile NamedPipeClientStream? _current;
 
@@ -117,14 +119,14 @@ public sealed partial class LaniakeaLink : IDisposable
     }
 
     /// <summary>True while the menu is connected.</summary>
-    public bool Connected => _connected;
+    public bool Connected => _readySession is not null;
 
     /// <summary>True while the menu is showing.</summary>
-    public bool MenuOpen => _menuOpen;
+    public bool MenuOpen => Connected && _menuOpen;
 
     /// <summary>
-    /// Why the connection was refused, or null: the menu refused it, or this
-    /// link refused a menu that speaks a different bridge protocol.
+    /// Why the connection failed, in plain language, or null if no failure was
+    /// reported. <see cref="Log"/> may include technical details.
     /// </summary>
     public string? Problem => _problem;
 
@@ -133,7 +135,8 @@ public sealed partial class LaniakeaLink : IDisposable
 
     /// <summary>
     /// Raised in <see cref="Poll"/> when the menu goes away (closed, panic key, crashed).
-    /// Turn every feature off and restore the game here. <see cref="Get{T}"/> already returns fallbacks.
+    /// Restore the game here. The callback reports the loss in order, even if a new menu
+    /// connects before you poll; check Connected for the current state. Get returns its fallback while disconnected or when the setting is missing or cannot convert.
     /// </summary>
     public event Action? MenuLost;
 

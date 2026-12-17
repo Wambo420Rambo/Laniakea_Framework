@@ -86,6 +86,7 @@ public sealed class InstallAndLogTests : IDisposable
             LogFile = file,
         });
         var heard = new List<LogLevel>();
+        app.Log.Written += _ => throw new InvalidOperationException("Bad listener");
         app.Log.Written += entry => heard.Add(entry.Level);
         for (var i = 0; i < 12; i++) app.Log.Info($"line {i}");
         app.Log.Warn("careful");

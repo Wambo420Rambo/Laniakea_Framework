@@ -23,7 +23,9 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var user = MenuModel.Build(settings);
         foreach (var row in user.AllRows)
         {
-            if (row.Hotkey is not { Key: var key } hotkey || key == Key.None) continue;
+            if (row.Hotkey is not { Key: var key } hotkey) continue;
+            hotkey.Reserve(options.MenuKey, options.PanicKey);
+            if (hotkey.Accepts(key)) continue;
             var reserved = key == options.MenuKey ? "menu" : key == options.PanicKey ? "panic" : null;
             if (reserved is null) continue;
             throw new InvalidOperationException(
@@ -31,10 +33,16 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
                 $"Change the Hotkey, or LaniakeaOptions.{char.ToUpperInvariant(reserved[0])}{reserved[1..]}Key.");
         }
 
-        var clash = user.AllRows.Where(row => row.Saved).GroupBy(row => row.Member!.SavedName).FirstOrDefault(group => group.Count() > 1);
+        var persisted = user.AllRows.Where(row => row.Member is { Persisted: true }).ToArray();
+        var emittedKeys = persisted.Where(row => row.Saved)
+            .Select(row => (Key: row.Member!.SavedName, Row: row))
+            .Concat(persisted.Where(row => row.Hotkey is not null)
+                .Select(row => (Key: Hotkey.JsonName(row.Member!.SavedName), Row: row)));
+        var clash = emittedKeys.GroupBy(entry => (entry.Row.Store, entry.Key))
+            .FirstOrDefault(group => group.Count() > 1);
         if (clash is not null)
             throw new InvalidOperationException(
-                $"{string.Join(" and ", clash.Select(row => row.Member!.Name))} are all saved as \"{clash.Key}\". Give each its own [SavedAs] name.");
+                $"{string.Join(" and ", clash.Select(entry => entry.Row.Member!.Name))} are all saved as \"{clash.Key.Key}\". Give each its own [SavedAs] name.");
         // Trimmed or Native AOT: every saved value must be writable without reflection; say which isn't, now.
         if (!Fallback.Allowed && user.AllRows.Where(row => row.Saved).Select(row => SavedProblem(settings, row)).OfType<string>().FirstOrDefault() is { } problem)
             throw new InvalidOperationException(problem);
@@ -42,7 +50,10 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var type = settings.GetType();
         Func<object>? createDefaults = Shapes.CanCreate(type) ? () => Shapes.Create(type) : null;
         var changes = new ChangeTracker(user.AllRows, createDefaults);
-        var sharing = new ConfigSharing(() => user.AllRows, options.AppId, changes);
+        var sharing = new ConfigSharing(() => user.AllRows, options.AppId, changes)
+        {
+            Version = options.SettingsVersion, Migrate = options.OnMigrate,
+        };
         if (!options.ConfigsPage && !options.ShowsThemePage)
         {
             var plain = new MenuSetup(user, null, skin, changes) { CreateDefaults = createDefaults, Sharing = sharing };
@@ -71,6 +82,8 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
 
     private static void ApplyFiles(MenuSetup setup, LaniakeaOptions options)
     {
+        setup.Context.KeyboardNavigationRequested = options.KeyboardNavigation;
+        setup.Context.CaptureKeyboardNavigation();
         setup.Context.PicturePrefix = options.EffectiveIdentity.PicturePrefix;
         setup.Context.PictureFolder = options.PictureFolderRoot;
         setup.Context.StorePickedPictures = options.StorePickedPictures;

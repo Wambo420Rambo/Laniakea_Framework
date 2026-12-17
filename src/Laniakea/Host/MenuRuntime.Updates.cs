@@ -12,6 +12,10 @@ namespace Laniakea.Host;
 // Once-a-frame updates: binds, hotkeys, config keys, the UI scale's fonts and edits (undo and reset: MenuRuntime.Undo.cs).
 internal sealed partial class MenuRuntime
 {
+    private readonly HashSet<Row> _edited = [];
+    private static bool CanResetRows(LaniakeaOptions options, SettingsFile file) =>
+        file.CanReset && options.Has(MenuParts.ResetOnRightClick);
+
     // A new UI scale is baked into the fonts once it has stayed put this long (a slider drag passes through several).
     private const long FontRebuildMilliseconds = 300;
     private float _wantedScale = 1f;
@@ -52,19 +56,21 @@ internal sealed partial class MenuRuntime
 
     private void AddTickRow(Row row)
     {
+        row.Hotkey?.Reserve(_options.MenuKey, _options.PanicKey);
         if (row.Control is BindControl) _bindRows.Add(row);
         if (row.Hotkey is not null && row.Member is not null) _hotkeyRows.Add(row);
     }
 
-    // Binds are paused while the user types or sets a key (and, if the app asks, while the menu is open); toggles count presses.
+    // Binds are paused while the user types, chooses a picture or sets a key (and optionally while the menu is open).
     private void TickBinds()
     {
-        Context.BindsPaused = _interaction.Typing || _interaction.Capturing || (!_options.BindsWhileMenuOpen && Menu.Visible);
+        CheckShortcuts();
+        Context.BindsPaused = _pickerSuspendsKeys || _interaction.Typing || _interaction.Capturing || (!_options.BindsWhileMenuOpen && Menu.Visible);
         foreach (var row in _bindRows)
             if (row.Member!.Get() is Bind bind)
             {
                 bind.Owner = Context;
-                bind.Tick(_keysLive && Context.IsKeyDown(bind.Key));
+                bind.Tick(SampleShortcut(bind.Key));
             }
     }
 
@@ -74,11 +80,11 @@ internal sealed partial class MenuRuntime
         foreach (var row in _hotkeyRows)
         {
             var hotkey = row.Hotkey!;
-            if (!hotkey.Pressed(_keysLive && Keyboard.IsDown(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
+            if (!hotkey.Pressed(hotkey.Accepts(hotkey.Key) && SampleShortcut(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
 
             if (row.Control is ButtonControl)
             {
-                ButtonControl.Run(row.Label, row.Member, Context);
+                ButtonControl.Run(row.Label, row.Member, Context, row.Store == Rows.MenuStore);
             }
             else if (row.Member!.Get() is bool on)
             {
@@ -123,13 +129,13 @@ internal sealed partial class MenuRuntime
     // A config's hotkey loads it, menu open or not (paused like binds while typing or setting a key).
     private void TickConfigKeys()
     {
-        if (_pages?.Configs is not { } list || list.Hotkeys.Count == 0 || Context.BindsPaused) return;
+        if (_pages?.Configs is not { } list || list.Hotkeys.Count == 0 || (Context.BindsPaused && !_pickerSuspendsKeys)) return;
         foreach (var (name, key) in list.Hotkeys)
         {
-            var down = _keysLive && Keyboard.IsDown(key);
+            var down = !_interaction.IsReserved(key) && SampleShortcut(key);
             if (down == list.KeysDown.GetValueOrDefault(name)) continue;
             list.KeysDown[name] = down;
-            if (!down) continue;
+            if (!down || Context.BindsPaused) continue;
 
             var problem = list.Store.Load(name);
             if (problem is null)
@@ -141,6 +147,9 @@ internal sealed partial class MenuRuntime
             Notice(problem ?? $"Loaded config \"{name}\"", problem is null ? NoticeKind.Success : NoticeKind.Error);
         }
     }
+
+    // During picker suspension these levels only advance the edge trackers.
+    private bool SampleShortcut(Key key) => (_keysLive || _pickerSuspendsKeys) && Context.FrameKeyDown(key);
 
     // Every user edit of this frame, reported once the frame is drawn: only the rows that were edited are looked at.
     private void ReportEdits()

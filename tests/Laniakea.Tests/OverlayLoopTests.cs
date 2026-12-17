@@ -19,31 +19,45 @@ public sealed class OverlayLoopTests
         public int Pumps, Recoveries, Fonts, Follows, Begins, Renders, Draws, Idles;
         public int Devices = 1; // the first device; RecoverDevice makes a new one after a loss
         public bool DeviceLost { get; set; }
+        public bool LoseDeviceInFollow { get; set; }
+        public bool LoseDeviceInFonts { get; set; }
+        public int FailRecoveries { get; set; }
         public int FailDraws { get; set; } = -1; // the first N draws fail, then drawing works again
         public readonly List<float> Deltas = [];
 
         public void PumpMessages() => Pumps++;
 
-        public void RecoverDevice()
+        public bool RecoverDevice()
         {
             Recoveries++;
             if (DeviceLost)
             {
+                if (FailRecoveries > 0) { FailRecoveries--; return false; }
                 DeviceLost = false;
                 Devices++;
             }
+            return true;
         }
 
-        public void ApplyFonts() => Fonts++;
+        public bool ApplyFonts()
+        {
+            Fonts++;
+            Assert.False(DeviceLost);
+            if (!LoseDeviceInFonts || Fonts != 1) return true;
+            DeviceLost = true;
+            return false;
+        }
 
         public bool Follow()
         {
             Follows++;
+            if (LoseDeviceInFollow && Follows == 1) DeviceLost = true;
             return Showing;
         }
 
         public void BeginFrame(float deltaSeconds)
         {
+            Assert.False(DeviceLost);
             Begins++;
             Deltas.Add(deltaSeconds);
         }
@@ -71,6 +85,9 @@ public sealed class OverlayLoopTests
         }
 
         public void Idle() => Idles++;
+
+        public readonly List<double> Waits = [];
+        public void Wait(double seconds) => Waits.Add(seconds);
     }
 
     private sealed class ManualClock : IOverlayClock
@@ -135,6 +152,47 @@ public sealed class OverlayLoopTests
     }
 
     [Fact]
+    public void A_resize_during_follow_recovers_before_the_same_frame_begins()
+    {
+        var host = new FakeHost { LoseDeviceInFollow = true };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(1);
+
+        Assert.Equal(2, host.Devices);
+        Assert.Equal(1, loop.Draws);
+    }
+
+    [Fact]
+    public void A_failed_font_upload_skips_the_frame_and_retries_after_recovery()
+    {
+        var host = new FakeHost { LoseDeviceInFonts = true };
+        var loop = new OverlayLoop(host, new ManualClock());
+
+        loop.Run(1);
+
+        Assert.Equal(2, host.Pumps);
+        Assert.Equal(2, host.Devices);
+        Assert.Equal(2, host.Fonts);
+        Assert.Equal(1, host.Begins);
+        Assert.Equal(1, loop.Draws);
+    }
+
+    [Fact]
+    public void A_pending_rebuild_pumps_again_without_uploading_fonts_or_beginning_a_frame()
+    {
+        var host = new FakeHost { DeviceLost = true, FailRecoveries = 1 };
+        new OverlayLoop(host, new ManualClock()).Run(maxFrames: 1);
+
+        Assert.Equal(2, host.Pumps);
+        Assert.Equal(2, host.Recoveries);
+        Assert.Equal(1, host.Idles);
+        Assert.Equal(1, host.Fonts);
+        Assert.Equal(1, host.Begins);
+        Assert.Equal(1, host.Draws);
+    }
+
+    [Fact]
     public void Closing_stops_the_loop_after_the_frame_that_asked()
     {
         var host = new FakeHost { CloseAfterRender = 3 };
@@ -157,5 +215,43 @@ public sealed class OverlayLoopTests
 
         Assert.Equal(2, host.Deltas.Count);
         Assert.All(host.Deltas, delta => Assert.True(delta >= 1e-5f));
+    }
+
+    [Fact]
+    public void A_frame_faster_than_the_cap_waits_for_the_rest_of_its_time()
+    {
+        var host = new FakeHost();
+        var clock = new ManualClock { Seconds = 0.002 }; // the frame took 2 ms
+        new OverlayLoop(host, clock, maxFrameRate: 100).Run(3);
+
+        Assert.Equal(3, host.Waits.Count);
+        Assert.All(host.Waits, wait => Assert.Equal(0.008, wait, 6));
+    }
+
+    [Fact]
+    public void No_cap_or_a_slow_frame_never_waits()
+    {
+        var uncapped = new FakeHost();
+        new OverlayLoop(uncapped, new ManualClock { Seconds = 0.002 }).Run(3);
+        Assert.Empty(uncapped.Waits);
+
+        var slow = new FakeHost();
+        new OverlayLoop(slow, new ManualClock { Seconds = 0.02 }, maxFrameRate: 100).Run(3);
+        Assert.Empty(slow.Waits);
+    }
+
+    [Fact]
+    public void A_frame_that_was_not_drawn_does_not_wait()
+    {
+        var host = new FakeHost { Showing = false };
+        new OverlayLoop(host, new ManualClock { Seconds = 0.002 }, maxFrameRate: 100).Run(3);
+        Assert.Empty(host.Waits);
+    }
+
+    [Fact]
+    public void The_high_resolution_wait_returns_on_supported_windows()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134)) return;
+        Assert.True(Native.Delay(0.005));
     }
 }

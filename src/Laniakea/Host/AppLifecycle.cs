@@ -18,9 +18,9 @@ namespace Laniakea.Host;
 /// change never runs at the same time as the final save and never waits for a
 /// handler.</para>
 /// </summary>
-internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
+internal sealed partial class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
 {
-    private const int Created = 0, Running = 1, Closed = 2;
+    private const int Created = 0, Running = 1, Closed = 2, RunningAttached = 3;
 
     private readonly RuntimeIdentity _identity = identity ?? RuntimeIdentity.Default;
 
@@ -29,6 +29,14 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     private int _state;
     private bool _drained;
     private Mutex? _instance;
+    private StartupAttempt? _startup;
+    private readonly Queue<Action> _deferredStartupEdits = new();
+    private enum StartupMode { ApplyIfFailed, KeepForRetry, DiscardIfFailed }
+    private sealed class StartupAttempt
+    {
+        public readonly TaskCompletionSource<bool> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly Queue<(Action Work, StartupMode Mode)> Work = new();
+    }
 
     /// <summary>Work for the menu thread, run between frames (the runtime drains it).</summary>
     public ConcurrentQueue<Action> Posted { get; } = new();
@@ -41,7 +49,9 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
 
     public bool IsCreated => Volatile.Read(ref _state) == Created;
 
-    public bool IsRunning => Volatile.Read(ref _state) == Running;
+    public bool IsRunning => Volatile.Read(ref _state) is Running or RunningAttached;
+
+    public bool IsAttached => Volatile.Read(ref _state) == RunningAttached;
 
     public bool IsClosed => Volatile.Read(ref _state) == Closed;
 
@@ -57,47 +67,35 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     /// <summary>Completes once the app has closed and saved.</summary>
     public Task Completion => _closed.Task;
 
-    /// <summary>Created → Running, with both claims.</summary>
-    /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or this title runs elsewhere.</exception>
-    public void Begin()
-    {
-        if (Interlocked.CompareExchange(ref _state, Running, Created) != Created)
-            throw new InvalidOperationException("This menu was already started.");
-        if (LaniakeaContext.ClaimProcess(owner, title) is { } other)
-        {
-            Volatile.Write(ref _state, Created);
-            throw new InvalidOperationException(
-                $"Another Laniakea UI menu (\"{other}\") is already running in this process. Laniakea UI runs one menu per process: " +
-                "close the other one first (Stop, Unload or the panic key), or put the second menu in its own program.");
-        }
-
-        // LaniakeaOptions.SingleInstance off: no claim, every copy starts.
-        if (!singleInstance) return;
-        _instance = SingleInstance.TryClaim(title, _identity);
-        if (_instance is null)
-        {
-            LaniakeaContext.ReleaseProcess(owner);
-            Volatile.Write(ref _state, Created);
-            throw new InvalidOperationException($"{title} is already running. Close the other copy first (Unload or the panic key).");
-        }
-    }
-
-    /// <summary>A start that failed: back to Created, claims given back, so the app can be started again.</summary>
-    public void Abandon()
-    {
-        Thread = null;
-        Release();
-        Volatile.Write(ref _state, Created);
-    }
-
     /// <summary>Queues <paramref name="work"/> for the menu thread. False when it must run now instead (not running, or already drained).</summary>
-    public bool TryQueue(Action work)
+    public bool TryQueue(Action work, bool applyIfStartupFails = true)
     {
         lock (_queueGate)
         {
-            if (!IsRunning || _drained) return false;
-            Posted.Enqueue(work);
+            if (_drained) return false;
+            if (!IsRunning)
+            {
+                // A failed load left edits pending. Do not apply a newer edit in
+                // front of them, or let the next file load overwrite it.
+                if (!IsCreated || !applyIfStartupFails || _deferredStartupEdits.Count == 0) return false;
+                _deferredStartupEdits.Enqueue(work);
+                return true;
+            }
+            if (_startup is { } attempt)
+                attempt.Work.Enqueue((work, applyIfStartupFails ? StartupMode.ApplyIfFailed : StartupMode.DiscardIfFailed));
+            else Posted.Enqueue(work);
             return true;
+        }
+    }
+
+    // UI and bridge work can arrive before Start, but has no receiver after shutdown.
+    public void Post(Action work)
+    {
+        lock (_queueGate)
+        {
+            if (_drained || IsClosed) return;
+            if (_startup is { } attempt) attempt.Work.Enqueue((work, StartupMode.KeepForRetry));
+            else Posted.Enqueue(work);
         }
     }
 
@@ -110,33 +108,56 @@ internal sealed class AppLifecycle(object owner, string title, RuntimeIdentity? 
     /// </summary>
     public void Drain(Action<Exception> fault)
     {
+        var dropped = 0;
         for (var round = 0; ; round++)
         {
             RunQueued(fault);
             lock (_queueGate)
             {
-                if (!Posted.IsEmpty && round < MaxDrainRounds) continue;
+                if (!Posted.IsEmpty && round + 1 < MaxDrainRounds) continue;
                 _drained = true;
+                while (Posted.TryDequeue(out _)) dropped++;
                 break;
             }
         }
 
-        // Left only by code that kept queueing for 100 rounds: run it as a late change would.
-        if (Posted.IsEmpty) return;
-        lock (LateGate) RunQueued(fault);
+        // Running callbacks under LateGate would let a recursive Set bypass the limit.
+        if (dropped > 0) fault(new InvalidOperationException(
+            $"Stopped after {MaxDrainRounds} shutdown rounds. Discarded {dropped} queued callbacks."));
+    }
+
+    /// <summary>Created → Closed without starting or saving the app.</summary>
+    public bool TryCloseBeforeStart()
+    {
+        lock (_queueGate)
+        {
+            if (!IsCreated) return false;
+            Volatile.Write(ref _state, Closed);
+            _drained = true;
+            Posted.Clear();
+            _deferredStartupEdits.Clear();
+            return true;
+        }
     }
 
     /// <summary>Running → Closed: claims given back, <see cref="Completion"/> completes.</summary>
     public void Close()
     {
-        Release();
-        Volatile.Write(ref _state, Closed);
-        _closed.TrySetResult();
+        lock (_queueGate)
+        {
+            Release();
+            _startup?.Completion.TrySetResult(false);
+            _startup = null;
+            Volatile.Write(ref _state, Closed);
+            _closed.TrySetResult();
+        }
     }
 
     private void RunQueued(Action<Exception> fault)
     {
-        while (Posted.TryDequeue(out var action))
+        // Work posted by an action belongs to the next bounded round.
+        var remaining = Posted.Count;
+        while (remaining-- > 0 && Posted.TryDequeue(out var action))
         {
             try
             {

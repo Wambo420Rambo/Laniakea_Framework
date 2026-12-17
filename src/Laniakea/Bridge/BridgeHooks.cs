@@ -6,6 +6,6 @@ internal sealed record BridgeHooks(
     Func<IEnumerable<(string Name, object? Value)>> Settings,
     Func<bool> Visible,
     Action<int> Follow,
-    Action Stop,
+    Func<bool> Stop,
     LaniakeaLog Log,
     Func<string, string, string?> Put);

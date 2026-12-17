@@ -65,16 +65,31 @@ internal sealed class RowView(Interaction interaction)
         context.Changed();
     }
 
+    internal static float LabelWidth(float available, bool hasOptions) =>
+        MathF.Max(0, available - (hasOptions ? CogSize + LabelGap : 0f));
+
     private void DrawLabel(Painter p, Rect box, Row model, Rect visible)
     {
-        var width = MathF.Min(Painter.Measure(TextStyle.Body, model.Label).X, box.W);
-        p.Text(TextStyle.Body, box, model.Label, t.Ink);
-
-        // Right-click the label: back to the default (Ctrl+Z undoes it).
-        if (model.Saved && model.Store == Rows.UserStore && model.Enabled && !interaction.PopupOpen
-            && ImGui.IsMouseClicked(ImGuiMouseButton.Right) && ImGui.IsWindowHovered()
-            && new Rect(box.X, box.Y, width, box.H).Intersect(visible).Contains(ImGui.GetIO().MousePos))
-            interaction.ResetRequested = model;
+        var measured = Painter.Measure(TextStyle.Body, model.Label).X;
+        var available = LabelWidth(box.W, model.Options.Count > 0);
+        var width = MathF.Min(measured, available);
+        var clipped = measured > available;
+        var labelBox = box with { W = available };
+        if (clipped && available >= 14f)
+        {
+            labelBox = labelBox with { W = available - 14f };
+            p.Literal(TextStyle.Body, box with { X = labelBox.Right, W = 14f }, "…", t.Ink);
+        }
+        p.Text(TextStyle.Body, labelBox, model.Label, t.Ink);
+        var reset = interaction.CanResetRows && model.Saved && model.Store == Rows.UserStore && model.Enabled;
+        var overLabel = !interaction.PopupOpen && new Rect(box.X, box.Y, width, box.H).Intersect(visible)
+            .Contains(ImGui.GetIO().MousePos) && ImGui.IsWindowHovered();
+        if (overLabel)
+        {
+            if (reset && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) interaction.ResetRequested = model;
+            if (clipped || model.Description is not null || reset)
+                Tooltip.ShowLabel(clipped ? model.Label : null, model.Description, reset);
+        }
         var x = box.X + width + LabelGap;
 
         if (model.Options.Count > 0 && x + CogSize <= box.Right)
@@ -83,12 +98,12 @@ internal sealed class RowView(Interaction interaction)
             x += CogSize + LabelGap;
         }
 
-        if (model.Description is { } description)
+        if (!clipped && model.Description is { } description)
         {
             var hover = new Rect(box.X, box.Y, MathF.Min(x, box.Right) - box.X, box.H);
             if (x + 8f <= box.Right)
                 p.CircleFill(new Vector2(x + 2f, box.Center.Y - 4f), 1.6f, t.Ink3, 8);
-            if (!interaction.PopupOpen && hover.Intersect(visible).Contains(ImGui.GetIO().MousePos) && ImGui.IsWindowHovered())
+            if (!overLabel && !interaction.PopupOpen && hover.Intersect(visible).Contains(ImGui.GetIO().MousePos) && ImGui.IsWindowHovered())
                 Tooltip.Show(description);
         }
     }

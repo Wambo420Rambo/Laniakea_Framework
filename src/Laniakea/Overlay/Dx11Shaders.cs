@@ -3,7 +3,7 @@ namespace Laniakea.Overlay;
 /// <summary>
 /// The overlay's two shaders: their HLSL, and the bytecode it compiles to
 /// (Shader Model 4.0, fxc/d3dcompiler_47), stored so nothing is compiled when
-/// the overlay starts (F10). A test compiles the HLSL again and compares, so the
+/// the overlay starts. A test compiles the HLSL again and compares, so the
 /// two can't drift apart: after changing the HLSL, paste the new bytecode the
 /// test prints.
 /// </summary>

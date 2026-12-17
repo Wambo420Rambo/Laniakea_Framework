@@ -62,8 +62,8 @@ internal static class ThemeEditor
         ui.Same();
         if (ui.Button("Copy JSON"))
         {
-            Clipboard.SetText(ThemeJson.Write(theme, pages.Picked, pages.Preset + " (edited)", pages.Preset));
-            Host.Notifications.Show("Copied the theme as JSON", NoticeKind.Success);
+            if (Builtin.MenuPages.CopyCode(() => ThemeJson.Write(theme, pages.Picked, pages.Preset + " (edited)", pages.Preset), Clipboard.TrySetText))
+                Host.Notifications.Show("Copied the theme as JSON", NoticeKind.Success);
         }
 
         ui.Same();

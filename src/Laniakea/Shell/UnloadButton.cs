@@ -35,7 +35,7 @@ internal sealed class UnloadButton(Skin skin, Key panicKey)
 
         var confirmed = false;
         var hovered = false;
-        if (!blocked && Interact.Clicked("##unload", button, button, out hovered))
+        if (!blocked && Interact.Released("##unload", button, button, out hovered))
         {
             if (Armed) confirmed = true;
             else _armedUntil = now + ArmMilliseconds;

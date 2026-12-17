@@ -4,12 +4,24 @@ The Docusaurus site for Laniakea. The pages live in `docs/`; the sidebar order i
 
 ```powershell
 cd docs-site
-npm install
-npm start          # live preview at http://localhost:3000
+npm ci
+npm start          # live preview at http://localhost:3000/Laniakea_Framework/
 npm run build      # static site in build/
 ```
 
-Needs Node.js 20 or newer. The Laniakea UI version shown on the site is `laniakeaVersion` in `docusaurus.config.js`.
+Use Node.js 22 (the same version as CI). `laniakeaVersion` in
+`docusaurus.config.js` is the version this checkout documents.
+`stable-version.txt` is the version already available on NuGet.
+
+Publishing a release tag alone does not update the site's stable badge. Once
+the new packages are available on NuGet:
+
+1. Update `stable-version.txt` and check the package pins and version labels
+   in Installation, Your first menu, and the rest of the site.
+2. Run `./tests/package-smoke.ps1 -PublicFeed` from the repository root and
+   `npm run build` from `docs-site/`.
+3. Merge the docs update to `main`. The Pages workflow repeats the public
+   package checks and deploys the site.
 
 `build/` and `.docusaurus/` are generated and ignored. Do not publish a local
 build: the CI workflow builds from a clean checkout, which keeps local absolute

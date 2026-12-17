@@ -10,6 +10,10 @@ internal sealed class Hotkey(Key defaultKey)
     private bool _wasDown;
     private Key _watched = defaultKey;
 
+    private Key _menu, _panic;
+    public void Reserve(Key menu, Key panic) => (_menu, _panic) = (menu, panic);
+    public bool Accepts(Key key) => key == Key.None || key != _menu && key != _panic;
+
     public Key Default { get; } = defaultKey;
 
     public volatile Key Key = defaultKey;

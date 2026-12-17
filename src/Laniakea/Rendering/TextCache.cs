@@ -10,11 +10,14 @@ public sealed class TextCache<T>(Func<T, string> make)
 {
     private T? _value;
     private string? _text;
+    private int _languageVersion;
 
     /// <summary>The text for <paramref name="value"/>: made the first time, then reused while the value stays the same.</summary>
     public string Get(T value)
     {
-        if (_text is not null && EqualityComparer<T>.Default.Equals(value, _value)) return _text;
+        var version = Host.LaniakeaContext.Current.LanguageVersion;
+        if (_text is not null && _languageVersion == version && EqualityComparer<T>.Default.Equals(value, _value)) return _text;
+        _languageVersion = version;
         _value = value;
         return _text = make(value);
     }

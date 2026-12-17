@@ -31,7 +31,7 @@ public readonly partial struct ControlContext
 
     internal const float DisabledOpacity = 0.38f;
 
-    /// <summary>The app this control is drawn for, passed down explicitly (F11).</summary>
+    /// <summary>The app this control is drawn for, passed down explicitly.</summary>
     internal Host.LaniakeaContext App => _interaction?.Context ?? Host.LaniakeaContext.Current;
 
     /// <summary>The row's label (a wide control draws its own), or "" outside a row.</summary>
@@ -39,6 +39,8 @@ public readonly partial struct ControlContext
 
     /// <summary>The member's name (for file names and the like).</summary>
     internal string Key { get; }
+
+    internal bool IsBuiltInRow => _row?.Store == Model.Rows.MenuStore;
 
     /// <summary>
     /// False while the row is locked by its <c>EnableIf</c>: the painter draws
@@ -63,6 +65,12 @@ public readonly partial struct ControlContext
 
     // This row's id + a part's name, made once per app.
     private string Join(string part) => App.Id(Id, part);
+
+    internal bool Released(Rect area, out bool hovered, string part = "")
+    {
+        hovered = false;
+        return Enabled && !_interaction.PopupOpen && Interact.Released(Join(part), area, VisibleArea, out hovered);
+    }
 
     // ── Clicks ──────────────────────────────────────────────────────────
 
@@ -143,27 +151,6 @@ public readonly partial struct ControlContext
     }
 
     // ── Keys ────────────────────────────────────────────────────────────
-
-    /// <summary>True while this control is capturing keys (see <see cref="StartKeyCapture"/>).</summary>
-    public bool CapturingKeys => _interaction.CaptureOwner == Id;
-
-    /// <summary>
-    /// Starts capturing keys for this control. While capturing, the menu key
-    /// does not hide the menu. Call <see cref="StopKeyCapture"/> when done.
-    /// </summary>
-    public void StartKeyCapture() => _interaction.StartCapture(Id);
-
-    /// <summary>Stops waiting for a key (started with <see cref="StartKeyCapture"/>).</summary>
-    public void StopKeyCapture() => _interaction.StopCapture(Id);
-
-    /// <summary>Call each frame while still capturing, so a capture whose row stops drawing is dropped (not left dangling).</summary>
-    internal void KeepKeyCapture() => _interaction.MarkCaptureDrawn();
-
-    /// <summary>True while <paramref name="key"/> is held, anywhere in Windows.</summary>
-    public bool IsKeyDown(Key key) => App.IsKeyDown(key);
-
-    /// <summary>The menu and panic keys. They can't be bound to settings.</summary>
-    public bool IsReserved(Key key) => _interaction.IsReserved(key);
 
     // ── Changes ─────────────────────────────────────────────────────────
 

@@ -66,6 +66,9 @@ jobs:
       - name: Test
         run: dotnet test --project tests/Laniakea.Tests -c Release --no-build
 
+      - name: Test the game side on .NET Framework
+        run: dotnet test --project tests/Laniakea.Bridge.FrameworkTests -c Release --no-build
+
       - name: Native AOT publish
         run: >
           dotnet publish samples/Laniakea.Sample/Laniakea.Sample.csproj
@@ -84,7 +87,11 @@ jobs:
           }
           Get-ChildItem packages
 
-      - name: Release zip (the offline alternative to nuget.org)
+      - name: Verify the exact release packages, template and Bridge pair
+        shell: pwsh
+        run: ./tests/package-smoke.ps1 -PackageFeed ./packages
+
+      - name: Release zip (local Laniakea package feed)
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.version }}'
@@ -119,10 +126,13 @@ jobs:
           global-json-file: global.json
       - run: bash tests/template-check.sh
 
+  docs:
+    uses: ./.github/workflows/docs-build.yml
+
   publish:
     name: Publish to nuget.org and GitHub
-    needs: [build, template]
-    if: github.ref_type == 'tag'   # a manual run only builds
+    needs: [build, template, docs]
+    if: github.event_name == 'push' && github.ref_type == 'tag'   # a manual run only builds, even if it targets a tag
     runs-on: ubuntu-latest
     environment: nuget
     permissions:
@@ -142,8 +152,9 @@ jobs:
       - name: Push to nuget.org
         run: |
           # --skip-duplicate: a re-run after a partial failure pushes only what is missing.
+          # Push symbols separately so a primary push never implicitly pushes the same symbols.
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate
+            --source https://api.nuget.org/v3/index.json --skip-duplicate --no-symbols
           dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
 

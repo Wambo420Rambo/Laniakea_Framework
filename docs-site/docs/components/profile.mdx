@@ -46,12 +46,14 @@ right follows. (The real *Choose picture* opens a file dialog.)
 |---|---|---|---|
 | `Name` | `string` | `"operator"` | The user's name. |
 | `Tagline` | `string` | `"local · session"` | The smaller line under the name. |
-| `Picture` | `string?` | `null` | A file next to the exe (a picked picture is copied there as `app-avatar.png`), a full path, or `null` for the default avatar. |
+| `Picture` | `string?` | `null` | The copied avatar's filename, a local full path, or `null` for the default avatar. |
 
 ## Behaviour
 
 - The editor shows the picture on the left, name and tagline on the right,
   then *Choose picture* and *Remove*.
+- Avatar storage uses the same folder and copy rules as [Picture](./picture.mdx#behaviour).
+  Remove clears the avatar without deleting its copy.
 - It fills its card: put it first in its own section.
 - A `null` name or tagline from an edited file becomes an empty string.
 - Attribute-only: there is no code-page version.

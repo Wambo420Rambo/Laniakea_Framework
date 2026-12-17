@@ -6,12 +6,21 @@ internal sealed partial class BackgroundWriter
     /// <summary>
     /// Writes a unique temporary file, flushes it to the disk, then moves it over
     /// <paramref name="path"/>. The flush comes first so a power loss can't leave
-    /// the rename on disk with an empty or half-written file behind it (F7).
+    /// the rename on disk with an empty or half-written file behind it.
     /// </summary>
     public static void WriteFile(string path, string text) => WriteFile(path, text, null);
 
     /// <param name="beforeMove">The test seam: runs between the flush and the rename (a crash there must leave the old file).</param>
-    internal static void WriteFile(string path, string text, Action? beforeMove)
+    internal static void WriteFile(string path, string text, Action? beforeMove) =>
+        WriteFile(path, System.Text.Encoding.UTF8.GetBytes(text), overwrite: true, beforeMove);
+
+    internal static void WriteFile(string path, ReadOnlySpan<byte> bytes, bool overwrite, Action? beforeMove = null) =>
+        PublishFile(path, bytes, null, overwrite, beforeMove);
+
+    internal static void CopyFile(string path, Stream source, bool overwrite, Action? beforeMove = null) =>
+        PublishFile(path, default, source, overwrite, beforeMove);
+
+    private static void PublishFile(string path, ReadOnlySpan<byte> bytes, Stream? source, bool overwrite, Action? beforeMove)
     {
         var temporary = TemporaryPath(path);
         try
@@ -20,13 +29,13 @@ internal sealed partial class BackgroundWriter
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder); // a SettingsFile in a sub-folder would otherwise fail the write
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             {
-                var bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
-                stream.Write(bytes, 0, bytes.Length);
+                if (source is null) stream.Write(bytes);
+                else source.CopyTo(stream);
                 stream.Flush(flushToDisk: true);
             }
 
             beforeMove?.Invoke();
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite);
         }
         finally
         {

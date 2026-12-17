@@ -180,6 +180,60 @@ public sealed class MenuPartsTests : IDisposable
         Assert.Null(app.Translate);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Worker_look_updates_wait_for_the_next_attached_frame(bool themePage)
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = NewTitle(), ErrorDialog = ErrorDialog.Never, ThemePage = themePage,
+            NotificationCorner = ScreenCorner.TopLeft,
+            Translate = text => text == "Save" ? "Speichern" : null,
+        });
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        var context = app.Runtime!.Context;
+        Assert.Equal("Speichern", context.Tr("Save"));
+        Assert.Equal(ScreenCorner.TopLeft, context.Notices.Corner);
+
+        RunWorker(() =>
+        {
+            app.Translate = text => text == "Save" ? "Guardar" : null;
+            app.NotificationCorner = ScreenCorner.TopRight;
+        });
+        Assert.Equal("Speichern", context.Tr("Save"));
+        Assert.Equal(ScreenCorner.TopLeft, app.NotificationCorner);
+        Assert.Equal(ScreenCorner.TopLeft, context.Notices.Corner);
+
+        Frame(frame);
+        Assert.Equal("Guardar", context.Tr("Save"));
+        Assert.Equal(ScreenCorner.TopRight, app.NotificationCorner);
+        Assert.Equal(ScreenCorner.TopRight, context.Notices.Corner);
+        if (themePage) Assert.Equal(ScreenCorner.TopRight, app.Setup.Pages!.NotificationCorner);
+
+        RunWorker(() => app.Translate = null);
+        Assert.Equal("Guardar", context.Tr("Save"));
+        Frame(frame);
+        Assert.Null(app.Translate);
+        Assert.Equal("Save", context.Tr("Save"));
+    }
+
+    private static void RunWorker(Action action)
+    {
+        // Keep the test and the ImGui context on the same host thread across frames.
+        Exception? error = null;
+        var worker = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { error = ex; }
+        }) { IsBackground = true };
+        worker.Start();
+        Assert.True(worker.Join(TimeSpan.FromSeconds(5)), "The menu setter blocked the worker before the next frame.");
+        Assert.Null(error);
+    }
+
     [Fact]
     public void The_options_are_the_Theme_pages_start_values_and_its_reset_goes_back_to_them()
     {

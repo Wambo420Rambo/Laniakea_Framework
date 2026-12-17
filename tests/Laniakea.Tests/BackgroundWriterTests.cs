@@ -15,6 +15,19 @@ public sealed class BackgroundWriterTests : IDisposable
     }
 
     [Fact]
+    public void A_confirmed_flush_leaves_the_writer_idle_when_no_more_writes_are_queued()
+    {
+        var writer = new BackgroundWriter((_, _) => Thread.SpinWait(20_000));
+        var target = Path.Combine(_folder, "a.json");
+        for (var i = 0; i < 128; i++)
+        {
+            writer.Queue(target, "new settings");
+            Assert.True(writer.Flush(TimeSpan.FromSeconds(5)));
+            Assert.False(writer.Busy, "A completed flush must not still show Saving.");
+        }
+    }
+
+    [Fact]
     public async Task Flush_waits_for_the_write_in_flight_and_the_one_queued_behind_it()
     {
         using var started = new ManualResetEventSlim();
@@ -105,5 +118,28 @@ public sealed class BackgroundWriterTests : IDisposable
         var path = Path.Combine(_folder, "plain.json");
         BackgroundWriter.WriteFile(path, "{}");
         Assert.Equal("{}"u8.ToArray(), File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_flush_is_not_held_up_by_writes_queued_after_it()
+    {
+        using var firstStarted = new ManualResetEventSlim();
+        using var releaseFirst = new ManualResetEventSlim();
+        using var releaseLater = new ManualResetEventSlim();
+        var writer = new BackgroundWriter((path, _) =>
+        {
+            if (path == "first") { firstStarted.Set(); releaseFirst.Wait(TimeSpan.FromSeconds(10)); }
+            else releaseLater.Wait(TimeSpan.FromSeconds(10));
+        });
+
+        writer.Queue("first", "1");
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5)));
+        var flush = Task.Run(() => writer.Flush(TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => writer.WaitingFlushes == 1, TimeSpan.FromSeconds(5)));
+        writer.Queue("later", "2"); // a write that keeps the disk busy after the flush started
+        releaseFirst.Set();
+
+        Assert.True(flush.Wait(TimeSpan.FromSeconds(6)) && flush.Result);
+        releaseLater.Set();
     }
 }

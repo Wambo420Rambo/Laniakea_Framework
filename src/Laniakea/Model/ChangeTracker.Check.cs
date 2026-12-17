@@ -11,7 +11,7 @@ internal sealed partial class ChangeTracker
     /// With <paramref name="only"/>, only those rows are looked at (the rows a user edited).
     /// </summary>
     public IReadOnlyList<SettingChange> Check(ChangeReason reason, IReadOnlyCollection<Row>? only = null) =>
-        CheckPass(reason, only, null, false, out _);
+        Record(reason, CheckPass(reason, only, null, false, out _));
 
     /// <summary>
     /// <see cref="Check"/> once, then full passes with the same reason (G7)
@@ -21,7 +21,7 @@ internal sealed partial class ChangeTracker
     /// A row a later pass changed again after it was reported (A → B → A) gets
     /// one more change at the end, from the value last reported to the value it
     /// ends on, through <see cref="Changed"/> only (no OnChange, so no new cycle):
-    /// the bridge, <c>Watch</c> and every listener end on the live value (F1).
+    /// the bridge, <c>Watch</c> and every listener end on the live value.
     /// With <paramref name="valuesOnly"/>, the first pass looks at the plain
     /// value slots (plus the <paramref name="only"/> rows), skipping the object
     /// slots that would have to be JSON-serialised: a <c>Ui</c> value widget
@@ -33,7 +33,7 @@ internal sealed partial class ChangeTracker
     {
         var settle = new Settle();
         var first = CheckPass(reason, only, settle, valuesOnly, out var hadOnChange);
-        if (first.Count == 0 || !hadOnChange) return first;
+        if (first.Count == 0 || !hadOnChange) return Record(reason, first);
 
         var all = new List<SettingChange>(first);
         var exhausted = true;
@@ -59,7 +59,28 @@ internal sealed partial class ChangeTracker
         }
 
         if (settle.Late is { Count: > 0 } late) all.AddRange(ReportFinal(reason, settle, late));
-        return all;
+        return Record(reason, all);
+    }
+
+    // One edit can cause several passes, including changes to the same row.
+    // Keep the first old value of each field and of each separate hotkey.
+    private IReadOnlyList<SettingChange> Record(ChangeReason reason, IReadOnlyList<SettingChange> changes)
+    {
+        if (changes.Count > 0 && reason is ChangeReason.User or ChangeReason.Reset or ChangeReason.Config)
+        {
+            var entries = new List<(Row, SettingChange)>(changes.Count);
+            HashSet<(Row, bool)>? recorded = changes.Count > 1 ? [] : null;
+            for (var i = 0; i < changes.Count; i++)
+            {
+                var change = changes[i];
+                var row = change.Row ?? change.HotkeyRow!;
+                if (recorded is not null && !recorded.Add((row, change.HotkeyRow is not null))) continue;
+                entries.Add((row, change));
+            }
+            History.Record(entries, Environment.TickCount64, merge: reason == ChangeReason.User);
+        }
+
+        return changes;
     }
 
     private List<SettingChange> CheckPass(ChangeReason reason, IReadOnlyCollection<Row>? only,
@@ -90,27 +111,14 @@ internal sealed partial class ChangeTracker
         }
 
         if (changes is null) return [];
-        var values = new List<(Row Row, SettingChange Change)>();
-        var anyValue = false;
-        foreach (var (row, change, hotkey) in changes)
-        {
-            if (hotkey) continue;
-            values.Add((row, change));
-            anyValue = true;
-        }
-
         Interlocked.Add(ref _version, changes.Count);
-        if (anyValue) _snapshotStale = true;
-        // Ctrl+Z takes back the user's own edits and a right-click Reset (its notice
-        // says so): not loading, undo itself, configs, the game or your code's Set
-        // (a game loop's Set would flood it).
-        if (values.Count > 0 && reason is ChangeReason.User or ChangeReason.Reset)
-            History.Record(values, Environment.TickCount64, merge: reason == ChangeReason.User);
-        // A loaded config replaces what Ctrl+Y would bring back. Code and the game don't:
-        // a game loop that sets a value every frame would make redo useless.
-        else if (values.Count > 0 && reason == ChangeReason.Config)
-            History.ClearRedo();
+        if (changes.Exists(c => !c.Hotkey)) _snapshotStale = true;
 
+        // During history replay OnChange still runs for external effects. Its
+        // writes to other settings must not override the exact restored state.
+        var replay = reason is ChangeReason.Undo or ChangeReason.Redo;
+        var baseline = replay && changes.Exists(c => !c.Hotkey && c.Row.OnChange is not null)
+            ? _slots.Keys.Select(row => (Row: row, Slot: ChangeSlot.For(row))).ToArray() : null;
         foreach (var (row, change, hotkey) in changes)
         {
             try
@@ -120,24 +128,48 @@ internal sealed partial class ChangeTracker
                     hadOnChange = true;
                     onChange(change.NewValue);
                 }
-
-                Changed?.Invoke(change);
             }
             catch (Exception error) when (Fault is { } fault)
             {
-                fault($"{change.Name} change handler", error); // the other changes are still reported
+                fault($"{change.Name} change handler", error);
             }
+
+            if (!replay) Notify(change);
         }
+
+        if (baseline is not null)
+            foreach (var (row, slot) in baseline)
+                if (slot.Refresh(out var before, out _)) row.Control.Restore(row.Member!, before);
+        if (replay)
+            foreach (var (_, change, _) in changes) Notify(change);
 
         var result = new List<SettingChange>(changes.Count);
         foreach (var (_, change, _) in changes) result.Add(change);
         return result;
     }
 
+    private void Notify(SettingChange change)
+    {
+        foreach (var listener in Delegate.EnumerateInvocationList(Changed))
+        {
+            try { listener(change); }
+            catch (Exception error) when (Fault is { } fault)
+            {
+                fault($"{change.Name} change handler", error);
+            }
+        }
+    }
+
     private void CollectValue(Row row, ChangeReason reason, Settle? reported,
         ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
     {
         if (!_slots[row].Refresh(out var before, out var now)) return;
+        if (_createCopy is not null)
+        {
+            if (_roots.Contains(row)) _dirty.Add(row);
+            else foreach (var root in _roots)
+                if (root.Control is Lists.IListItemSource) _dirty.Add(root);
+        }
         if (reported is not null && !Report(reported, (row, false), now)) return;
         (changes ??= []).Add((row, new SettingChange(row.Member!.Name, before, now, reason) { Row = row }, false));
     }
@@ -154,6 +186,6 @@ internal sealed partial class ChangeTracker
         if (now == before) return;
         _hotkeys[row] = now;
         if (reported is not null && !Report(reported, (row, true), now)) return;
-        (changes ??= []).Add((row, new SettingChange(row.Member!.Name + ".hotkey", before, now, reason), true));
+        (changes ??= []).Add((row, new SettingChange(row.Member!.Name + ".hotkey", before, now, reason) { HotkeyRow = row }, true));
     }
 }

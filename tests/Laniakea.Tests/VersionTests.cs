@@ -25,28 +25,52 @@ public class VersionTests
             Assert.Contains("<Version>$(LaniakeaVersion)</Version>", File.ReadAllText(Path.Combine(Root(), project)));
     }
 
-    // A preview is only restored when the reference names it; release.ps1 raises these with Directory.Build.props.
+    // Package installation commands are canonical in Installation and the README.
     [Theory]
-    [InlineData("docs-site/docs/getting-started/bepinex.mdx")]
-    [InlineData("docs-site/docs/bridge/overview.mdx")]
-    public void Package_references_in_the_docs_name_the_version_being_packed(string file)
+    [InlineData("docs-site/docs/getting-started/installation.md")]
+    [InlineData("README.md")]
+    public void Package_commands_name_the_stable_version(string file)
     {
-        var props = File.ReadAllText(Path.Combine(Root(), "Directory.Build.props"));
-        var version = Regex.Match(props, "<LaniakeaVersion>([^<]+)</LaniakeaVersion>").Groups[1].Value;
+        var stable = StableVersion();
         var text = File.ReadAllText(Path.Combine(Root(), file));
-        var named = Regex.Matches(text, @"Include=""Laniakea(\.Bridge)?"" Version=""([^""]+)""").Select(m => m.Groups[2].Value).ToList();
-        Assert.NotEmpty(named);
-        Assert.All(named, v => Assert.Equal(version, v));
+        Assert.Contains($"dotnet new install Laniakea.Templates@{stable}", text);
+        Assert.Contains($"dotnet add package Laniakea --version {stable}", text);
+        Assert.Contains($"dotnet add package Laniakea.Bridge --version {stable}", text);
     }
 
     [Fact]
-    public void The_docs_name_the_version_being_packed()
+    public void Bridge_tutorial_names_the_starter_and_is_linked_from_the_overview()
+    {
+        var root = Root();
+        var tutorial = File.ReadAllText(Path.Combine(root, "docs-site/docs/getting-started/bepinex.mdx"));
+        var overview = File.ReadAllText(Path.Combine(root, "docs-site/docs/bridge/overview.mdx"));
+        Assert.Contains("samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj", tutorial);
+        Assert.Contains("(../getting-started/bepinex.mdx)", overview);
+    }
+
+    private static string StableVersion() => File.ReadAllText(Path.Combine(Root(), "docs-site", "stable-version.txt")).Trim();
+
+    [Fact]
+    public void Shipping_instructions_include_native_and_managed_dependencies()
+    {
+        var doc = File.ReadAllText(Path.Combine(Root(), "docs-site/docs/features/shipping.mdx"));
+        Assert.Contains("entire publish directory", doc);
+        Assert.Contains("cimgui.dll", doc);
+        Assert.Contains(".runtimeconfig.json", doc);
+        Assert.DoesNotContain("Single-file exe +", doc);
+    }
+
+    [Fact]
+    public void Docs_distinguish_public_feed_from_source_build()
     {
         var props = File.ReadAllText(Path.Combine(Root(), "Directory.Build.props"));
         var version = Regex.Match(props, "<LaniakeaVersion>([^<]+)</LaniakeaVersion>").Groups[1].Value;
         var config = File.ReadAllText(Path.Combine(Root(), "docs-site", "docusaurus.config.js"));
         Assert.Contains($"const laniakeaVersion = '{version}';", config);
         var installation = File.ReadAllText(Path.Combine(Root(), "docs-site", "docs", "getting-started", "installation.md"));
-        Assert.Contains($"The current version is **{version}**", installation);
+        Assert.Contains($"published stable release, **{StableVersion()}**", installation);
+        Assert.Contains("stable-version.txt", config);
+        Assert.True(Version.Parse(StableVersion()) <= Version.Parse(version.Split('-')[0]));
+        Assert.Contains("Requires 1.4.0 or later", File.ReadAllText(Path.Combine(Root(), "docs-site/docs/features/options.mdx")));
     }
 }

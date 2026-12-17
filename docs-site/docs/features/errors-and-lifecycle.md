@@ -29,16 +29,22 @@ flowchart LR
 |---|---|
 | `LaniakeaMenu.Create` | Reads the class and checks the options. Throws for a mistake (naming the member) and writes nothing to disk. |
 | `Start`, `Attach` or `Run` | Claims the app (one menu per process, one copy per app), places and copies the files (see [where files go](./saving.mdx#where-the-files-go)), reads the settings file, raises `Loaded`. |
-| Frames | `Frame`, then queued `Set` work, the menu, `Changed`, `OnDraw`, panels, notifications. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
+| Frames | Queued `Set` work, `Frame`, input, `OnDraw`, panels, menu, notifications and change reporting. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
 | Closing starts | The user pressed Unload or the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
 | `Closing` | Raised once. A `Set` here, or one already queued, is applied and saved. |
-| Final save | The settings file is written. The log is flushed (up to 2 s). |
+| Final save | The app attempts the pending save, then flushes the log (up to 2 s). |
 | `OnClose` | Your last code. Runs after the save, on the render thread (with `Attach`: the thread that drew the last frame). |
 | Closed | Sounds stop and the sound thread ends; `Closed` completes. `Run` returns `0`, or `1` after an error. |
 
 A `Set` that arrives after the final save waits for it, then is applied and
 saved on its own thread. The second app in the same process can start once
 `Closed` has completed.
+
+An exception in one event listener is reported and later
+listeners still run. A failing button listener suppresses the local button
+method. A failing `EnableIf` condition disables its row. Avoid self-posting
+callbacks on shutdown. After 100 rounds the app reports and discards the
+remaining queue. `Dispose` also releases a bridge opened before `Start`.
 
 ## Errors
 
@@ -96,7 +102,7 @@ follows `ErrorDialog` but has no event.
 | A mistake in the settings class or options | `Create` throws `InvalidOperationException` naming the member. Inside `LaniakeaMenu.Run` that becomes a message box (following `ErrorDialog`), the details in `error.log`, and exit code `1`. |
 | Another Laniakea UI menu runs in this process | `Start`/`Attach` throws `InvalidOperationException`: `Another Laniakea UI menu ("My Menu") is already running in this process. …` |
 | The same app (same exe folder and `InstanceKey`, `AppId` or `Title`) runs elsewhere | `"My Menu is already running. Close the other copy first (Unload or the panic key)."` |
-| The settings file can't be read | It is moved aside (`.bad.json`) and the defaults are used. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
+| The settings file can't be read | The defaults are used. The file is moved aside (`.bad.json`) if possible; otherwise saving is disabled. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
 
 ## See also
 

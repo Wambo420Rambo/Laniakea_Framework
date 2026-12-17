@@ -1,4 +1,6 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Numerics;
 using System.Text;
 using ImGuiNET;
@@ -278,8 +280,10 @@ public sealed class BridgeRobustnessTests : IDisposable
 
     // ---- Game side --------------------------------------------------------
 
-    [Fact]
-    public async Task The_game_side_refuses_a_menu_with_another_protocol()
+    [Theory]
+    [InlineData("2")]
+    [InlineData("99")]
+    public async Task The_game_side_refuses_a_menu_with_another_protocol(string offered)
     {
         using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -295,7 +299,7 @@ public sealed class BridgeRobustnessTests : IDisposable
         Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
         // The refusal comes on hello; no "ready" after it. On Windows the link has
         // already hung up then, and writing it would throw "Pipe is broken".
-        await writer.WriteLineAsync("hello\t99");
+        await writer.WriteLineAsync(Wire.Line(Wire.Hello, offered));
 
         // The link hangs up instead of turning the features on.
         try
@@ -309,8 +313,61 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         link.Poll();
         Assert.False(link.Connected);
-        Assert.Contains("protocol 99", link.Problem);
-        Assert.Contains(logged, line => line.Contains("refused the menu"));
+        Assert.Equal("The game plugin and menu don't match. Install both from the same mod release.", link.Problem);
+        Assert.Contains(logged, line => line.Contains($"menu protocol {offered}, game plugin expects protocol {Wire.Protocol}"));
+    }
+
+    [Fact]
+    public async Task A_pipe_that_refuses_access_is_reported_once_with_the_reason()
+    {
+        TestCategories.RequireWindows();
+        var security = new PipeSecurity();
+        using (var me = WindowsIdentity.GetCurrent())
+        {
+            security.AddAccessRule(new PipeAccessRule(me.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(me.User!, PipeAccessRights.ReadWrite, AccessControlType.Deny));
+        }
+
+        using var server = NamedPipeServerStreamAcl.Create(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+        var link = LaniakeaLink.Connect(_name);
+        _cleanup.Add(link);
+        var logged = new List<string>();
+        link.Log += logged.Add;
+        var cancellation = TestContext.Current.CancellationToken;
+
+        // Three reconnect attempts: the reason is said on the first, not again.
+        var deadline = Environment.TickCount64 + 3_500;
+        while (Environment.TickCount64 < deadline)
+        {
+            link.Poll();
+            await Task.Delay(20, cancellation);
+        }
+
+        Assert.Single(logged, line => line.Contains("Windows refused access"));
+        Assert.Contains("administrator", link.Problem);
+        Assert.False(link.Connected);
+    }
+
+    [Fact]
+    public async Task Dispose_ends_a_connected_link_without_waiting_for_the_menu()
+    {
+        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var link = LaniakeaLink.Connect(_name);
+        var cancellation = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        var reader = new StreamReader(server, new UTF8Encoding(false));
+        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        await server.WriteAsync(Encoding.UTF8.GetBytes("hello\t3\nready\n"), cancellation);
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!link.Connected && Environment.TickCount64 < deadline) await Task.Delay(10, cancellation);
+        Assert.True(link.Connected);
+
+        // The menu says nothing more: the link's read is waiting. Dispose must end it, not time out.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        link.Dispose();
+        Assert.True(watch.ElapsedMilliseconds < 1_000, $"Dispose took {watch.ElapsedMilliseconds} ms.");
     }
 
     [Fact]
@@ -327,7 +384,7 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         var reader = new StreamReader(server, new UTF8Encoding(false));
         Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
-        var junk = Encoding.UTF8.GetBytes("hello\t2\nset\tBig\t" + new string('x', LineFramer.MaxLineBytes + 10));
+        var junk = Encoding.UTF8.GetBytes("hello\t3\nset\tBig\t" + new string('x', LineFramer.MaxLineBytes + 10));
         try
         {
             await server.WriteAsync(junk, cancellation);
@@ -356,6 +413,8 @@ public sealed class BridgeRobustnessTests : IDisposable
     public async Task Ready_still_arrives_after_every_setting_when_the_connect_burst_overflows(int queueSize)
     {
         var (_, frame, bridge) = Menu(queueSize: queueSize);
+        var connections = 0;
+        bridge.GameConnected += () => connections++;
         using var pipe = RawGame();
         Until(() => bridge.Connected, frame); // the burst was queued while the game read nothing
 
@@ -380,6 +439,33 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.True(readyAfter >= 0, "the game never got ready");
         Assert.Equal(3, readyAfter); // Fov, Immortal and Notes all came before it
+        Assert.Equal(1, connections);
+    }
+
+    [Fact]
+    public void GameConnected_waits_until_ready_has_been_queued()
+    {
+        var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        var longText = new string('x', 64 * 1024);
+        var settings = Enumerable.Range(0, 8).Select(i => ($"Setting{i}", (object?)longText));
+        using var bridge = new LaniakeaBridge(_name, new BridgeHooks(
+            posted.Enqueue, () => settings, () => true, _ => { }, () => false,
+            new LaniakeaLog(10, null), (_, _) => null))
+        {
+            QueueSize = 1,
+            CloseWhenGameExits = false,
+        };
+        var connections = 0;
+        bridge.GameConnected += () => connections++;
+        using var game = RawGame();
+        Assert.True(SpinWait.SpinUntil(() => !posted.IsEmpty, TimeSpan.FromSeconds(5)));
+        Assert.True(posted.TryDequeue(out var accept));
+        accept();
+
+        // With the game not reading, the first large write blocks and the remaining
+        // settings cannot all fit. In particular Ready has not yet been queued.
+        Assert.True(bridge.IsSyncing);
+        Assert.Equal(0, connections);
     }
 
     [Fact]
@@ -510,8 +596,8 @@ public sealed class BridgeRobustnessTests : IDisposable
     }
 
     // F4: a game that doesn't Poll (a loading screen) while the menu connects, floods
-    // changes and goes away must still get MenuConnected and MenuLost, and each
-    // setting's newest value, even past the 10,000-callback limit.
+    // changes and goes away must still get MenuConnected and MenuLost. Poll in
+    // batches to observe the newest value before disconnect.
     [Fact]
     public void A_game_that_pauses_Poll_still_gets_the_lifecycle_and_the_newest_values()
     {
@@ -546,12 +632,19 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.True(steady >= 40, "the game never settled on the menu's last value");
 
+        // While connected, bounded polls still deliver the latest coalesced value.
+        for (var i = 0; i < 50 && !events.Contains("Fov=555"); i++) link.Poll();
+
         app.Dispose(); // the menu goes: MenuLost
         deadline = Environment.TickCount64 + 10_000;
         while (link.Connected && Environment.TickCount64 < deadline) Thread.Sleep(5);
         Assert.False(link.Connected);
 
-        link.Poll();
+        while (!events.Contains("lost") && Environment.TickCount64 < deadline)
+        {
+            link.Poll();
+            Thread.Sleep(5);
+        }
 
         Assert.Equal("connected", events.First(e => e is "connected" or "lost"));
         Assert.Equal("lost", events.Last(e => e is "connected" or "lost"));
@@ -576,6 +669,30 @@ public sealed class BridgeRobustnessTests : IDisposable
         }
     });
 
+    [Fact]
+    public void Connection_status_survives_faulty_subscribers_and_reserves_the_protocol_for_technical_details()
+    {
+        var (app, frame, bridge) = Menu();
+        var events = new List<string>();
+        bridge.GameConnected += () => throw new InvalidOperationException("Bad connection subscriber");
+        bridge.GameConnected += () => events.Add("up");
+        bridge.GameDisconnected += () => throw new InvalidOperationException("Bad disconnect subscriber");
+        bridge.GameDisconnected += () => events.Add("down");
+        Assert.Same(bridge, app.Setup.Context.Bridge);
+        Assert.Equal("Disconnected", bridge.Status);
+        using (var game = RawGame())
+        {
+            Until(() => bridge.Connected, frame);
+            Assert.Equal("Connected", bridge.Status);
+            Assert.Contains($"Local protocol {Wire.Protocol}", bridge.DiagnosticSummary);
+            Assert.DoesNotContain(bridge.Name, bridge.DiagnosticSummary);
+            Assert.Contains("Dropped actions", bridge.DiagnosticSummary);
+        }
+        Until(() => !bridge.Connected && events.Contains("down"), frame);
+        Assert.Equal(["up", "down"], events);
+        Assert.Equal("Disconnected", bridge.Status);
+    }
+
     // ---- Helpers ----------------------------------------------------------
 
     private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu(int queueSize = 4096)
@@ -596,7 +713,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     }
 
     // A game that speaks the protocol by hand: says hello, then leaves the pipe to the test.
-    private NamedPipeClientStream RawGame(string protocol = "2")
+    private NamedPipeClientStream RawGame(string protocol = "3")
     {
         var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
         pipe.Connect(5000);

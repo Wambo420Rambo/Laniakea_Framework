@@ -61,6 +61,9 @@ public readonly ref struct PopupContext
     public bool Clicked(Rect area, out bool hovered, string part = "")
         => Interact.Clicked(_interaction.Context.Id(_id, part), area, Bounds, out hovered);
 
+    internal bool Released(Rect area, out bool hovered, string part) =>
+        Interact.Released(_interaction.Context.Id(_id, part), area, Bounds, out hovered);
+
     /// <summary>Like <see cref="ControlContext.Held"/>, for areas inside the popup (dragging).</summary>
     public bool Held(Rect area, out bool hovered, string part = "")
         => Interact.Held(_interaction.Context.Id(_id, part), area, Bounds, out hovered);
@@ -75,7 +78,7 @@ public readonly ref struct PopupContext
             && ImGui.IsMouseClicked(ImGuiMouseButton.Left)
             // An item pressed inside the popup (a check box) makes plain IsWindowHovered false, which closed the popup on every pick.
             && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-        if (clickedOutside || ImGui.IsKeyPressed(ImGuiKey.Escape))
+        if (clickedOutside || ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsKeyPressed(ImGuiKey.GamepadFaceRight, false))
             _interaction.ClosePopup();
 
         ImGui.PopClipRect();

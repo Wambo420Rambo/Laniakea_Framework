@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -25,18 +24,6 @@ namespace Laniakea.Bridge
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? "",
         };
-
-        /// <summary>The non-generic form of <see cref="TryParse{T}"/>, for a member's type known only at run time.</summary>
-        public static bool TryParse(Type type, string text, out object? value)
-        {
-            var arguments = new object?[] { text, null };
-            var ok = (bool)ParseMethod.MakeGenericMethod(type).Invoke(null, arguments)!;
-            value = arguments[1];
-            return ok;
-        }
-
-        private static readonly System.Reflection.MethodInfo ParseMethod = typeof(Values).GetMethods()
-            .First(m => m.Name == nameof(TryParse) && m.IsGenericMethodDefinition);
 
         public static bool TryParse<T>(string text, out T value)
         {

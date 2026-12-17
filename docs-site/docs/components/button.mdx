@@ -58,7 +58,7 @@ comma-separated, in any order.
 |---|---|---|---|
 | `Text` | `string` | method name in words | Text on the button. |
 | `Confirm` | `bool` | `false` | Asks "Click again" before running. For things that can't be undone. |
-| `Hotkey` | `Key` | `Key.None` | Presses the button from anywhere, menu open or not. The row shows the key; the user can rebind it. |
+| `Hotkey` | `Key` | `Key.None` | Presses the button even when the menu is closed, subject to the same shortcut rules as [keybinds](./keybind.mdx#behaviour). The row shows the key; the user can rebind it. |
 | `Style` | `ButtonStyle` | `Auto` | `Auto` (accent when it fills the row, plain beside a label), `Plain`, `Accent`, `Danger`, `Success`. |
 
 Plus the [common properties](./index.mdx#common-properties).
@@ -74,9 +74,11 @@ Plus the [common properties](./index.mdx#common-properties).
 - `menu.ButtonPressed` runs before the method with the button's `Name`
   (`"Aim.Reset"` for a nested card) and `Label`. Set `Handled = true` to skip
   the method.
-- With a bridge connected, the press goes to the game's `link.On("Name", …)`
-  and the local method is skipped; while no game is connected, the local
-  method runs. See [Laniakea.Bridge](../bridge/overview.mdx).
+- With an active Bridge session, a custom `[Button]` press goes to the game's
+  `link.On("Name", ...)` handler instead of running the local method. Presses
+  made while the game is still synchronizing can be dropped, not replayed.
+  Without a session the local method runs. Built-in menu actions stay local.
+  See [Bridge](../bridge/overview.mdx).
 
 ## Errors at start-up
 
@@ -87,7 +89,7 @@ Plus the [common properties](./index.mdx#common-properties).
 
 ```csharp
 if (ui.Button("Save loadout")) SaveLoadout();
-ui.Button("Wipe", ButtonStyle.Danger);
+if (ui.Button("Wipe", ButtonStyle.Danger)) Wipe();
 ui.Button("Reload", () => Reload());
 ```
 

@@ -2,14 +2,12 @@ using Laniakea.Bridge;
 
 namespace Laniakea;
 
-// Protocol 3: the game asks the menu to change a setting ("put"); the menu applies it or says no.
+// The game asks the menu to change a setting ("put"); the menu applies it or says no.
 public sealed partial class LaniakeaBridge
 {
-    private volatile int _protocol = Wire.Protocol;
-
     /// <summary>
     /// True (the default): the game may change settings with <c>link.Set(name, value)</c>
-    /// (a <c>Laniakea.Bridge</c> of protocol 3 or newer). The change is applied on the menu
+    /// on a compatible bridge. The change is applied on the menu
     /// thread like <c>menu.Set</c>: kept in range, reported as <see cref="ChangeReason.Game"/>,
     /// saved, and sent back to the game. A setting the menu shows as locked
     /// (its <c>EnableIf</c> is false) is refused like the user's own click would be.
@@ -18,19 +16,20 @@ public sealed partial class LaniakeaBridge
     /// </summary>
     public bool AllowGameChanges { get; set; } = true;
 
-    // Names with a "put" waiting for the menu thread, and the newest value asked for each (F3).
-    private readonly Dictionary<string, string> _puts = new(StringComparer.Ordinal);
+    // Names with a "put" waiting for the menu thread, and the newest value asked for each.
+    private readonly Dictionary<(BridgeServer.Session Session, string Name), string> _puts = new();
 
     // Pipe thread: the game asked for a change. Applied (or refused) between frames.
     // A game that sets a value every frame faster than the menu draws queues one
     // piece of work per name, not per line: the newest value wins, as with Publish.
-    private void Put(string name, string text)
+    private void Put(BridgeServer.Session session, string name, string text)
     {
+        var key = (session, name);
         lock (_puts)
         {
-            if (_puts.ContainsKey(name))
+            if (_puts.ContainsKey(key))
             {
-                _puts[name] = text; // already queued: it will apply this value
+                _puts[key] = text; // already queued: it will apply this value
                 return;
             }
 
@@ -41,15 +40,15 @@ public sealed partial class LaniakeaBridge
                 return;
             }
 
-            _puts[name] = text;
+            _puts[key] = text;
         }
 
         _hooks.Post(() =>
         {
             string latest;
             lock (_puts)
-                if (!_puts.Remove(name, out latest!)) return;
-            Apply(name, latest);
+                if (!_puts.Remove(key, out latest!)) return;
+            if (_server.IsCurrent(session)) Apply(name, latest);
         });
     }
 

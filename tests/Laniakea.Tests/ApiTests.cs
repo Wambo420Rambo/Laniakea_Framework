@@ -116,12 +116,139 @@ public sealed class ApiTests : IDisposable
         Assert.Equal([60f], seen);
     }
 
+    private class BaseWatchSettings
+    {
+        [Toggle, SavedAs("BaseEnabled")] public bool Enabled;
+    }
+
+    private sealed class DerivedWatchSettings : BaseWatchSettings
+    {
+        [Toggle, SavedAs("DerivedEnabled")] public new bool Enabled;
+    }
+
+    [Fact]
+    public void Watch_distinguishes_hidden_members_with_the_same_name()
+    {
+        var app = LaniakeaMenu.Create(new DerivedWatchSettings(), Options);
+        var derived = new List<bool>();
+        var inherited = new List<bool>();
+        using var watch = app.Watch(s => s.Enabled, derived.Add);
+        using var watchBase = app.Watch(s => ((BaseWatchSettings)s).Enabled, inherited.Add);
+
+        var handle = app.Setting(s => s.Enabled);
+        var handleSeen = new List<bool>();
+        using var viaHandle = handle.Watch(handleSeen.Add);
+        app.Set(s => ((BaseWatchSettings)s).Enabled, true);
+        Assert.Empty(derived);
+        Assert.Equal([true], inherited);
+        Assert.False(handle.Value);
+        Assert.Empty(handleSeen);
+        handle.Set(true);
+        Assert.Equal([true], derived);
+        Assert.Equal([true], inherited);
+        Assert.Equal([true], handleSeen);
+    }
+
+    public interface IWatchAlias { bool On { get; set; } }
+    public class AliasedBase : IWatchAlias
+    {
+        [Toggle] public virtual bool On { get; set; }
+    }
+
+    public sealed class AliasedDerived : AliasedBase
+    {
+        public override bool On { get; set; }
+    }
+
+    [Fact]
+    public void Watch_accepts_interface_and_virtual_property_aliases()
+    {
+        var settings = new AliasedDerived();
+        using var app = LaniakeaMenu.Create<IWatchAlias>(settings, Options);
+        var byInterface = new List<bool>();
+        var byOverride = new List<bool>();
+        using var viaInterface = app.Watch(s => s.On, byInterface.Add);
+        using var viaOverride = app.Watch(s => ((AliasedDerived)s).On, byOverride.Add);
+        app.Set(s => s.On, true);
+        Assert.True(app.Setting(s => ((AliasedDerived)s).On).Value);
+        Assert.Equal([true], byInterface);
+        Assert.Equal([true], byOverride);
+    }
+
+    public interface IReadWatch<out T> { T Text { get; } }
+
+    public sealed class GeneratedCovariantSettings : IReadWatch<string>
+    {
+        [Text] public string Text { get; set; } = "";
+    }
+
+    private sealed class ReflectedCovariantSettings : IReadWatch<string>
+    {
+        [Text] public string Text { get; set; } = "";
+    }
+
+    public sealed class AmbiguousCovariantSettings : IReadWatch<string>, IReadWatch<Uri>
+    {
+        [Text] public string Text { get; set; } = "";
+        Uri IReadWatch<Uri>.Text => new("https://example.com");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Watch_reconciles_a_unique_covariant_interface_selector(bool generated)
+    {
+        IReadWatch<string> settings = generated ? new GeneratedCovariantSettings() : new ReflectedCovariantSettings();
+        Assert.Equal(generated, Shapes.IsGenerated(settings.GetType()));
+        using var app = LaniakeaMenu.Create<IReadWatch<object>>(settings, Options);
+        var seen = new List<object>();
+        using var watch = app.Watch(s => s.Text, seen.Add);
+        app.Set(s => SetText((IReadWatch<string>)s, "selected"));
+        Assert.Equal(["selected"], seen);
+
+        static void SetText(IReadWatch<string> target, string value)
+        {
+            if (target is GeneratedCovariantSettings generated) generated.Text = value;
+            else ((ReflectedCovariantSettings)target).Text = value;
+        }
+    }
+
+    [Fact]
+    public void Watch_preserves_exact_aliases_and_rejects_ambiguous_covariant_views()
+    {
+        using var app = LaniakeaMenu.Create(new AmbiguousCovariantSettings(), Options);
+        var seen = new List<string>();
+        using var watch = app.Watch(s => ((IReadWatch<string>)s).Text, seen.Add);
+
+        Assert.Throws<ArgumentException>(() => app.Watch(s => ((IReadWatch<object>)s).Text, _ => { }));
+        app.Set(s => s.Text = "exact");
+        Assert.Equal(["exact"], seen);
+    }
+
+    [Fact]
+    public void Typed_conditions_target_only_the_selected_hidden_row()
+    {
+        using var app = LaniakeaMenu.Create(new DerivedWatchSettings(), Options);
+        var rows = app.Setup.Model.RowsOf(nameof(DerivedWatchSettings.Enabled));
+        var inherited = Assert.Single(rows, row => row.Member!.SavedName == "BaseEnabled");
+        var derived = Assert.Single(rows, row => row.Member!.SavedName == "DerivedEnabled");
+
+        app.ShowIf(s => s.Enabled, _ => false);
+        Assert.True(inherited.Visible);
+        Assert.False(derived.Visible);
+
+        app.EnableIf(s => ((BaseWatchSettings)s).Enabled, _ => false);
+        Assert.False(inherited.Enabled);
+        Assert.Null(derived.EnableIf);
+    }
+
     [Fact]
     public void Watch_rejects_what_isnt_a_setting()
     {
         var app = LaniakeaMenu.Create(new Sample(), Options);
         Assert.Throws<ArgumentException>(() => app.Watch(s => s.Pings, _ => { }));
         Assert.Throws<ArgumentException>(() => app.Watch(s => s.Fov * 2, _ => { }));
+        Assert.Throws<ArgumentException>(() => app.Watch<double>(s => s.Fov, _ => { }));
     }
 
     [Fact]
@@ -442,7 +569,7 @@ public sealed class TypedApiTests : IDisposable
         Frame(frame);
         Assert.True(Of("Alpha").Visible);
 
-        Assert.True(Of("Esp").Enabled); // a condition that throws leaves the row usable, and is reported
+        Assert.False(Of("Esp").Enabled); // a failed permission check must leave the row disabled
         Assert.True(app.Setup.Context.Faults.Count > 0);
         app.Dispose();
     }

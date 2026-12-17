@@ -1,14 +1,30 @@
 ---
 title: Wire protocol
-description: The lines the menu and the game send on the bridge's named pipe, protocol versions, a sample session, timing and limits.
+description: The lines the menu and the game send on the bridge's named pipe, a sample session, timing and limits.
 ---
 
-# Wire protocol
+# Wire protocol (developer reference)
 
 You never write these lines yourself; `LaniakeaLink` and `LaniakeaBridge` do. They
 are documented so you can read a log or build a client in another language.
 
-<p className="ref-header">Protocol <code>3</code> (also speaks <code>2</code>) · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
+<p className="ref-header">Internal wire identifier <code>3</code> · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
+
+## Example: turn on Log test
+
+In the [BepInEx starter](../getting-started/bepinex.mdx), the menu's
+`LogTest` toggle starts off. These are selected **menu → game** lines from
+a fresh session. `[TAB]` represents an actual tab on the wire.
+
+```text
+set[TAB]LogTest[TAB]false
+ready
+set[TAB]LogTest[TAB]true
+```
+
+`ready` marks the end of the initial settings. The last line is sent when
+you turn the toggle on. The plugin handles it with `link.Get("LogTest", false)`
+inside its `Changed` callback. You don't write the wire lines yourself.
 
 ## Format
 
@@ -16,13 +32,13 @@ are documented so you can read a log or build a client in another language.
 - Fields are separated by a **tab**.
 - A backslash escapes tab (`\t`), newline (`\n`), carriage return (`\r`) and
   itself (`\\`).
-- Both sides send their protocol number first. Both speak protocols 2 and 3;
-  the menu answers in the game's protocol, so a mod built with an older
-  `Laniakea.Bridge` (2) still connects but can't use `Set`. A newer protocol than
-  a side's own is **refused** (`"… this menu 2 to 3: update the older one."`).
-  Either side's refusal ends up in `link.Problem`, and the link tries again
-  every second.
-- A line longer than 1 MB drops the connection, and the link connects again.
+- The plugin sends its wire identifier and process ID; the menu checks both
+  before replying with its own identifier. This build accepts only its current
+  format, identified by `3`. The identifier is internal, not a package version
+  or a settings option. On a mismatch, reinstall both parts from the same mod
+  release. Check the connection at runtime with the exact two files you package;
+  a successful build alone does not run the handshake.
+- A line longer than 1 MiB drops the connection, and the link connects again.
   Neither side sends a line that long: the menu skips the setting and warns
   once in `menu.Log`, so the game keeps the value it had (or its fallback);
   the game skips the `Publish` or `Note` and warns once in `link.Log`.
@@ -33,15 +49,15 @@ are documented so you can read a log or build a client in another language.
 | To | Line | Meaning |
 |---|---|---|
 | → menu | `hello 3 <pid>` | The game's protocol and process id. The menu checks the id against the pipe. |
-| → game | `hello 3` | The protocol both use (the game's, when it is 2 or 3). |
-| → game | `set <name> <value>` | One setting. Sent for every setting after `hello`, then for each change. |
-| → game | `ready` | Every setting has arrived. `MenuConnected` fires now. |
-| → game | `menu open` / `menu closed` | The menu was shown or hidden. `MenuToggled` fires. |
-| → game | `press <name>` | A `[Button]` was pressed. `On(name, …)` runs. |
+| → game | `hello 3` | The menu confirms the matching wire format. |
+| → game | `set <name> <value>` | One setting. Sent for eligible shared settings after `hello` (subject to the line limit), then for changes. |
+| → game | `ready` | Ends initial sync. The link becomes ready and queues `MenuConnected` for delivery in `Poll`. |
+| → game | `menu open` / `menu closed` | Menu visibility. After initial sync, visibility changes queue `MenuToggled` for delivery in `Poll`. |
+| → game | `press <name>` | A forwarded button press; callbacks registered with `On` are delivered in `Poll`. |
 | → game | `error <text>` | The menu refused the game. |
 | → menu | `pub <name> <value>` | A live value from `Publish`. |
 | → menu | `note <kind> <text>` | A notification from `Note`; kind is `Info`, `Success` or `Error`. |
-| → menu | `put <name> <value>` | `link.Set`: the game asks for a change (protocol 3). The menu answers with `set`, or with `no`. |
+| → menu | `put <name> <value>` | `link.Set`: the game asks for a change. Actual value changes are reflected with `set`; explicit refusals use `no`. There is no per-request acknowledgement. |
 | → game | `no <name> <reason>` | The menu refused a `put`. Written to `link.Log`. |
 | → menu | `beat` | The game is alive; sent when nothing else was sent for `link.Heartbeat` (1 s by default, 50 ms to 5 s). |
 
@@ -105,12 +121,13 @@ sequenceDiagram
 | Handshake must finish within | 10 s |
 | Menu drops a game it hasn't heard from for | 15 s |
 | Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |
-| Callbacks waiting for `Poll` | one `Changed` per setting (newest value); at most 10,000 in all, past that log lines, then presses, then changes are dropped (never connect, lose or toggle) and the next `Poll` logs how many |
+| Callbacks waiting for `Poll` | one `Changed` per setting (newest value); at most 10,000 in all, past that log lines, then presses, then changes are dropped (then the oldest connection or visibility transitions if no others remain) and the next `Poll` logs how many |
+| Work per game tick | Each poll starts one queued callback if available, then yields after 256 queued callbacks or about 4 ms between callbacks. A running callback is never preempted. A disconnect discards pending button and setting-change callbacks from that menu. |
 | `put` from the game | one piece of menu work per setting at a time; the newest value wins |
 | `note` from the game | at most 5 notifications a second; the rest are only logged |
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
-| Longest line | 1 MB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+| Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
 
 ## See also
 

@@ -21,9 +21,11 @@ public static class LaniakeaMenu
     /// <c>Create</c>, then <see cref="LaniakeaApp{TSettings}.Run"/>.</para>
     /// <para>The menu writes the settings object on its own render thread.
     /// Reading <c>bool</c>, <c>int</c>, <c>float</c>, enum and <see cref="Key"/>
-    /// fields from other threads is safe. Larger values such as a
-    /// <c>Vector4</c> colour can be read half-way through a change; copy them
-    /// into a local once per use, and don't rely on two fields changing together.</para>
+    /// fields from other threads does not tear, but separate reads do not give
+    /// a consistent group of values. Larger values such as a <c>Vector4</c> colour
+    /// can tear even when copied into a local. Use <see cref="Create{TSettings}"/>
+    /// and <see cref="LaniakeaApp{TSettings}.Snapshot"/> for a consistent read of
+    /// menu settings. Treat the returned snapshot as read-only.</para>
     /// <para>Mistakes in the settings class or options show a message box that
     /// names the member (details go to <c>error.log</c> next to the exe) and return 1.</para>
     /// </remarks>

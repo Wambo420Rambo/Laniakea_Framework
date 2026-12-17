@@ -47,10 +47,10 @@ The previews show sample runs.
 
 ## Install
 
-New project from the template:
+Start with the template (.NET 10 SDK on Windows):
 
 ```powershell
-dotnet new install Laniakea.Templates
+dotnet new install Laniakea.Templates@1.4.0
 dotnet new laniakea -n MyMod
 cd MyMod
 dotnet run
@@ -59,36 +59,35 @@ dotnet run
 Or add the packages to an existing project:
 
 ```powershell
-dotnet add package Laniakea
-dotnet add package Laniakea.Bridge   # game side only
+dotnet add package Laniakea --version 1.4.0
+dotnet add package Laniakea.Bridge --version 1.4.0   # game side only
 ```
+
+See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for source builds and offline use.
 
 ## Quick start
 
 ```csharp
 using Laniakea;
 
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
+{
+    Title = "My Mod",
+    AutoSave = true,
+});
+
 public sealed class Settings
 {
     [Page("Player", Icon = Icon.User)]
-    [Section("Cheats")]
-    [Toggle(Hotkey = Key.F6)]        public bool  GodMode;
-    [Slider(1, 10, Step = 0.5f)]     public float Speed = 1;
-    [Keybind]                        public Bind  Fly = new(Key.F, BindMode.Hold);
-
-    [Button("Add 100 gold")]
-    public void AddGold() => MyGame.Gold += 100;   // your own game code
+    [Section("Movement")]
+    [Toggle] public bool Enabled;
+    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
 }
-
-LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
-{
-    Title = "My Mod",
-    Target = "MyGame.exe",   // sit on the game's window and follow it
-    AutoSave = true,         // remember every change
-});
 ```
 
-Press **Insert** to open the menu.
+Press **Insert** to show or hide the menu. Without a target, shortcuts are global.
+For a game, set `Target` to its executable name to scope input to that window.
+The X hides the menu. **Unload** exits.
 
 ## Three ways to use it
 
@@ -151,7 +150,7 @@ the machine, the resolution and the GPU; run the tool on yours to compare.
 | Wayfinder (custom) | Frame CPU (worst of 7 pages) | 0.109 ms |
 | Wayfinder (custom) | Allocations (median page) | 1048.04 B/frame |
 | Wayfinder (custom) | Allocations (worst page) | 1472.04 B/frame — "Overview" |
-| Large menu | Frame CPU (1000 rows) | 0.055 ms |
+| Large menu | Frame CPU (100 active-page rows) | 0.055 ms |
 | Large menu | Allocations (static) | 0 B/frame |
 | Large menu | GC collections (static) | 0 / 0 / 0 over 2000 frames |
 | Large menu | Frame CPU (20 changes/frame) | 0.063 ms |
@@ -161,7 +160,7 @@ the machine, the resolution and the GPU; run the tool on yours to compare.
 | Bridge | Latency P95 | 0.052 ms |
 | Bridge | Latency P99 | 0.091 ms |
 | Bridge | Latency max | 13.855 ms |
-| Bridge | Throughput (menu→game) | 65,600 msg/s |
+| Bridge | Historical offered rate (menu→game) | 65,600 msg/s |
 | Bridge | Managed heap after 600 s | −1.89 MiB |
 
 Process CPU, RAM and thread counts cover the whole process (runtime, DX11 and the

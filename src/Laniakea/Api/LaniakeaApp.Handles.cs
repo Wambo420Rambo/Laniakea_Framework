@@ -16,12 +16,41 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <exception cref="ArgumentException">Not a row in the menu, or <typeparamref name="TValue"/> isn't the member's own type.</exception>
     public Setting<TValue> Setting<TValue>(Expression<Func<TSettings, TValue>> setting)
     {
-        var name = SettingWatch.MemberName(setting);
-        var rows = RowsFor(name);
+        var (name, rows) = SelectedRows(setting);
+        if (rows.Count == 0)
+            throw new ArgumentException($"{name} isn't a row in the menu: use Set(s => ...) for other members.", nameof(setting));
         var type = rows[0].Member!.Type;
         if (type != typeof(TValue))
             throw new ArgumentException($"{name} is {TypeNames.WithArticle(TypeNames.Friendly(type))}, not {TypeNames.Friendly(typeof(TValue))}.", nameof(setting));
-        return new Setting<TValue>(rows, OnMenuThread, Setup.Changes, (member, handler, done) => done(Watch(member, handler)));
+        return new Setting<TValue>(rows, OnMenuThread, Setup.Changes, handler => WatchRow(SavedRow(name, rows), handler));
+    }
+
+    private (string Name, IReadOnlyList<Row> Rows) SelectedRows<TValue>(Expression<Func<TSettings, TValue>> setting)
+    {
+        var (name, members) = SettingWatch.Path(setting);
+        var rows = Setup.Model.RowsOf(name);
+        if (rows.Count == 0 || (rows.Count == 1 && rows[0].Member!.Matches(members)))
+            return (name, rows);
+
+        List<Row> selected = [];
+        foreach (var row in rows)
+            if (row.Member!.Matches(members)) selected.Add(row);
+
+        // A real declaration always wins over a dispatch alias, notably when
+        // independently annotated base and derived properties have separate rows.
+        if (selected.Count == 0)
+        {
+            foreach (var row in rows)
+                if (row.Member!.Matches(members, aliases: true)) selected.Add(row);
+        }
+        if (selected.Count == 0)
+        {
+            foreach (var row in rows)
+                if (row.Member!.Matches(members, aliases: true, variants: true)) selected.Add(row);
+            if (selected.Count > 1)
+                throw new ArgumentException($"{name} matches multiple rows through a covariant interface selector.", nameof(setting));
+        }
+        return (name, selected);
     }
 
     /// <summary>
@@ -48,8 +77,9 @@ public sealed partial class LaniakeaApp<TSettings>
         Action<Row, Condition> add)
     {
         ArgumentNullException.ThrowIfNull(condition);
-        var name = SettingWatch.MemberName(setting);
-        var rows = RowsFor(name);
+        var (name, rows) = SelectedRows(setting);
+        if (rows.Count == 0)
+            throw new ArgumentException($"{name} isn't a row in the menu.", nameof(setting));
         var faults = Setup.Context.Faults;
         var where = $"{kind}({name})";
         var test = new Condition(() =>
@@ -61,7 +91,7 @@ public sealed partial class LaniakeaApp<TSettings>
             catch (Exception error)
             {
                 Faults.Report(faults, where, error);
-                return true;
+                return kind == "ShowIf"; // Keep visibility on error, keep an unsafe action disabled.
             }
         });
         // Rows are read on the menu thread: the new condition takes effect between frames.

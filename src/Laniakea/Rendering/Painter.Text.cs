@@ -3,7 +3,6 @@ using ImGuiNET;
 
 namespace Laniakea.Rendering;
 
-// Text.
 public readonly partial struct Painter
 {
     /// <summary>Size of <paramref name="text"/> in the given font.</summary>
@@ -14,6 +13,16 @@ public readonly partial struct Painter
     /// than the box is cut off at its right edge.
     /// </summary>
     public void Text(TextStyle style, Rect box, string text, Vector4 colour, Align align = Align.Left)
+        => Literal(style, box, Host.LaniakeaContext.Current.Tr(text), colour, align);
+
+    internal static Vector2 MeasureLiteral(TextStyle style, string text)
+    {
+        var font = Fonts.Get(style);
+        return font.CalcTextSizeA(Pixels(font), float.MaxValue, 0f, text);
+    }
+
+    // Already localized strings and user data (filenames, names, numeric values).
+    internal void Literal(TextStyle style, Rect box, string text, Vector4 colour, Align align = Align.Left)
         => Text(Fonts.Get(style), box, text, colour, align);
 
     /// <summary>Like <see cref="Text(TextStyle, Rect, string, Vector4, Align)"/>, from the large copy of the font: for text that is scaled up afterwards (<see cref="ScaleSince"/>).</summary>
@@ -30,7 +39,8 @@ public readonly partial struct Painter
 
     private void Text(ImFontPtr font, Rect box, string text, Vector4 colour, Align align)
     {
-        var size = Measure(font, text);
+        if (box.W <= 0 || box.H <= 0) return;
+        var size = font.CalcTextSizeA(Pixels(font), float.MaxValue, 0f, text);
         var x = align switch
         {
             Align.Center => box.X + (box.W - size.X) * 0.5f,
@@ -41,7 +51,7 @@ public readonly partial struct Painter
 
         var overflows = size.X > box.W + 0.5f;
         if (overflows) PushClip(box);
-        TextAt(font, new Vector2(x, y), text, colour);
+        _list.AddText(font, Pixels(font), UiScale.Snap(new Vector2(x, y)), C(colour), text);
         if (overflows) PopClip();
     }
 

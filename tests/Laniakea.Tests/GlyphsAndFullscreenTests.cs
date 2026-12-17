@@ -14,11 +14,13 @@ public sealed class GlyphsAndFullscreenTests : IDisposable
         [Toggle] public bool On;
     }
 
+    private readonly LaniakeaContext _fontsContext = new();
     private readonly IntPtr _context;
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"laniakea-glyphs-{Guid.NewGuid():N}");
 
     public GlyphsAndFullscreenTests()
     {
+        _fontsContext.MakeCurrent();
         _context = ImGui.CreateContext();
         ImGui.SetCurrentContext(_context);
         var io = ImGui.GetIO();
@@ -30,6 +32,7 @@ public sealed class GlyphsAndFullscreenTests : IDisposable
 
     public void Dispose()
     {
+        _fontsContext.ReleaseCurrent();
         ImGui.DestroyContext(_context);
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }

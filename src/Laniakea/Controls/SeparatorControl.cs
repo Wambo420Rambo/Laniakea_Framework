@@ -21,9 +21,9 @@ internal sealed class SeparatorControl(string title) : UnboundControl
         var x = box.X;
         if (title.Length > 0)
         {
-            var text = _text ??= title.ToUpperInvariant();
-            context.Painter.Text(TextStyle.Caption, box, text, theme.Ink3);
-            x += Painter.Measure(TextStyle.Caption, text).X + theme.ItemInset;
+            var text = context.App.Heading(title, _text ??= title.ToUpperInvariant());
+            context.Painter.Literal(TextStyle.Caption, box, text, theme.Ink3);
+            x += Painter.MeasureLiteral(TextStyle.Caption, text).X + theme.ItemInset;
         }
         if (x < box.Right)
             context.Painter.Line(new Vector2(x, y), new Vector2(box.Right, y), theme.Line);

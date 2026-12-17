@@ -34,15 +34,15 @@ public sealed partial class LaniakeaApp<TSettings>
     // The runtime's events, raised as this app's.
     private void Wire(MenuRuntime runtime)
     {
-        runtime.VisibilityChanged += visible => (visible ? Shown : Hidden)?.Invoke();
+        runtime.VisibilityChanged += visible => RaiseEach(visible ? "Shown handler" : "Hidden handler", visible ? Shown : Hidden);
         WireAware(runtime); // before RaiseFrame: ILaniakeaAware objects get the app before your Frame handlers run
         runtime.FrameStarted += RaiseFrame;
-        runtime.TargetFound += () => TargetFound?.Invoke();
-        runtime.TargetLost += () => TargetLost?.Invoke();
+        runtime.TargetFound += () => RaiseEach("TargetFound handler", TargetFound);
+        runtime.TargetLost += () => RaiseEach("TargetLost handler", TargetLost);
         runtime.ExclusiveFullscreenChanged += active =>
         {
             if (active) Log.Warn("The game is in exclusive fullscreen: the overlay can't show over it. Use borderless or windowed.");
-            ExclusiveFullscreen?.Invoke(active);
+            RaiseEach("ExclusiveFullscreen handler", ExclusiveFullscreen, active);
         };
     }
 }

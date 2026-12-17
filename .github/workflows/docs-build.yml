@@ -1,0 +1,50 @@
+name: Docs build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  api-reference:
+    name: Verify generated API reference
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Regenerate and compare API pages
+        shell: pwsh
+        run: |
+          dotnet run --project tools/ApiDocs --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code -- docs-site/docs/api
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git ls-files --others --exclude-standard -- docs-site/docs/api) { throw 'Untracked API reference output' }
+      - name: Compile C# examples from the docs
+        shell: pwsh
+        run: ./tests/docs-snippets.ps1
+
+  docs:
+    name: Build docs (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - run: npm ci
+      - run: npm run build

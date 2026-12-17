@@ -1,8 +1,22 @@
 namespace Laniakea;
 
-// Translation and notification corner, changed while the menu runs.
+// Appearance and navigation settings that can change while the menu runs.
 public sealed partial class LaniakeaApp<TSettings>
 {
+    /// <summary>
+    /// General keyboard navigation, initially <see cref="LaniakeaOptions.KeyboardNavigation"/>
+    /// (off by default). Read or set from any thread. The getter returns the requested
+    /// value immediately; the menu applies it at the next frame boundary.
+    /// Search, text entry, key capture, configured shortcuts and gamepad input are unchanged.
+    /// With <c>Attach</c>, the host still owns its ImGui navigation flags and key events.
+    /// This property is not saved by the framework.
+    /// </summary>
+    public bool KeyboardNavigation
+    {
+        get => Setup.Context.KeyboardNavigationRequested;
+        set => Setup.Context.KeyboardNavigationRequested = value;
+    }
+
     /// <summary>
     /// The translation of the text the menu draws: <see cref="LaniakeaOptions.Translate"/> until you set
     /// another one (or <c>null</c> for none). The menu draws the new language from the next frame, without

@@ -184,6 +184,63 @@ public class ShapeGeneratorTests
         Assert.Contains("bad attribute", error.Message);
     }
 
+    [Fact]
+    public void A_protected_hook_in_a_referenced_base_is_available_to_the_generated_model()
+    {
+        // Emit the base as real metadata, just like a referenced NuGet or project assembly.
+        var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Select(path => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(path)).ToArray();
+        const string prelude = "using Laniakea;\n";
+        var token = TestContext.Current.CancellationToken;
+        var options = new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary);
+        var library = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("ExternalShapeBase",
+            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(prelude + """
+                public class ExternalSettingsBase
+                {
+                    [Toggle(OnChange = nameof(Refresh))] public bool On;
+                    public int Calls;
+                    protected void Refresh(bool _) => Calls++;
+                }
+                """, cancellationToken: token)], refs, options);
+        using var baseBytes = new MemoryStream();
+        var emittedBase = library.Emit(baseBytes, cancellationToken: token);
+        Assert.True(emittedBase.Success, string.Join("\n", emittedBase.Diagnostics));
+        var client = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("ExternalShapeConsumer",
+            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText("public class ExternalDerivedSettings : ExternalSettingsBase {}", cancellationToken: token)],
+            refs.Append(Microsoft.CodeAnalysis.MetadataReference.CreateFromImage(baseBytes.ToArray())), options);
+        var generator = Microsoft.CodeAnalysis.CSharp.CSharpGeneratorDriver.Create(new Analyzers.Shapes.ShapeGenerator());
+        _ = generator.RunGeneratorsAndUpdateCompilation(client, out var output, out var diagnostics, token);
+        Assert.Empty(diagnostics);
+        using var clientBytes = new MemoryStream();
+        var emittedClient = output.Emit(clientBytes, cancellationToken: token);
+        Assert.True(emittedClient.Success, string.Join("\n", emittedClient.Diagnostics));
+
+        var context = new System.Runtime.Loader.AssemblyLoadContext(null, isCollectible: true);
+        context.Resolving += (_, name) => AssemblyLoadContextDefault(name);
+        baseBytes.Position = 0;
+        clientBytes.Position = 0;
+        _ = context.LoadFromStream(baseBytes);
+        var assembly = context.LoadFromStream(clientBytes);
+        var type = assembly.GetType("ExternalDerivedSettings", throwOnError: true)!;
+        var settings = Activator.CreateInstance(type)!;
+        Assert.True(Shapes.IsGenerated(type));
+        var row = Assert.Single(MenuModel.Build(settings).AllRows);
+        Assert.NotNull(row.OnChange);
+        row.OnChange(true);
+        Assert.Equal(1, type.GetField("Calls")!.GetValue(settings));
+
+        static Assembly? AssemblyLoadContextDefault(AssemblyName name) =>
+            System.Runtime.Loader.AssemblyLoadContext.Default.Assemblies.FirstOrDefault(a => AssemblyName.ReferenceMatchesDefinition(a.GetName(), name));
+    }
+    public sealed class LabelIsNotAMemberReference
+    {
+        public const string VisualLabel = "constant";
+        [Toggle(Label = nameof(VisualLabel))] public bool On;
+    }
+
+    [Fact]
+    public void A_label_matching_an_omitted_member_still_generates_the_shape() =>
+        Assert.True(Shapes.IsGenerated(typeof(LabelIsNotAMemberReference)));
     public sealed class Settings
     {
         [Slider(0, 180)] public float Fov = 90;

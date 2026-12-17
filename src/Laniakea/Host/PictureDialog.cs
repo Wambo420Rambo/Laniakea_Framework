@@ -16,6 +16,7 @@ internal static partial class PictureDialog
         public string? Owner;
         public bool Done;
         public string? Picked;
+        internal Action? Opening; // overlay can yield foreground input and z-order before launch
     }
 
     private static State S => LaniakeaContext.Current.Dialog;
@@ -34,27 +35,47 @@ internal static partial class PictureDialog
     /// Opens the dialog for the control <paramref name="owner"/>. Does nothing
     /// while it is already open. A result nobody collected is dropped.
     /// </summary>
-    public static void Open(string owner)
+    public static void Open(string owner) => Open(S, owner, StartPickerThread, Show);
+
+    internal static void Open(State state, string owner, Action<Action> launch, Func<string?> pick)
     {
-        var s = S;
-        var Gate = s.Gate;
-        lock (Gate)
+        lock (state.Gate)
         {
-            if (s.Owner is not null && !s.Done) return;
-            s.Owner = owner;
-            s.Done = false;
-            s.Picked = null;
+            if (state.Owner is not null && !state.Done) return;
+            state.Owner = owner;
+            state.Done = false;
+            state.Picked = null;
         }
 
-        var thread = new Thread(() =>
+        try
         {
-            var picked = Show();
-            lock (Gate)
+            state.Opening?.Invoke();
+            launch(() =>
             {
-                s.Picked = picked;
-                s.Done = true;
-            }
-        })
+                string? picked = null;
+                try { picked = pick(); }
+                finally { Complete(state, picked); }
+            });
+        }
+        catch
+        {
+            Complete(state, null);
+            throw;
+        }
+    }
+
+    private static void Complete(State state, string? picked)
+    {
+        lock (state.Gate)
+        {
+            state.Picked = picked;
+            state.Done = true;
+        }
+    }
+
+    private static void StartPickerThread(Action run)
+    {
+        var thread = new Thread(() => run())
         {
             IsBackground = true,
             Name = "picture dialog",

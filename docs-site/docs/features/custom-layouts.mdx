@@ -130,6 +130,30 @@ is always the same object, so compare with `==`.
   [Wayfinder](../getting-started/sample-wayfinder.mdx#the-same-switch-on-both-kinds-of-page)
   shows how.
 
+## Tooltip content and style
+
+- **Text on a built-in control:** Set its `Description`. This changes the
+  hover help without changing the tooltip's look.
+- **Style for standard tooltips:** They use the active theme's `Popup`
+  background, `Ink` text, `Line2` border, and `FrameRadius` rounding.
+  Changing those theme values affects other UI surfaces too. There isn't a
+  separate per-control tooltip style option.
+- **Hover help for your own ImGui item:** After drawing the item, check
+  `ImGui.IsItemHovered()` and call the public
+  `Laniakea.Rendering.Tooltip.Show(text)` to use the standard theme and wrapping.
+  If that one tooltip needs its own colors, padding, or rich content, draw it
+  with ImGui's `BeginTooltip()` / `EndTooltip()` and scope any style changes
+  to that tooltip. In that case you own its layout and scaling.
+
+```csharp
+// Immediately after drawing your own ImGui item:
+if (ImGui.IsItemHovered())
+    Laniakea.Rendering.Tooltip.Show("Read the current practice position.");
+```
+
+`Description` and custom item hover code don't override framework-owned
+tooltips, such as the Bridge status indicator.
+
 ## Errors
 
 When your drawing throws, the error is

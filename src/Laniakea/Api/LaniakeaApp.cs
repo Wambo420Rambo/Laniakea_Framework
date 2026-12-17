@@ -31,15 +31,17 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
 {
     private readonly LaniakeaOptions _options;
     private readonly SettingsFile _file;
+    private readonly Func<string?> _settleFiles;
     private readonly AppLifecycle _life;
     private readonly ErrorSink _errors;
     private volatile MenuRuntime? _runtime;
     private volatile ILaniakeaBackend? _backend;
 
-    internal LaniakeaApp(TSettings settings, LaniakeaOptions options, MenuSetup setup)
+    internal LaniakeaApp(TSettings settings, LaniakeaOptions options, MenuSetup setup, Func<string?>? settleFiles = null)
     {
         Settings = settings;
         _options = options;
+        _settleFiles = settleFiles ?? options.SettleFiles;
         _life = new AppLifecycle(this, options.Title, options.EffectiveIdentity, options.SingleInstance);
         _errors = new ErrorSink(options.Title, options.ErrorLogPath, options.ErrorDialog,
             options.StorageFallbackFolder, options.DialogsVariable);
@@ -61,7 +63,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         setup.Changes.Fault = (where, error) => Faults.Report(setup.Context.Faults, where, error);
         setup.Context.Faults.Logged = (where, error) => Log.Error(where + " failed", error);
         if (options.LogPage)
-            Pages.Add(Builtin.LogPage.Name, new Builtin.LogPage(Log).Draw, Icon.Layers, "Settings");
+            Pages.Add(Builtin.LogPage.Name, new Builtin.LogPage(Log, () => _runtime, () => _bridge).Draw, Icon.Layers, "Settings");
     }
 
     /// <summary>Pages made from code: add and remove them at any time.</summary>
@@ -120,13 +122,13 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     /// <summary>Raised when the menu closes (menu key, X or <see cref="Visible"/>). The overlay keeps running.</summary>
     public event Action? Hidden;
 
-    /// <summary>Goes up by one for every setting that changes. Compare it to skip work when nothing changed.</summary>
-    public long Version => Setup.Changes.Version;
+    /// <summary>Counts setting changes. While running with snapshot support, advances when the frame publishes its snapshot.</summary>
+    public long Version => IsRunning && CanSnapshot ? Setup.Changes.PublishedVersion : Setup.Changes.Version;
 
     /// <summary>True between <see cref="Start"/> and the menu closing.</summary>
     public bool IsRunning => _life.IsRunning;
 
-    /// <summary>Completes when the menu has closed (Unload, panic key, <see cref="Stop"/> or an error) and the settings are saved.</summary>
+    /// <summary>Completes when the menu has closed (Unload, panic key, <see cref="Stop"/> or an error) after the final save attempt. Write failures are logged.</summary>
     public Task Closed => _life.Completion;
 
     /// <summary>The error that closed the menu, or null.</summary>
@@ -158,5 +160,5 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         });
     }
 
-    private void RaiseFrame() => Frame?.Invoke();
+    private void RaiseFrame() => RaiseEach("Frame handler", Frame);
 }

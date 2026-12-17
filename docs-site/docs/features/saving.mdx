@@ -16,6 +16,11 @@ every start uses the class defaults. With `ConfigsPage = true` the user also
 gets named configs and short share codes. A few attributes decide what goes
 where.
 
+The settings path is finalized at the first successful startup load. If a
+backend fails after that load and you retry the same app, it keeps that path and
+the accepted edits rather than reading a different location. An explicit
+absolute `SettingsFile` path is always used as given.
+
 ## Live demo
 
 Change all three rows, then press *Restart the app*. *Field of view* and
@@ -40,7 +45,8 @@ starts off again. The share code never holds the log folder, because it is
 | `[NotSaved]` | no | no | no | no |
 | `[NotShared]` | yes | yes | no | no |
 | `[Saved]` (no row) | yes | yes | yes | yes |
-| Key binds and hotkeys | yes | yes | only with `includeKeys` | yes |
+| Key bind settings | yes | yes | only with `includeKeys` | yes |
+| Row hotkeys | yes | yes | only with `includeKeys` | no |
 
 Laniakea UI's own Theme and Configs rows are never sent over the bridge. A
 `[Saved]` record or other object goes over the bridge as its `ToString()`
@@ -105,11 +111,11 @@ var options = new LaniakeaOptions
 
 ### When the file can't be read
 
-If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI moves
-the file aside and starts from the class defaults. The footer says why and
+If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI tries to move
+the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. The footer explains the failure and, when available,
 names the copy. The first copy is `settings.bad.json`; if that exists
 already, the next is `settings.bad-20261207-153000.json` (date and
-time), so no copy is ever overwritten. `OnMigrate` must not throw.
+time), with a numeric suffix if needed to avoid overwriting a copy. `OnMigrate` must not throw.
 
 A settings file over 16 MB is not read either and is moved aside the same
 way; the footer names its size. A config file over 4 MB can't be loaded, and a
@@ -217,16 +223,16 @@ var labels = menu.Config.Preview(text);     // the rows it would change
 | Member | Meaning |
 |---|---|
 | `ToCode(includeKeys = false)` | The current settings as a code. `[NotShared]` rows are left out, and key binds unless `includeKeys`. |
-| `FromCode(code)` | Checks the code and applies it between frames: values kept in range, unknown names skipped, then saved. Returns a `ConfigResult`: `Applied` is `true` when it worked; otherwise `Problem` says what is wrong (another app's code, cut off, damaged, over 64 KB) and nothing changes. The plain JSON that older versions exported is read too. |
+| `FromCode(code)` | Checks the code and applies it between frames: values kept in range, unknown names skipped, then saved. Returns a `ConfigResult`: `Applied` is `true` when the code was accepted; otherwise `Problem` says what is wrong (another app's code, cut off, damaged, over 64 KB) and nothing changes. The plain JSON that older versions exported is read too. |
 | `Preview(code)` | The labels of the settings the code would change, or an empty list. |
 
 `ConfigResult` (from `FromCode`):
 
 | Member | Type | Meaning |
 |---|---|---|
-| `Applied` | `bool` | `true` when the code was read and applied. |
+| `Applied` | `bool` | `true` for an accepted code, including queued work. |
 | `Problem` | `string?` | What is wrong, or `null` when it worked. |
-| `ToString()` | `string` | `Problem`, or `"Applied"`. |
+| `ToString()` | `string` | `Problem` or the status. See below. |
 
 The `<app>` part comes from `Identity.AppId` when it is set, otherwise from the
 menu's `Title` (case and outer spaces ignored). When it comes from `Title`,
@@ -234,6 +240,28 @@ menu's `Title` (case and outer spaces ignored). When it comes from `Title`,
 with "That code is for a different app." Set
 [`Identity.AppId`](./runtime-identity.mdx) once if your codes must survive a
 rename. Saved configs are files and keep working either way.
+
+### Import and storage details
+
+- Preview compares normalized values with the current settings. Use the arrows
+  to inspect more than four changes. Lists and objects are summarized by entry count. A rebind
+  counts even if its toggle stays unchanged. Codes with no valid matching
+  settings are rejected. Unknown or invalid fields in a mixed code are skipped.
+- `Applied` reports acceptance. When running, the change is queued on the
+  menu thread. Inspect the same result later for `Queued`, `Unchanged`,
+  `Applied`, applied and skipped counts, or a failure message. `Changed`
+  reports actual value changes. A successful import is one undo step.
+- `ToCode` throws `InvalidOperationException` for an empty export, above 65,536 characters or
+  1 MiB of uncompressed JSON. The UI reports a failed export or clipboard
+  write. Named configs are limited to 4 MiB and settings to 16 MiB.
+- Saving over an existing named config requires confirmation in the UI.
+  A newer schema blocks loading and overwriting. Update the app or open
+  the file with the version that created it. If backing up a broken file
+  fails, automatic writes are blocked for that session.
+- The footer distinguishes a missing file, edits, a pending write, completion,
+  errors and read-only files. Unchanged values no longer postpone a save.
+  Continuous changes trigger a write after five seconds at the next tick.
+  `Closed` completes after the final save attempt even if the disk is unavailable.
 
 ## Behaviour
 

@@ -41,6 +41,7 @@ var options = new LaniakeaOptions
 | `LiveScale` | `bool` | `false` | `true`: the menu resizes while the UI-scale slider is dragged. |
 | `ShowInTaskbar` | `bool` | `false` | `true`: the overlay gets a taskbar button and an Alt+Tab entry, so users can find the app. `false`: neither (a tool window). |
 | `FlipModelSwapChain` | `bool` | `false` | Experimental. `true`: the overlay draws through a flip-model swap chain that DirectComposition puts on the window, so the compositor copies less each frame. Check that the overlay stays see-through and click-through on your machines before you ship with it. Ignored with `Attach`. |
+| `MaxFrameRate` | `int` | `120` | The most frames a second the overlay draws. On a 60 Hz or 120 Hz screen this changes nothing, since the overlay already waits for the monitor; on a faster screen it keeps the overlay from taking GPU and CPU time from the game. `0`: no cap beyond the monitor. Otherwise 15 to 1000. Ignored with `Attach`. |
 | `SingleInstance` | `bool` | `true` | A second copy of the app from the same folder doesn't start. `false`: every copy starts; they then share the settings and config files, so give each its own `SettingsFile` or `DataDirectory`. |
 
 ## Menu frame
@@ -68,6 +69,7 @@ To draw the sidebar or the whole frame yourself, set one of these. See
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `DrawSidebar` | `Action<MenuShell>?` | `null` | Draws your own sidebar. The top bar and the pages stay. |
+| `KeyboardNavigation` | `bool` | `false` | Opt into general keyboard navigation. Does not disable text entry, search, gamepad or configured shortcuts. |
 | `DrawLayout` | `Action<MenuShell>?` | `null` | Draws the whole frame: you place the navigation, the top bar and the page. |
 
 ## Overlay extras
@@ -175,8 +177,11 @@ var options = new LaniakeaOptions
 
 - Each text is asked for once and remembered (up to 4096 texts, then the
   memory starts again), so a dictionary lookup is enough.
-- Text is measured translated, so rows and buttons fit the new text.
-- An exception counts as `null`.
+- Keep translations short. A page with one column uses
+  the available width. Long labels can be shortened visually. Hover for the
+  full label, or find it with Ctrl+K. The options cog keeps its own space.
+- An exception falls back to the original text. Laniakea UI logs the
+  first exception per translator.
 - Not translated: text you draw on the game (`draw.Text`, `Painter.TextAt`), text in a
   text box while it is typed, and Windows message boxes.
 - A translation in another script needs that script in `Glyphs`, or its
@@ -185,11 +190,38 @@ var options = new LaniakeaOptions
 
 ### Switching the language while the menu runs
 
-Set `menu.Translate`, from any thread. The menu draws the new language from the
+**Requires 1.4.0 or later.**
+
+Set `menu.Translate` from any thread. The menu draws the new language from the
 next frame, without a restart, and forgets the old translations:
 
 ```csharp
 menu.Watch(s => s.Language, lang => menu.Translate = text => Lang.Translate(lang, text));
+```
+
+For German dates and decimal separators, include
+`["@culture"] = "de-DE"` in the dictionary. This affects the menu's calendar
+and number display. It leaves the host culture and saved data formats alone.
+A missing or invalid culture falls back to invariant formatting.
+
+The template includes this pattern as an option. Run `dotnet new laniakea -n MyMenu --languageSwitch`.
+It adds an English/German selector and a starter dictionary for the sample.
+Add translations for your own labels and any additional pages you enable.
+
+For a saved language selector, enable `AutoSave`, declare
+`[Dropdown("English", "Deutsch")] public int Language;` and register the
+following before `menu.Run()`. This restores the saved selection at startup
+and updates the translator on later changes.
+
+```csharp
+var de = new Dictionary<string, string>
+{
+    ["@culture"] = "de-DE", ["Language"] = "Sprache", ["Reset"] = "Zurücksetzen"
+};
+void UseLanguage(int index) =>
+    menu.Translate = index == 1 ? text => de.GetValueOrDefault(text) : null;
+menu.Loaded += () => UseLanguage(menu.Settings.Language);
+using var languageWatch = menu.Watch(s => s.Language, UseLanguage);
 ```
 
 - `null` turns translating off.

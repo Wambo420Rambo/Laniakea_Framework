@@ -1,4 +1,4 @@
-# Makes one reproducible local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
+# Makes one local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
 #
 #   .\release.ps1                    next patch number (1.2.0 -> 1.2.1)
 #   .\release.ps1 -Version 1.0.0     exactly this version
@@ -9,7 +9,7 @@
 #   2. build and the full test suite on this desktop (stops on any failure);
 #   3. the version is raised and committed ("Release <version>");
 #   4. Laniakea, Laniakea.Bridge and Laniakea.Templates are packed from that commit into packages\
-#      (the DLLs' version ends in +<that commit>);
+#      (SourceLink ties the release PDBs to that commit);
 #   5. the commit is tagged v<version> (local only, never pushed);
 #   6. release\Laniakea-<version>\ and release\Laniakea-<version>.zip (+ .sha256) are written.
 # Nothing is published or pushed. To publish, push the commit and the tag:
@@ -62,14 +62,11 @@ else {
         Set-Content $props -NoNewline
     (Get-Content $template -Raw) -replace ('("defaultValue":\s*")' + [regex]::Escape($current) + '"'), ('${1}' + $Version + '"') |
         Set-Content $template -NoNewline
-    # The docs name the version: the site's version label, the install page and the <PackageReference> examples.
-    $docs = 'docs-site\docs\getting-started\bepinex.mdx', 'docs-site\docs\getting-started\installation.md', 'docs-site\docs\bridge\overview.mdx', 'docs-site\docusaurus.config.js' | ForEach-Object { Join-Path $root $_ }
-    foreach ($doc in $docs) {
-        # UTF-8 without BOM both ways: Windows PowerShell 5.1's Get/Set-Content would mangle non-ASCII characters.
-        $text = [IO.File]::ReadAllText($doc).Replace($current, $Version)
-        [IO.File]::WriteAllText($doc, $text, (New-Object Text.UTF8Encoding $false))
-    }
-    git add -- $props $template $docs; Check 'git add'
+    # Stable installation instructions follow the verified public feed independently.
+    $config = Join-Path $root 'docs-site\docusaurus.config.js'
+    $text = [IO.File]::ReadAllText($config).Replace("const laniakeaVersion = '$current'", "const laniakeaVersion = '$Version'")
+    [IO.File]::WriteAllText($config, $text, (New-Object Text.UTF8Encoding $false))
+    git add -- $props $template $config; Check 'git add'
     git commit -q -m "Release $Version"; Check 'git commit'
     $commit = (git rev-parse --short HEAD).Trim()
 }
@@ -84,6 +81,13 @@ foreach ($project in 'src\Laniakea', 'src\Laniakea.Bridge', 'templates\Laniakea.
 Get-ChildItem $packages -Filter '*.nupkg' | ForEach-Object { Write-Host "  $($_.Name)" }
 Get-ChildItem $packages -Filter '*.snupkg' | ForEach-Object { Write-Host "  $($_.Name)" }
 if (git status --porcelain) { throw 'Packing changed tracked files; the release commit is not what was packed.' }
+
+Step 'Verify the exact packed packages'
+$pwsh = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue
+if (!$pwsh) { throw 'PowerShell 7 (pwsh) is required to verify the packed packages before tagging.' }
+& $pwsh.Source -NoProfile -File "$root/tests/package-smoke.ps1" -PackageFeed $packages
+Check 'Exact package smoke'
+if (git status --porcelain) { throw 'Package verification changed tracked files; no tag was created.' }
 
 Step 'Tag'
 git tag -a "v$Version" -m "Laniakea UI $Version (local release)"; Check 'git tag'

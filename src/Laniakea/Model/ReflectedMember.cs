@@ -24,6 +24,9 @@ internal sealed class ReflectedMember : SettingsMember
     public override string Name => _member.Name;
     public override Type DeclaringType => _member.DeclaringType!;
     public override MemberKind Kind => _field is not null ? MemberKind.Field : _property is not null ? MemberKind.Property : MemberKind.Method;
+    internal override bool MatchesSelectorAlias(PropertyInfo selected, Type targetType, bool variant) =>
+        _property is not null && Fallback.Allowed && PropertySelector.Matches(selected, _property, targetType, variant);
+
     public override Type ValueType => _field?.FieldType ?? _property?.PropertyType ?? _method!.ReturnType;
 
     public override bool IsPublic => _member switch

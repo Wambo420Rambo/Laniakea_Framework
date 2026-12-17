@@ -41,9 +41,14 @@ public sealed class Dx11ShaderTests
     }
 
     private static int _calls;
+    private static Action? _changeOutput;
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static unsafe void CountCall(ImDrawList* list, ImDrawCmd* command) => _calls++;
+    private static unsafe void ChangeRenderTarget(ImDrawList* list, ImDrawCmd* command)
+    {
+        _calls++;
+        _changeOutput?.Invoke();
+    }
 
     [Fact]
     public unsafe void A_draw_callback_runs_and_reset_render_state_keeps_drawing_correct()
@@ -75,10 +80,11 @@ public sealed class Dx11ShaderTests
                 canvas.RebuildFonts(() => io.Fonts.AddFontDefault());
                 canvas.BeforeFrame();
                 _calls = 0;
+                _changeOutput = canvas.UnbindRenderTarget;
 
                 ImGui.NewFrame();
                 var draw = ImGui.GetForegroundDrawList();
-                draw.AddCallback((IntPtr)(delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)&CountCall, IntPtr.Zero);
+                draw.AddCallback((IntPtr)(delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)&ChangeRenderTarget, IntPtr.Zero);
                 draw.AddCallback(Dx11Renderer.ResetRenderStateCallback, IntPtr.Zero);
                 // Drawn after both: a broken state after the callback would lose it.
                 draw.AddRectFilled(new Vector2(8, 8), new Vector2(56, 56), 0xFF0000FF); // opaque red (ABGR)
@@ -94,6 +100,7 @@ public sealed class Dx11ShaderTests
         }
         finally
         {
+            _changeOutput = null;
             ImGui.DestroyContext(context);
         }
     }

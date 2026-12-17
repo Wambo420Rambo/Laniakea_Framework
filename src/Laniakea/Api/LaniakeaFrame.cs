@@ -53,7 +53,17 @@ internal sealed class ClosingBackend(ILaniakeaBackend inner, Action releasing, A
         if (Interlocked.Exchange(ref _closed, 1) != 0) return;
         try
         {
-            releasing();
+            try
+            {
+                releasing();
+            }
+            catch (Exception releaseError)
+            {
+                // A failed resource release must not skip the host's own shutdown.
+                try { inner.Close(); }
+                catch (Exception closeError) { throw new AggregateException(releaseError, closeError); }
+                throw;
+            }
             inner.Close();
         }
         finally

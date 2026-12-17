@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Laniakea.Input;
 using Laniakea.Model;
 using Laniakea.Persistence;
@@ -24,13 +25,17 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
 
     private Section? _revealSection;
     private Row? _highlightRow;
+    private float _revealOffset;
     private long _highlightUntil;
 
     /// <summary>Scrolls <paramref name="section"/> into view on the next frame and flashes <paramref name="row"/>.</summary>
-    public void Reveal(Section section, Row? row)
+    public void Reveal(Section section, Row? row, Row? list = null)
     {
         _revealSection = section;
         _highlightRow = row;
+        _revealOffset = _card.RowOffset(section, list ?? row);
+        if (row is not null && list?.Control is Lists.IListItemSource source)
+            _revealOffset += source.Reveal(row, t);
         _highlightUntil = Environment.TickCount64 + HighlightMilliseconds;
     }
 
@@ -50,8 +55,10 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
             return;
         }
 
-        // Column 0 always uses the left column width; the footer takes the bottom of it.
-        var left = new Rect(area.X, area.Y, t.LeftColumnWidth, MathF.Max(0f, area.H - Footer.Height - t.SectionGap));
+        // Give single-column pages all the available width.
+        var leftWidth = MathF.Min(area.W, t.LeftColumnWidth);
+        if (!HasRightColumn(page, tab)) leftWidth = area.W;
+        var left = new Rect(area.X, area.Y, leftWidth, MathF.Max(0f, area.H - Footer.Height - t.SectionGap));
         var rightX = left.Right + t.ColumnGap;
         var right = new Rect(rightX, area.Y, MathF.Max(0f, area.Right - rightX), area.H);
 
@@ -62,12 +69,18 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         cards.Clear();
         for (var i = 0; i < page.Sections.Count; i++)
             if (page.Sections[i] is var section && page.IsOn(section, tab) && section.Visible) cards.Add(section);
-        var overflow = MathF.Max(ColumnHeight(cards, 0) - left.H, ColumnHeight(cards, 1) - right.H);
+        var (leftHeight, leftReveal) = MeasureColumn(cards, 0, _revealSection);
+        var (rightHeight, rightReveal) = MeasureColumn(cards, 1, _revealSection);
+        var revealTop = leftReveal ?? rightReveal;
+        var overflow = MathF.Max(leftHeight - left.H, rightHeight - right.H);
         var contentHeight = area.H + MathF.Max(0f, overflow);
-        if (_revealSection is { } target && cards.Contains(target))
-            scroll.ScrollTo(CardTop(cards, target));
+        if (_revealSection is { } target && revealTop is { } top)
+        {
+            var viewport = target.Column == 0 ? left : right;
+            scroll.ScrollTo(top + Math.Max(0, _revealOffset - viewport.H * 0.4f));
+        }
         _revealSection = null;
-        scroll.Update(area, contentHeight, enabled: !interaction.PopupOpen);
+        scroll.Update(area, contentHeight, enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
 
         var highlight = HighlightStrength();
         DrawColumn(p, left with { Y = left.Y - scroll.Offset }, left, cards, 0, highlight);
@@ -77,22 +90,33 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         _footer.Draw(p, new Rect(left.X, area.Bottom - Footer.Height, left.W, Footer.Height));
     }
 
-    private sealed class CodePage(Ui ui)
+    internal static bool HasRightColumn(Page page, string? tab)
+    {
+        for (var i = 0; i < page.Sections.Count; i++)
+            if (page.Sections[i] is { Column: 1 } section && page.IsOn(section, tab) && section.Visible) return true;
+        return false;
+    }
+
+    private sealed class CodePage(Ui ui, ScrollArea scroll)
     {
         public Ui Ui { get; } = ui;
+        public ScrollArea Scroll { get; } = scroll;
         public float Height;
     }
 
-    private readonly Dictionary<Page, CodePage> _codePages = [];
+    // Removing a custom page also releases its drawing callback and view state.
+    private readonly ConditionalWeakTable<Page, CodePage> _codePages = new();
 
     // A page made from code: its widgets fill the whole workspace, which scrolls when they need more.
     private void DrawCustom(Painter p, Rect area, Page page, Action<Ui> draw)
     {
         if (!_codePages.TryGetValue(page, out var state))
-            _codePages[page] = state = new CodePage(new Ui(skin, interaction, page.Name));
-        if (!_scroll.TryGetValue((page, null), out var scroll))
-            _scroll[(page, null)] = scroll = new ScrollArea(skin);
-        scroll.Update(area, MathF.Max(area.H, state.Height), enabled: !interaction.PopupOpen);
+        {
+            state = new CodePage(new Ui(skin, interaction, page.Name), new ScrollArea(skin));
+            _codePages.Add(page, state);
+        }
+        var scroll = state.Scroll;
+        scroll.Update(area, MathF.Max(area.H, state.Height), enabled: !interaction.PopupOpen, pageKeys: !interaction.Typing && !interaction.Capturing);
 
         var content = new Rect(area.X, area.Y - scroll.Offset, area.W - 8f, area.H);
         p.PushClip(area);
@@ -110,25 +134,22 @@ internal sealed class PageView(Skin skin, Interaction interaction, SettingsFile 
         return left <= 0 ? 0f : MathF.Min(1f, left / (HighlightMilliseconds * 0.5f));
     }
 
-    private float ColumnHeight(List<Section> cards, int column)
+    private (float Height, float? RevealTop) MeasureColumn(List<Section> cards, int column, Section? target)
     {
         var height = 0f;
         var count = 0;
+        float? revealTop = null;
+        var gap = t.SectionGap;
         foreach (var section in cards)
         {
             if (section.Column != column) continue;
+            if (ReferenceEquals(section, target)) revealTop = height + count * gap;
             height += _card.Height(section);
             count++;
         }
 
-        return height + MathF.Max(0, count - 1) * t.SectionGap;
+        return (height + Math.Max(0, count - 1) * gap, revealTop);
     }
-
-    // Distance from the column top to the card, with nothing scrolled.
-    private float CardTop(List<Section> cards, Section target) => cards
-        .Where(s => s.Column == target.Column)
-        .TakeWhile(s => !ReferenceEquals(s, target))
-        .Sum(s => _card.Height(s) + t.SectionGap);
 
     private void DrawColumn(Painter p, Rect columnArea, Rect visible, List<Section> cards, int column, float highlight)
     {

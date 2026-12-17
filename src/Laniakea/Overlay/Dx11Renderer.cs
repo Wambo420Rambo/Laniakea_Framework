@@ -62,13 +62,13 @@ internal sealed unsafe class Dx11Renderer : IDisposable
     }
 
     /// <summary>Draws this frame's ImGui draw data onto the bound render target.</summary>
-    public void Render(ImDrawDataPtr data)
+    public void Render(ImDrawDataPtr data, ID3D11RenderTargetView? output)
     {
         if (data.DisplaySize.X <= 0f || data.DisplaySize.Y <= 0f || data.TotalVtxCount == 0) return;
         EnsureBuffers(data.TotalVtxCount, data.TotalIdxCount);
         Upload(data);
         WriteProjection(data);
-        SetupRenderState(data);
+        SetupRenderState(data, output);
 
         var clip = data.DisplayPos;
         var indexOffset = 0;
@@ -83,8 +83,8 @@ internal sealed unsafe class Dx11Renderer : IDisposable
                 if (command.UserCallback != IntPtr.Zero)
                 {
                     // ImGui's own "reset the render state" marker, or a callback a developer added with
-                    // ImDrawList.AddCallback: it runs here, in order, and may change any state (F10).
-                    if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data);
+                    // ImDrawList.AddCallback: it runs here, in order, and may change any state.
+                    if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data, output);
                     else ((delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)command.UserCallback)(
                         commands.NativePtr, (ImDrawCmd*)commands.CmdBuffer.Data + i);
                     bound = IntPtr.Zero; // the callback may have bound another texture
@@ -97,9 +97,11 @@ internal sealed unsafe class Dx11Renderer : IDisposable
                 _context.RSSetScissorRect((int)(rect.X - clip.X), (int)(rect.Y - clip.Y), (int)(rect.Z - rect.X), (int)(rect.W - rect.Y));
 
                 var id = command.GetTexID();
-                if (id != bound && _textures.TryGetValue(id, out var view))
+                var selection = TextureBinding.Select(_textures, id, bound, out var view);
+                if (selection == TextureSelection.Skip) continue;
+                if (selection == TextureSelection.Bind)
                 {
-                    _context.PSSetShaderResource(0, view);
+                    _context.PSSetShaderResource(0, view!);
                     bound = id;
                 }
 
@@ -115,8 +117,10 @@ internal sealed unsafe class Dx11Renderer : IDisposable
     internal static readonly IntPtr ResetRenderStateCallback = -8;
 
     // Viewport, buffers, shaders, blend, rasterizer and sampler: what every ImGui draw expects.
-    private void SetupRenderState(ImDrawDataPtr data)
+    private void SetupRenderState(ImDrawDataPtr data, ID3D11RenderTargetView? output)
     {
+        // A draw callback may rebind or unbind the output merger before the reset marker.
+        if (output is not null) _context.OMSetRenderTargets(output);
         _context.RSSetViewport(new Viewport(0f, 0f, data.DisplaySize.X, data.DisplaySize.Y, 0f, 1f));
         _context.IASetVertexBuffer(0, _vertices!, sizeof(ImDrawVert));
         _context.IASetIndexBuffer(_indices, Format.R16_UInt, 0);
@@ -144,10 +148,10 @@ internal sealed unsafe class Dx11Renderer : IDisposable
 
     private void Upload(ImDrawDataPtr data)
     {
-        var vertexMap = _context.Map(_vertices!, 0, MapMode.WriteDiscard);
-        var indexMap = _context.Map(_indices!, 0, MapMode.WriteDiscard);
-        var vertex = (ImDrawVert*)vertexMap.DataPointer;
-        var index = (ushort*)indexMap.DataPointer;
+        using var vertexMap = MapWrite(_vertices!);
+        using var indexMap = MapWrite(_indices!);
+        var vertex = (ImDrawVert*)vertexMap.Data.DataPointer;
+        var index = (ushort*)indexMap.Data.DataPointer;
         for (var list = 0; list < data.CmdListsCount; list++)
         {
             var commands = data.CmdLists[list];
@@ -158,22 +162,22 @@ internal sealed unsafe class Dx11Renderer : IDisposable
             vertex += commands.VtxBuffer.Size;
             index += commands.IdxBuffer.Size;
         }
-
-        _context.Unmap(_vertices!, 0);
-        _context.Unmap(_indices!, 0);
     }
+
+    private GraphicsMap<(ID3D11DeviceContext Context, ID3D11Buffer Buffer), MappedSubresource> MapWrite(ID3D11Buffer buffer) =>
+        new((_context, buffer), static state => state.Context.Map(state.Buffer, 0, MapMode.WriteDiscard),
+            static state => state.Context.Unmap(state.Buffer, 0));
 
     private void WriteProjection(ImDrawDataPtr data)
     {
         float l = data.DisplayPos.X, r = l + data.DisplaySize.X;
         float t = data.DisplayPos.Y, b = t + data.DisplaySize.Y;
-        var map = _context.Map(_pipeline.ConstantBuffer, 0, MapMode.WriteDiscard);
-        var m = (float*)map.DataPointer;
+        using var map = MapWrite(_pipeline.ConstantBuffer);
+        var m = (float*)map.Data.DataPointer;
         m[0] = 2f / (r - l); m[1] = 0f; m[2] = 0f; m[3] = 0f;
         m[4] = 0f; m[5] = 2f / (t - b); m[6] = 0f; m[7] = 0f;
         m[8] = 0f; m[9] = 0f; m[10] = 0.5f; m[11] = 0f;
         m[12] = (r + l) / (l - r); m[13] = (t + b) / (b - t); m[14] = 0.5f; m[15] = 1f;
-        _context.Unmap(_pipeline.ConstantBuffer, 0);
     }
 
     public void Dispose()

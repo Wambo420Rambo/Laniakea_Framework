@@ -12,6 +12,8 @@ internal abstract class ChangeSlot
     /// <summary>True for a slot whose check serialises an object (the slow path); false for a plain value slot.</summary>
     public virtual bool TracksObject => false;
 
+    internal virtual bool CopyScalar(object root) => false;
+
     public static ChangeSlot For(Row row)
     {
         var type = row.Member!.Type;
@@ -24,6 +26,14 @@ internal abstract class ChangeSlot
     internal sealed class ValueSlot<T>(MemberBinding member) : ChangeSlot
     {
         private T _last = member.Get<T>();
+
+        internal override bool CopyScalar(object root)
+        {
+            if (typeof(T) != typeof(string) && System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                return false;
+            member.CopyValueTo<T>(root);
+            return true;
+        }
 
         public override bool Refresh(out object? before, out object? now)
         {

@@ -7,9 +7,14 @@ public static class ButtonView
 {
     /// <summary>Draws the button and returns true on the frame it is clicked.</summary>
     public static bool Draw(ControlContext context, Rect area, string text, string part, ButtonStyle style)
+        => Draw(context, area, text, part, style, onRelease: style == ButtonStyle.Danger);
+
+    internal static bool Draw(ControlContext context, Rect area, string text, string part, ButtonStyle style, bool onRelease)
     {
         var theme = context.Theme;
-        var clicked = context.Clicked(area, out var hovered, part);
+        var clicked = onRelease
+            ? context.Released(area, out var hovered, part)
+            : context.Clicked(area, out hovered, part);
         if (hovered) Interact.HandCursor();
         var (fill, line, ink) = style switch
         {

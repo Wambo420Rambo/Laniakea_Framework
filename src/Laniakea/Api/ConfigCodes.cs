@@ -26,6 +26,7 @@ public sealed class ConfigCodes
     /// are left out, and key binds too unless <paramref name="includeKeys"/>.
     /// Values are read as they are now; call it from a handler for an exact moment.
     /// </summary>
+    /// <exception cref="InvalidOperationException">No settings can be shared or the code would exceed the import limits.</exception>
     public string ToCode(bool includeKeys = false) => _sharing.ToCode(includeKeys);
 
     /// <summary>
@@ -38,8 +39,19 @@ public sealed class ConfigCodes
     public ConfigResult FromCode(string code)
     {
         if (_sharing.Read(code, out var settings) is { } problem) return ConfigResult.Refused(problem);
-        _apply(() => _sharing.Apply(settings));
-        return ConfigResult.Done;
+        var edits = _sharing.Prepare(settings);
+        if (edits.Count == 0) return ConfigResult.Refused("No valid settings in this code match this menu.");
+        var result = ConfigResult.Accepted();
+        _apply(() =>
+        {
+            try { result.Complete(_sharing.Apply(edits), settings.Count - edits.Count); }
+            catch (Exception error)
+            {
+                result.Fail(error.Message);
+                throw;
+            }
+        });
+        return result;
     }
 
     /// <summary>The labels of the settings <paramref name="code"/> would change, or an empty list if it is bad or changes nothing.</summary>

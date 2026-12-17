@@ -26,14 +26,13 @@ presses, and can send values and notices back.
 | A Unity game with BepInEx (Mono or IL2CPP) | Laniakea UI for the menu, **Laniakea.Bridge** in the plugin. |
 | Any other mod loader on .NET Framework or .NET Standard | Laniakea UI for the menu, **Laniakea.Bridge** in the mod. |
 
+Step by step for Unity: [Tutorial: a Unity mod with BepInEx](../getting-started/bepinex.mdx).
+
 ## Live demo
 
-On the left is the menu, on the right the game with its plugin. Flip
-*Immortal*, drag *Speed*, press *Add 3 revives*. Every change crosses the
-pipe as one line of text, shown below them, as `link.LogTraffic` (game) or
-`bridge.LogTraffic` (menu) would log it. Pull the plug to see what the
-game does when the menu goes away: every `Get` falls back to its default, so
-features that default to off are off.
+This browser demo simulates the message exchange. Turn on **Log test**, then
+disconnect to see the game fall back to **Off** and **1×**. Click **3×** then **1×** for one message per change. Dragging through **2×** sends that value too. You can also
+[try it in the Showcase](/showcase) under **Bridge demo**.
 
 <BridgeDemo />
 
@@ -172,7 +171,7 @@ public sealed class Plugin : BaseUnityPlugin
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Laniakea.Bridge" Version="1.3.1" />
+    <PackageReference Include="Laniakea.Bridge" Version="1.4.0" />
   </ItemGroup>
 </Project>
 ```
@@ -210,6 +209,20 @@ Put `Laniakea.Bridge.dll` next to the plugin in `BepInEx\plugins`.
   refuses a spoofed process id. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).
 
+## What crosses the Bridge
+
+| Setting on the menu | Settings file and saved configs | Exported config code | Game sync |
+|---|---|---|---|
+| Saved, shared setting | Yes, when configured | Yes | Yes |
+| `[NotShared]` | Yes, when configured | No | No |
+| `[NotSaved]` | No | No | No |
+
+Those rules are independent of whether the window has `AutoSave` enabled.
+Built-in Theme and Configs controls also stay on the menu. If a preference such
+as keyboard navigation should be remembered but never sent to the game, use
+`[NotShared]`. If `Get` keeps returning the fallback for an existing member,
+check these attributes before changing names or connection settings.
+
 ## Changing settings from the game
 
 The game can ask the menu to change a setting:
@@ -218,10 +231,11 @@ The game can ask the menu to change a setting:
 link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
 ```
 
-- The menu applies it between frames like `menu.Set`: kept in range, saved,
+- The menu applies it between frames like `menu.Set`: kept in range, saved if configured,
   and reported as `ChangeReason.Game`. It is not added to Ctrl+Z.
-- The menu sends the new value back, so `link.Get` and `Changed` show it a
-  `Poll` or two later.
+- Requests are asynchronous and can be coalesced. The menu sends actual value changes back;
+  read the latest value with `link.Get`, or observe changes in `Changed` when you call `Poll`.
+  Setting the current value does not produce a separate acknowledgement.
 - Only settings the game can read can be changed: saved, not `[NotShared]`
   or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows.
 - A setting the menu shows as **locked** (its `EnableIf`, or its section's,
@@ -232,9 +246,6 @@ link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
   `link.Log` once per name: `Set("X"): the menu refused it: …`. The menu
   warns once in `menu.Log` too.
 - The menu can turn it off: `bridge.AllowGameChanges = false`.
-- It needs a menu with protocol 3. Against an older menu `link.Set` is
-  dropped, and `link.Log` says once: `Set("X"): the menu's bridge is older
-  (protocol 2) and can't take changes from the game. Update the menu.`
 
 ## Reference
 
