@@ -21,7 +21,7 @@ internal sealed partial class ChangeTracker
     /// A row a later pass changed again after it was reported (A → B → A) gets
     /// one more change at the end, from the value last reported to the value it
     /// ends on, through <see cref="Changed"/> only (no OnChange, so no new cycle):
-    /// the bridge, <c>Watch</c> and every listener end on the live value (F1).
+    /// the bridge, <c>Watch</c> and every listener end on the live value.
     /// With <paramref name="valuesOnly"/>, the first pass looks at the plain
     /// value slots (plus the <paramref name="only"/> rows), skipping the object
     /// slots that would have to be JSON-serialised: a <c>Ui</c> value widget

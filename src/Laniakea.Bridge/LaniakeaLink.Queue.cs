@@ -7,7 +7,7 @@ namespace Laniakea.Bridge;
 // The callback queue for Poll, a full queue to the menu, and losing the menu.
 public sealed partial class LaniakeaLink
 {
-    // What a waiting callback is: it decides what may be dropped when Poll isn't called (F4).
+    // What a waiting callback is: it decides what may be dropped when Poll isn't called.
     private enum CallbackKind
     {
         Lifecycle, // MenuConnected, MenuLost, MenuToggled: keep the newest under sustained backlog

@@ -1,4 +1,6 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Numerics;
 using System.Text;
 using ImGuiNET;
@@ -313,6 +315,59 @@ public sealed class BridgeRobustnessTests : IDisposable
         Assert.False(link.Connected);
         Assert.Equal("The game plugin and menu don't match. Install both from the same mod release.", link.Problem);
         Assert.Contains(logged, line => line.Contains($"menu protocol {offered}, game plugin expects protocol {Wire.Protocol}"));
+    }
+
+    [Fact]
+    public async Task A_pipe_that_refuses_access_is_reported_once_with_the_reason()
+    {
+        TestCategories.RequireWindows();
+        var security = new PipeSecurity();
+        using (var me = WindowsIdentity.GetCurrent())
+        {
+            security.AddAccessRule(new PipeAccessRule(me.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(me.User!, PipeAccessRights.ReadWrite, AccessControlType.Deny));
+        }
+
+        using var server = NamedPipeServerStreamAcl.Create(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+        var link = LaniakeaLink.Connect(_name);
+        _cleanup.Add(link);
+        var logged = new List<string>();
+        link.Log += logged.Add;
+        var cancellation = TestContext.Current.CancellationToken;
+
+        // Three reconnect attempts: the reason is said on the first, not again.
+        var deadline = Environment.TickCount64 + 3_500;
+        while (Environment.TickCount64 < deadline)
+        {
+            link.Poll();
+            await Task.Delay(20, cancellation);
+        }
+
+        Assert.Single(logged, line => line.Contains("Windows refused access"));
+        Assert.Contains("administrator", link.Problem);
+        Assert.False(link.Connected);
+    }
+
+    [Fact]
+    public async Task Dispose_ends_a_connected_link_without_waiting_for_the_menu()
+    {
+        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var link = LaniakeaLink.Connect(_name);
+        var cancellation = TestContext.Current.CancellationToken;
+        await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+        var reader = new StreamReader(server, new UTF8Encoding(false));
+        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        await server.WriteAsync(Encoding.UTF8.GetBytes("hello\t3\nready\n"), cancellation);
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!link.Connected && Environment.TickCount64 < deadline) await Task.Delay(10, cancellation);
+        Assert.True(link.Connected);
+
+        // The menu says nothing more: the link's read is waiting. Dispose must end it, not time out.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        link.Dispose();
+        Assert.True(watch.ElapsedMilliseconds < 1_000, $"Dispose took {watch.ElapsedMilliseconds} ms.");
     }
 
     [Fact]

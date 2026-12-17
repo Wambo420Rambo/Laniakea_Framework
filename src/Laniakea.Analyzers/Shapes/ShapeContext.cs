@@ -10,7 +10,7 @@ internal sealed class ShapeContext(Compilation compilation)
     private static readonly string[] Starters = ["PageAttribute", "TabAttribute", "SectionAttribute", "SeparatorAttribute", "ControlAttribute"];
 
     // One context per compilation (null: Laniakea UI isn't referenced), shared by every class the
-    // generator looks at, so its lookups and the answers below are made once, not once per class (F9).
+    // generator looks at, so its lookups and the answers below are made once, not once per class.
     private static readonly ConditionalWeakTable<Compilation, Holder> Contexts = new();
 
     private sealed class Holder(ShapeContext? context)

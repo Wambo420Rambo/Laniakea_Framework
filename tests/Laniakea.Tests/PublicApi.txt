@@ -454,6 +454,7 @@ Laniakea.LaniakeaOptions.LiveScale : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.LogFile : System.String { get; init; }
 Laniakea.LaniakeaOptions.LogPage : System.Boolean { get; init; }
 Laniakea.LaniakeaOptions.LogSize : System.Int32 { get; init; }
+Laniakea.LaniakeaOptions.MaxFrameRate : System.Int32 { get; init; }
 Laniakea.LaniakeaOptions.MenuKey : Laniakea.Key { get; init; }
 Laniakea.LaniakeaOptions.MenuParts : Laniakea.MenuParts { get; init; }
 Laniakea.LaniakeaOptions.NotificationCorner : Laniakea.ScreenCorner { get; init; }

@@ -19,7 +19,7 @@ public sealed partial class LaniakeaBridge
     }
 
     // Pipe thread → menu thread. Hello, then every setting, then ready (and whether the menu is open), so the game never sees a half-filled set.
-    // A ready that didn't fit in the queue goes out after the resync's last part, so the game still turns on, with the full set (F2).
+    // A ready that didn't fit in the queue goes out after the resync's last part, so the game still turns on, with the full set.
     internal void OnConnected(BridgeServer.Session session, int processId) => _hooks.Post(() =>
     {
         if (!_server.IsCurrent(session)) return;
@@ -79,7 +79,7 @@ public sealed partial class LaniakeaBridge
 
     // A problem with the pipe or the game. A problem already reported since the
     // last good connection (a game that keeps reconnecting with the wrong
-    // protocol, or switches between two problems) is not reported again (N5).
+    // protocol, or switches between two problems) is not reported again.
     internal void Failed(string problem, string? userMessage = null)
     {
         if (_failures.Count > 64) _failures.Clear(); // texts with changing details must not pile up

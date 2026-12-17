@@ -85,6 +85,9 @@ public sealed class OverlayLoopTests
         }
 
         public void Idle() => Idles++;
+
+        public readonly List<double> Waits = [];
+        public void Wait(double seconds) => Waits.Add(seconds);
     }
 
     private sealed class ManualClock : IOverlayClock
@@ -212,5 +215,36 @@ public sealed class OverlayLoopTests
 
         Assert.Equal(2, host.Deltas.Count);
         Assert.All(host.Deltas, delta => Assert.True(delta >= 1e-5f));
+    }
+
+    [Fact]
+    public void A_frame_faster_than_the_cap_waits_for_the_rest_of_its_time()
+    {
+        var host = new FakeHost();
+        var clock = new ManualClock { Seconds = 0.002 }; // the frame took 2 ms
+        new OverlayLoop(host, clock, maxFrameRate: 100).Run(3);
+
+        Assert.Equal(3, host.Waits.Count);
+        Assert.All(host.Waits, wait => Assert.Equal(0.008, wait, 6));
+    }
+
+    [Fact]
+    public void No_cap_or_a_slow_frame_never_waits()
+    {
+        var uncapped = new FakeHost();
+        new OverlayLoop(uncapped, new ManualClock { Seconds = 0.002 }).Run(3);
+        Assert.Empty(uncapped.Waits);
+
+        var slow = new FakeHost();
+        new OverlayLoop(slow, new ManualClock { Seconds = 0.02 }, maxFrameRate: 100).Run(3);
+        Assert.Empty(slow.Waits);
+    }
+
+    [Fact]
+    public void A_frame_that_was_not_drawn_does_not_wait()
+    {
+        var host = new FakeHost { Showing = false };
+        new OverlayLoop(host, new ManualClock { Seconds = 0.002 }, maxFrameRate: 100).Run(3);
+        Assert.Empty(host.Waits);
     }
 }

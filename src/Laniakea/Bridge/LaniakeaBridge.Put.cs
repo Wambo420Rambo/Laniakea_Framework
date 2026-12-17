@@ -16,7 +16,7 @@ public sealed partial class LaniakeaBridge
     /// </summary>
     public bool AllowGameChanges { get; set; } = true;
 
-    // Names with a "put" waiting for the menu thread, and the newest value asked for each (F3).
+    // Names with a "put" waiting for the menu thread, and the newest value asked for each.
     private readonly Dictionary<(BridgeServer.Session Session, string Name), string> _puts = new();
 
     // Pipe thread: the game asked for a change. Applied (or refused) between frames.

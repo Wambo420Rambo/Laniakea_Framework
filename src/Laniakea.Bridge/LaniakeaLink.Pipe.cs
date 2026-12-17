@@ -34,6 +34,20 @@ public sealed partial class LaniakeaLink
 
                     throw;
                 }
+                catch (UnauthorizedAccessException error)
+                {
+                    // The menu's pipe only admits programs of the same Windows user at the same
+                    // integrity level: a menu started as administrator refuses a normal game.
+                    _problem = "Windows refused access to the menu's bridge. Start the game and the menu the same way: both as administrator, or both without.";
+                    Warn("connect:access", _problem + " (" + error.Message + ")");
+                    throw;
+                }
+                catch (IOException error)
+                {
+                    Warn("connect:io:" + error.HResult.ToString(CultureInfo.InvariantCulture),
+                        $"Connecting to the menu's bridge \"{_name}\" failed: {error.Message} Trying again every second.");
+                    throw;
+                }
 
                 Talk(pipe);
             }
@@ -92,9 +106,10 @@ public sealed partial class LaniakeaLink
                 int read;
                 try
                 {
-                    read = phase == StartupPhase.Ready
-                        ? pipe.Read(buffer, 0, buffer.Length)
-                        : pipe.ReadAsync(buffer, 0, buffer.Length, startup.Token).GetAwaiter().GetResult();
+                    // Always a cancellable read: Dispose cancels it even where closing the
+                    // handle doesn't end a blocked synchronous read (some Mono builds).
+                    read = pipe.ReadAsync(buffer, 0, buffer.Length, phase == StartupPhase.Ready ? token : startup.Token)
+                        .GetAwaiter().GetResult();
                 }
                 catch (OperationCanceledException) when (startup.IsCancellationRequested && !talking.IsCancellationRequested)
                 {

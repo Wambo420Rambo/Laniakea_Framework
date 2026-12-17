@@ -58,6 +58,9 @@ internal interface IOverlayLoopHost
 
     /// <summary>Waits a little when there is nothing to draw.</summary>
     void Idle();
+
+    /// <summary>Waits about <paramref name="seconds"/> so a drawn frame doesn't come sooner than the frame-rate cap allows.</summary>
+    void Wait(double seconds);
 }
 
 /// <summary>
@@ -65,7 +68,7 @@ internal interface IOverlayLoopHost
 /// by tests. It keeps the original skip behaviour: no drawing while the target
 /// is minimized or missing, and no presenting an empty frame twice in a row.
 /// </summary>
-internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock)
+internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock, int maxFrameRate = 0)
 {
     /// <summary>How long an idle frame waits, in milliseconds.</summary>
     public const int IdleSleepMilliseconds = 15;
@@ -123,6 +126,10 @@ internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock)
             var drawn = host.DrawFrame();
             if (drawn) Draws++;
             lastFrameEmpty = empty && drawn;
+
+            // Present waits for the monitor; on a 240 Hz screen that alone is 240 frames a second.
+            if (drawn && maxFrameRate > 0 && 1.0 / maxFrameRate - clock.Seconds is var rest and > 0)
+                host.Wait(rest);
         }
     }
 }

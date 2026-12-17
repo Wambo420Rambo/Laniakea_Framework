@@ -81,7 +81,7 @@ internal sealed partial class LaniakeaOverlay : ILaniakeaBackend, IDisposable
                 if (!visible) _window?.RestoreFocus(); // closing the menu gives the keyboard back, also without a target
             };
             Follow();
-            new OverlayLoop(new LoopHost(this), new StopwatchClock()).Run();
+            new OverlayLoop(new LoopHost(this), new StopwatchClock(), _options.MaxFrameRate).Run();
         }
         finally
         {

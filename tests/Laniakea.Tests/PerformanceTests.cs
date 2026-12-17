@@ -153,18 +153,29 @@ public sealed class PerformanceTests : IDisposable
     [Fact]
     public void A_hidden_menu_costs_under_a_tenth_of_a_millisecond()
     {
+        TestCategories.RequireWindows(); // thread CPU time comes from kernel32
         _app.Visible = false;
         var ms = MillisecondsPerFrame(1000);
-        Assert.True(ms < 0.1, $"A hidden frame takes {ms:0.000} ms.");
+        Assert.True(ms < Budget(0.1), $"A hidden frame takes {ms:0.000} ms (budget {Budget(0.1):0.000} ms).");
     }
 
     [Fact]
     public void An_open_menu_costs_under_half_a_millisecond()
     {
+        TestCategories.RequireWindows();
         _app.ShowPage(PageNames().First());
         var ms = MillisecondsPerFrame(300);
-        Assert.True(ms < 0.5, $"An open frame takes {ms:0.000} ms.");
+        Assert.True(ms < Budget(0.5), $"An open frame takes {ms:0.000} ms (budget {Budget(0.5):0.000} ms).");
     }
+
+    // Shared CI runners differ in speed by several times, so there a budget is four times
+    // looser: it still catches a frame that got an order of magnitude slower. The strict
+    // budget holds on a developer machine; LANIAKEA_STRICT_PERF=1 forces it anywhere.
+    // tools/Laniakea.Benchmarks measures the real numbers.
+    private static double Budget(double milliseconds) =>
+        Environment.GetEnvironmentVariable("CI") == "true" && Environment.GetEnvironmentVariable("LANIAKEA_STRICT_PERF") != "1"
+            ? milliseconds * 4
+            : milliseconds;
 
     private static IEnumerable<string> PageNames() =>
         Laniakea.Builtin.MenuSetup.Build(new global::Settings(), new LaniakeaOptions()).Model.Pages.Select(p => p.Name);

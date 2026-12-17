@@ -38,7 +38,7 @@ public sealed partial class LaniakeaLink : IDisposable
     internal const int MaxQueuedCallbacks = 10_000;
 
     // The menu drops a client that says nothing for 15 seconds: a beat at most every 5 keeps a slow
-    // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop (F8).
+    // send thread well inside that. The floor keeps a typo (0) from turning the beat into a busy loop.
     internal static readonly TimeSpan MinHeartbeat = TimeSpan.FromMilliseconds(50);
     internal static readonly TimeSpan MaxHeartbeat = TimeSpan.FromSeconds(5);
 
