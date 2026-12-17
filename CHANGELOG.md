@@ -27,6 +27,13 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 - `tests/Shared/wire-vectors.txt` holds wire cases that the menu's and the game side's tests both check.
 - The source generator emits one output per generated file, so an edit to one settings class
   re-emits only that class's file instead of every file.
+- `menu.Set(s => s.Fov, v)`, `menu.Set("Fov", v)` and `Setting(...).Set(v)` keep one waiting change
+  per setting: a newer value replaces the waiting one, so a game loop that sets a value every frame
+  never grows the menu's queue. `Set(s => ...)` still queues every call.
+- The app's lifecycle moves only along a fixed table (`LifeTransitions`); any other move, such as
+  closing an app that never started, throws instead of passing silently.
+- Architecture tests keep the overlay behind the host and keep persistence, the model, rendering,
+  audio and the bridge from reaching up; the game-side assembly references only `netstandard`.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.

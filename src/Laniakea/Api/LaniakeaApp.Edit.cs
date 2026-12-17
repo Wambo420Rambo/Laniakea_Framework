@@ -71,7 +71,9 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <summary>
     /// Changes one setting from your code: like <see cref="Set(Action{TSettings})"/>,
     /// but only that setting is checked for the change, so it stays cheap when
-    /// called every frame from a game loop on a big menu.
+    /// called every frame from a game loop on a big menu. While a change waits for the
+    /// menu thread, a newer one to the same setting replaces it (the newest value wins,
+    /// and <see cref="Changed"/> fires once for it).
     /// <code>menu.Set(s =&gt; s.Fov, 60);
     /// menu.Set(s =&gt; s.Aim.Smooth, true); // a nested settings card</code>
     /// </summary>
@@ -85,7 +87,7 @@ public sealed partial class LaniakeaApp<TSettings>
         if (rows[0].Member!.Type != typeof(TValue))
             throw new ArgumentException($"{name} must be selected without a value conversion.", nameof(setting));
 
-        OnMenuThread(() =>
+        OnMenuThreadLatest(rows[0], () =>
         {
             rows[0].Member!.Set(value);
             foreach (var row in rows)

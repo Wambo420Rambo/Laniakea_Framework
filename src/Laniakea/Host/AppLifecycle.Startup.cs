@@ -33,7 +33,7 @@ internal sealed partial class AppLifecycle
                     _deferredStartupEdits.Clear();
                     _startup = attempt;
                 }
-                Volatile.Write(ref _state, attached ? RunningAttached : Running);
+                MoveTo(attached ? LifeState.RunningAttached : LifeState.Running, nameof(Begin));
             }
             catch
             {
@@ -87,7 +87,7 @@ internal sealed partial class AppLifecycle
                     context?.ReleaseCurrent();
                     Release();
                     _startup = null;
-                    Volatile.Write(ref _state, Created);
+                    MoveTo(LifeState.Created, nameof(Abandon));
                     attempt?.Completion.TrySetResult(false);
                     break;
                 }

@@ -140,11 +140,18 @@ public sealed class BridgeRobustnessTests : IDisposable
         using var pipe = RawGame();
         Until(() => bridge.Connected, frame);
 
-        // The game reads nothing: the pipe's buffer and then the queue fill up.
-        for (var i = 0; i < 50_000; i++) app.Set(s => s.Fov, i % 900);
+        // The game reads nothing: the pipe's buffer and then the queue fill up. A waiting
+        // Set for one setting is replaced by the next, so each frame sends one big line.
+        var flooded = Environment.TickCount64 + 30_000;
+        for (var i = 0; !app.Log.Entries.Any(line => line.Text.Contains("stopped reading")); i++)
+        {
+            Assert.True(Environment.TickCount64 < flooded, "The queue never filled.");
+            app.Set(s => s.Notes, new string((char)('a' + i % 26), 200_000));
+            Frame(frame);
+        }
+
         app.Set(s => s.Fov, 999f);
         Frame(frame);
-        Until(() => app.Log.Entries.Any(line => line.Text.Contains("stopped reading")), frame);
 
         // Now it reads: the last value must arrive, even though its own line was dropped.
         var reader = new StreamReader(pipe, new UTF8Encoding(false));

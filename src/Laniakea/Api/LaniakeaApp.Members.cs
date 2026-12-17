@@ -19,7 +19,7 @@ public sealed partial class LaniakeaApp<TSettings>
         var rows = RowsFor(member);
         var binding = rows[0].Member!;
         var converted = Coerce(binding.Type, value);
-        OnMenuThread(() =>
+        OnMenuThreadLatest(rows[0], () =>
         {
             binding.Set(converted);
             foreach (var row in rows)
