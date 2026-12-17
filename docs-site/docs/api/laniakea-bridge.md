@@ -179,8 +179,8 @@ many were dropped to `Log`. Pending (not already dequeued) button and change cal
 
 #### `public string? Problem { get; }`
 
-Why the connection was refused, in plain language, or null if no refusal
-was reported. `Log` may include technical details.
+Why the connection failed, in plain language, or null if no failure was
+reported. `Log` may include technical details.
 
 #### `public void Publish(string name, object? value)`
 

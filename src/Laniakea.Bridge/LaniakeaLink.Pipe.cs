@@ -44,8 +44,9 @@ public sealed partial class LaniakeaLink
                 }
                 catch (IOException error)
                 {
+                    _problem = $"Connecting to the menu's bridge \"{_name}\" failed: {error.Message}";
                     Warn("connect:io:" + error.HResult.ToString(CultureInfo.InvariantCulture),
-                        $"Connecting to the menu's bridge \"{_name}\" failed: {error.Message} Trying again every second.");
+                        _problem + " Trying again every second.");
                     throw;
                 }
 

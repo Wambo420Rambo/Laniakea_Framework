@@ -51,10 +51,12 @@ internal sealed partial class LaniakeaOverlay
 
         public void Idle() => Thread.Sleep(OverlayLoop.IdleSleepMilliseconds);
 
-        // Sleep for the whole milliseconds but the last, then yield until the time is up:
-        // Sleep alone overshoots by up to a timer tick (15.6 ms by default).
+        // A high-resolution waitable timer sleeps the rest of the frame without spinning.
+        // Older Windows falls back to sleeping the whole milliseconds but the last, then
+        // yielding until the time is up: Sleep alone overshoots by up to a timer tick.
         public void Wait(double seconds)
         {
+            if (Native.Delay(seconds)) return;
             var until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(seconds * System.Diagnostics.Stopwatch.Frequency);
             var sleep = (int)(seconds * 1000) - 1;
             if (sleep > 0) Thread.Sleep(sleep);

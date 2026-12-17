@@ -247,4 +247,11 @@ public sealed class OverlayLoopTests
         new OverlayLoop(host, new ManualClock { Seconds = 0.002 }, maxFrameRate: 100).Run(3);
         Assert.Empty(host.Waits);
     }
+
+    [Fact]
+    public void The_high_resolution_wait_returns_on_supported_windows()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134)) return;
+        Assert.True(Native.Delay(0.005));
+    }
 }

@@ -125,8 +125,8 @@ public sealed partial class LaniakeaLink : IDisposable
     public bool MenuOpen => Connected && _menuOpen;
 
     /// <summary>
-    /// Why the connection was refused, in plain language, or null if no refusal
-    /// was reported. <see cref="Log"/> may include technical details.
+    /// Why the connection failed, in plain language, or null if no failure was
+    /// reported. <see cref="Log"/> may include technical details.
     /// </summary>
     public string? Problem => _problem;
 
