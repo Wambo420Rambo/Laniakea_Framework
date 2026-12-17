@@ -80,7 +80,7 @@ connected, has no such setting, or the value doesn't convert, and the new menu's
 value after a reconnect. The tests in `BridgeGameSideTests` measure 0 bytes per
 read for both access methods when reading a cached scalar.
 
-**Unreleased:** Collection handles also return a fresh list or array on each
+**Since 1.5.0:** Collection handles also return a fresh list or array on each
 read. The parser preserves 64-bit integer values in collections without
 rounding them through `double`.
 
@@ -101,7 +101,7 @@ rounding them through `double`.
 | `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu; at most 5 a second, the rest are only logged. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
 | `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end. Safe to call twice and from a callback running in `Poll`. |
 
-**Unreleased:** Pending `Publish` calls for the same name coalesce to the
+**Since 1.5.0:** Pending `Publish` calls for the same name coalesce to the
 latest sample. `Publish` is for live state, not for individual events that
 must all be delivered.
 

@@ -158,7 +158,7 @@ frame. Rows only, not `[Section]` cards.
 Before `Start` and after the menu closed, `Set` runs at once on your thread,
 and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
-**Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
+**Since 1.5.0:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
 `Pages` also wait for the final save. While the menu runs, they are queued
 between frames. A `Set` after the old menu retires can change its in-memory
 settings but does not write its settings file.

@@ -74,7 +74,7 @@ which opens with the first sound and closes after 2 s of silence. Other
 sample rates are converted. At most 32 sounds play at once; a new one stops
 the oldest. A sound starts up to about 60 ms after `Play`.
 
-**Unreleased:** Closing stops audio, discards pending requests and rejects new
+**Since 1.5.0:** Closing stops audio, discards pending requests and rejects new
 work on the closing menu. The app waits at most one second for cleanup.
 A blocked device or file call can finish later on its old audio thread.
 A new menu can start its own sound thread. The queue retains at most 256

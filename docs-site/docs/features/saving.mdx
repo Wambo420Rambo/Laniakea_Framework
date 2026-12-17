@@ -55,7 +55,7 @@ text, which the game can't read back into the object; send a string, number,
 
 ### Excluded fields inside `[ListOf]`
 
-**Unreleased:** These rules also apply to fields inside nested list items:
+**Since 1.5.0:** These rules also apply to fields inside nested list items:
 
 - `[NotSaved]` fields stay out of settings files, named configs, share codes
   and the Bridge. The settings file no longer restores their values from
@@ -143,7 +143,7 @@ A settings file over 16 MB is not read either and is moved aside the same
 way; the footer names its size. A config file over 4 MB can't be loaded, and a
 theme file over 256 KB is reported and skipped.
 
-**Unreleased:** A document with duplicate JSON keys is invalid. The menu
+**Since 1.5.0:** A document with duplicate JSON keys is invalid. The menu
 preserves invalid settings as a `.bad` copy when possible; it refuses an invalid
 config or share code without applying it.
 
@@ -223,7 +223,7 @@ bridge or Reset. A change is noticed by comparing values, so changing a list
 in place is not saved; assign a new list. Until the file has loaded, `Value`
 is the default.
 
-**Unreleased:** An explicit JSON `null` loads as `null` for reference and
+**Since 1.5.0:** An explicit JSON `null` loads as `null` for reference and
 nullable value types. The final save also checks for pending `Saved<T>`
 changes if closing skips the next frame.
 
@@ -285,7 +285,7 @@ rename. Saved configs are files and keep working either way.
   1 MiB of uncompressed JSON. The UI reports a failed export or clipboard
   write. Named configs are limited to 4 MiB and settings to 16 MiB.
 - Saving over an existing named config requires confirmation in the UI.
-- **Unreleased:** Existing config entries use their exact validated filename,
+- **Since 1.5.0:** Existing config entries use their exact validated filename,
   including dots within the name. Cleanup applies only to a newly typed name.
   Creating a config won't overwrite a file that appears in the meantime.
   A confirmed overwrite won't recreate a file that disappears.
@@ -296,7 +296,7 @@ rename. Saved configs are files and keep working either way.
   errors and read-only files. Unchanged values no longer postpone a save.
   Continuous changes trigger a write after five seconds at the next tick.
   In 1.4.0, `Closed` completes after its bounded save attempt even if the disk is
-unavailable. **Unreleased:** On close, a write that is still queued or preparing
+unavailable. **Since 1.5.0:** On close, a write that is still queued or preparing
 is canceled and reported. If the atomic file replacement has already started,
 `Closed` waits for it; the closed menu cannot write over a new menu's settings.
 

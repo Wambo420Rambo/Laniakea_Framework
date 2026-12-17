@@ -167,7 +167,7 @@ What still needs the fallback:
 | A saved class using `System.Text.Json` attributes other than `[JsonIgnore]` and `[JsonPropertyName]` (for example `[JsonInclude]`, `[JsonConverter]`, `[JsonConstructor]`), or with more than one public constructor and none without parameters. | Drop the attribute, or give the class a public parameterless constructor. |
 | A saved value of another type (for example `Queue<T>`, a tuple, a struct of your own). | Use one of the types above, or override `ToJson` and `FromJson` in your control. |
 
-**Unreleased:** When a settings class derives from a type in another
+**Since 1.5.0:** When a settings class derives from a type in another
 assembly, build that assembly with the generator as well if a base-class
 setting uses a private `OnChange` method. The menu can use generated callbacks
 from the base assembly; normal builds can fall back to reflection. In a

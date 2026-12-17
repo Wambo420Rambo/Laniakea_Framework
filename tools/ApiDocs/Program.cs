@@ -69,7 +69,7 @@ foreach (var (source, page, title, label, description) in new[]
         body[..firstLine] + "\n" +
         ":::note Source reference\n" +
         "This reference is generated from the repository build, not the [stable NuGet packages](../getting-started/installation.md). " +
-        "The website tracks `main`, so some APIs shown here are unreleased. " +
+        "When `main` is ahead of the published packages, this reference can include unreleased APIs. " +
         "Regenerate with `dotnet run --project tools/ApiDocs`; don't edit these pages by hand.\n:::\n" +
         body[firstLine..].TrimEnd() + "\n");
 }
@@ -192,7 +192,7 @@ static Report Generate(Assembly assembly, string label, string file, string root
             typeLines.Add("");
             typeLines.Add(MemberDoc(doc, member, synthesized));
             if (member.DeclaringType == typeof(Laniakea.LaniakeaFrame) && member.Name == nameof(Laniakea.LaniakeaFrame.CompleteFrame))
-                typeLines.Add("\nNot available in the published 1.4.0 package.");
+                typeLines.Add("\nAvailable in Laniakea 1.5.0 and later.");
             typeLines.Add("");
         }
     }

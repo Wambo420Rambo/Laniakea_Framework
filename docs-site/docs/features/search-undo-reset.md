@@ -28,7 +28,7 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 - Search follows the active language, including translated
   descriptions. Scroll with the wheel or arrow keys to reach later matches.
   Selecting a result expands its parent options and list entry.
-- **Unreleased:** Search finds rows in nested `[ListOf]` editors before the
+- **Since 1.5.0:** Search finds rows in nested `[ListOf]` editors before the
   list has been opened. Selecting a result opens all containing items and
   the option cogs needed to bring the row into view.
 - Rows and cards hidden by `ShowIf` are left out. A nested list result is also

@@ -26,13 +26,17 @@ public class VersionTests
     }
 
     [Fact]
-    public void Installation_names_the_stable_package_version()
+    public void Installation_tutorial_and_showcase_name_the_stable_package_version()
     {
         var stable = StableVersion();
         var text = File.ReadAllText(Path.Combine(Root(), "docs-site/docs/getting-started/installation.md"));
         Assert.Contains($"dotnet new install Laniakea.Templates@{stable}", text);
         Assert.Contains($"dotnet add package Laniakea --version {stable}", text);
         Assert.Contains($"dotnet add package Laniakea.Bridge --version {stable}", text);
+        var tutorial = File.ReadAllText(Path.Combine(Root(), "docs-site/docs/getting-started/bepinex.mdx"));
+        Assert.Contains($"<PackageReference Include=\"Laniakea.Bridge\" Version=\"{stable}\" />", tutorial);
+        var showcase = File.ReadAllText(Path.Combine(Root(), "docs-site/src/pages/showcase.js"));
+        Assert.Contains($">{stable} template</Link>", showcase);
     }
 
     [Fact]

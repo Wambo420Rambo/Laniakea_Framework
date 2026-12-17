@@ -7,7 +7,7 @@ description: Declared API members and types in the Laniakea package, generated f
 # Laniakea API reference
 
 :::note Source reference
-This reference is generated from the repository build, not the [stable NuGet packages](../getting-started/installation.md). The website tracks `main`, so some APIs shown here are unreleased. Regenerate with `dotnet run --project tools/ApiDocs`; don't edit these pages by hand.
+This reference is generated from the repository build, not the [stable NuGet packages](../getting-started/installation.md). When `main` is ahead of the published packages, this reference can include unreleased APIs. Regenerate with `dotnet run --project tools/ApiDocs`; don't edit these pages by hand.
 :::
 
 Generated from `Laniakea.xml` by `dotnet run --project tools/ApiDocs`.
@@ -2615,7 +2615,7 @@ An in-frame close may leave pictures referenced by that data; this call complete
 close and safely releases them. If omitted, `Draw` in a later ImGui frame
 assumes the previous data has already been consumed and completes the close before drawing.
 
-Not available in the published 1.4.0 package.
+Available in Laniakea 1.5.0 and later.
 
 #### `public void Draw()`
 
