@@ -8,7 +8,8 @@ updates:
       - /src/Laniakea.Analyzers
       - /src/Laniakea.Bridge
       - /samples/Laniakea.Attach.Sample
-      - /samples/Laniakea.BepInEx.Sample
+      # samples/Laniakea.BepInEx.Sample uses nuget.bepinex.dev, which Dependabot's
+      # updater can't reach; its BepInEx 5 packages are pinned and updated by hand.
       - /tests/Laniakea.Tests
       - /tests/Laniakea.Bridge.FrameworkTests
     schedule:
