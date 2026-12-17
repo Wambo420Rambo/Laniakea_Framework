@@ -89,8 +89,8 @@ back to Created. It also holds the queue of changes for the menu thread.
 1. A control writes a new value and the row reports it.
 2. The change tracker compares old and new, bumps `Version`, calls `OnChange`, raises `Changed`.
 3. If an `OnChange` changed another setting, up to four extra passes report it in the same frame.
-4. The change is recorded for Ctrl+Z (and, once undone, Ctrl+Y) when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`). In 1.4.0, named config loads and accepted imports also get an undo step. Startup load, undo itself, game changes and `menu.Set` do not. Follow-up changes from `OnChange` keep the original change reason.
-5. 500 ms after the last change, the JSON is built on the render thread and written on a background thread. In 1.4.0, continuous edits stop delaying the save once the 5 s debounce cap is reached; frame timing and file I/O still determine when it completes. A failed write is retried after 2 s.
+4. The change is recorded for Ctrl+Z (and, once undone, Ctrl+Y) when the user made it in the menu (`ChangeReason.User`) or reset it (`Reset`). Named config loads and accepted imports also get an undo step. Startup load, undo itself, game changes and `menu.Set` do not. Follow-up changes from `OnChange` keep the original change reason.
+5. 500 ms after the last change, the JSON is built on the render thread and written on a background thread. Continuous edits stop delaying the save once the 5 s debounce cap is reached; frame timing and file I/O still determine when it completes. A failed write is retried after 2 s.
 
 `menu.Set` and `Setting.Set` run the same pipeline with `ChangeReason.Code`;
 a change from the game runs it with `ChangeReason.Game`.

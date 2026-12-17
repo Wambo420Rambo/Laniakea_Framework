@@ -39,12 +39,11 @@ public class VersionTests
     }
 
     [Fact]
-    public void Bridge_tutorial_uses_source_and_is_linked_from_the_overview()
+    public void Bridge_tutorial_names_the_starter_and_is_linked_from_the_overview()
     {
         var root = Root();
         var tutorial = File.ReadAllText(Path.Combine(root, "docs-site/docs/getting-started/bepinex.mdx"));
         var overview = File.ReadAllText(Path.Combine(root, "docs-site/docs/bridge/overview.mdx"));
-        Assert.Contains("framework source", tutorial);
         Assert.Contains("samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj", tutorial);
         Assert.Contains("(../getting-started/bepinex.mdx)", overview);
     }

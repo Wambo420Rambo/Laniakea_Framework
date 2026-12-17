@@ -47,10 +47,10 @@ The previews show sample runs.
 
 ## Install
 
-Start with the stable 1.3.0 template (.NET 10 SDK on Windows):
+Start with the template (.NET 10 SDK on Windows):
 
 ```powershell
-dotnet new install Laniakea.Templates@1.3.0
+dotnet new install Laniakea.Templates@1.4.0
 dotnet new laniakea -n MyMod
 cd MyMod
 dotnet run
@@ -59,11 +59,11 @@ dotnet run
 Or add the packages to an existing project:
 
 ```powershell
-dotnet add package Laniakea --version 1.3.0
-dotnet add package Laniakea.Bridge --version 1.3.0   # game side only
+dotnet add package Laniakea --version 1.4.0
+dotnet add package Laniakea.Bridge --version 1.4.0   # game side only
 ```
 
-The code in this branch may be newer than the stable packages. See [installation and source builds](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) before mixing source and package examples.
+See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for source builds and offline use.
 
 ## Quick start
 

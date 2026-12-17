@@ -66,15 +66,13 @@ return LaniakeaMenu.Run(settings, options);
 
 - PNG, JPG, BMP and GIF up to 16 MB. GIFs animate.
 - Copies go in `LaniakeaOptions.PictureFolder` (or `DataDirectory`, or next to
-  the exe). Laniakea 1.4.0 adds a content hash to the filename and reuses an
-  identical copy. Stable 1.3.0 uses names like `app-<member>.<ext>`.
+  the exe). The file name carries a content hash, so an identical copy is reused.
 - `StorePickedPictures = false` saves the picked path instead of copying;
   `C:\test\meinbild.jpg` is then used as it is.
 - Draw it with `draw.Picture(file, rect)` in `OnDraw`, or `ui.Picture(file, height)` on a code page.
 - Only local files: a network path (`\\server\…`, `//…`) or a URL (`…://…`) is refused and draws nothing.
-- In 1.4.0, Remove clears the setting but keeps the copied file for
-  Undo and saved configs. In stable 1.3.0, Remove deletes the app-created
-  copy. It never deletes a file referenced by its full path.
+- Remove clears the setting but keeps the copied file for Undo and saved
+  configs. It never deletes a file referenced by its full path.
 - Attribute-only: a code page can draw a picture but not pick one.
 
 ### Choosing the folder

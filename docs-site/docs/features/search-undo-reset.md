@@ -24,8 +24,8 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 | Card titles | "filters" finds every row of the *Filters* card. |
 | `Description` texts | From 3 characters on, below label matches. |
 
-- Matches ignore case. Ties keep menu order. In 1.3.0 only the first eight results are accessible.
-- In 1.4.0, search follows the active language, including translated
+- Matches ignore case. Ties keep menu order.
+- Search follows the active language, including translated
   descriptions. Scroll with the wheel or arrow keys to reach later matches.
   Selecting a result expands its parent options and list entry. Dynamic
   `ListOf` rows become searchable when the list builds them.
@@ -48,7 +48,7 @@ be undone again.
 |---|---|
 | Your edits in the menu (`ChangeReason.User`) | Loading the settings file |
 | A reset, of one row or of everything (`Reset`) | Startup autoload |
-| Named config loads and accepted imports (1.4.0) | `menu.Set` and `Setting.Set` from code |
+| Named config loads and accepted imports | `menu.Set` and `Setting.Set` from code |
 | | Changes from the game (`link.Set`) |
 
 - The history keeps the last **32** entries.
@@ -57,8 +57,7 @@ be undone again.
 - A reset is always its own entry, so Ctrl+Z after a reset brings back just
   what the reset changed.
 - A change an `OnChange` method makes in reaction is part of the same entry
-  in 1.4.0. The same step restores the original values and hotkeys.
-  Version 1.3.0 leaves imports out of history. Ctrl+Z there can undo an earlier edit.
+  as well. An import is one step that restores the original values and hotkeys.
 - Undone values go through the usual path: `Changed` fires with
   `ChangeReason.Undo`, and the file is saved. Redone values fire with
   `ChangeReason.Redo`.
@@ -67,7 +66,7 @@ be undone again.
   game loop that sets a value every frame doesn't break redo.
 - `MenuParts.Undo` turns both keys on or off.
 
-## Keyboard and controller in 1.4.0
+## Keyboard and controller
 
 General keyboard navigation is off by default, so game input doesn't navigate the
 overlay. Set `KeyboardNavigation = true` in `LaniakeaOptions` to start opted in,

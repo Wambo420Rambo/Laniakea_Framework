@@ -25,16 +25,14 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The walkthrough below pins the published stable release, **1.3.0**. Use matching
-versions on both sides. This checkout targets the **1.4.0 release**. To build it yourself, use this
-checkout and follow [Build from source](#build-140-from-source). APIs introduced in 1.4.0 include
-live language, notification corner and keyboard navigation setters.
+These pages use the published stable release, **1.4.0**. Use the same version
+on the menu and the game side.
 :::
 
 ## 1. Install the template
 
 ```bash
-dotnet new install Laniakea.Templates@1.3.0
+dotnet new install Laniakea.Templates@1.4.0
 ```
 
 This adds the `laniakea` template. Check it with `dotnet new laniakea --help`.
@@ -49,12 +47,8 @@ cd MyMod
 You get a working overlay menu, a settings class, and a HUD panel. The project
 name becomes the namespace; open `Program.cs` to change the title of your menu.
 
-With the **1.4.0 template**, use **Settings → Input → Keyboard navigation**
-to turn general arrow-key and Tab navigation on or off while the menu is open.
-It starts off and remembers your choice with the generated app's default
-`AutoSave` configuration. Search, text entry, key capture and gamepad controls
-still work when it is off. The switch is local to the menu; it is not sent to
-the game through Bridge.
+The template includes **Settings → Input → Keyboard navigation**. It starts
+off; search, text entry, key capture and gamepad controls work either way.
 
 ## 3. Build and run
 
@@ -71,14 +65,14 @@ overlay window; press **Insert** (the default
 The menu app must target `net10.0-windows`:
 
 ```bash
-dotnet add package Laniakea --version 1.3.0
+dotnet add package Laniakea --version 1.4.0
 ```
 
 For the game side of a [bridge](../bridge/overview.mdx), in your mod or plugin
 project (any target that runs `netstandard2.0`):
 
 ```bash
-dotnet add package Laniakea.Bridge --version 1.3.0
+dotnet add package Laniakea.Bridge --version 1.4.0
 ```
 
 ## Updating
@@ -89,34 +83,21 @@ template affects new projects only; it does not update package references in
 projects you already created. See the [releases](https://github.com/Wambo420Rambo/Laniakea_Framework/releases)
 for the available versions and changelogs.
 
-## Build 1.4.0 from source
+## Build from source
 
-In PowerShell at the repository root, use the SDK pinned by `global.json`. Pack
-from one checkout into an empty feed so older local build outputs cannot mix in:
+To try an unreleased change, pack the three packages from the repository into
+an empty folder and use it as a local feed:
 
 ```powershell
 $feed = Join-Path ([System.IO.Path]::GetTempPath()) "laniakea-$([guid]::NewGuid())"
 foreach ($project in @('src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniakea.Templates')) {
     dotnet pack $project -c Release -o $feed
-    if ($LASTEXITCODE -ne 0) { throw "Pack failed: $project" }
 }
-dotnet new install (Join-Path $feed 'Laniakea.Templates.1.4.0.nupkg')
-if ($LASTEXITCODE -ne 0) { throw 'Source-built template installation failed.' }
 ```
 
-Outside the checkout, generate a fresh app with
-`dotnet new laniakea -n MySourceBuild --LaniakeaVersion 1.4.0`. Add the
-`nuget.config` shown below next to its project file, using the value of
-`$feed` for the package folder. Keep nuget.org or your normal dependency
-mirror enabled. If another enabled feed already offers 1.4.0, map the exact
-`Laniakea` and `Laniakea.Bridge` package IDs to `laniakea-local` in your
-NuGet configuration so the source is unambiguous. For this trial, set `$env:NUGET_PACKAGES = Join-Path $feed "cache"` in the same PowerShell window before the
-first restore, so a previously cached 1.4.0 does not win. Run
-`dotnet nuget list source` to confirm the local feed is enabled, then run
-`dotnet run -c Release` from the generated project.
-If you also build a plugin, restore `Laniakea.Bridge` 1.4.0 from the same feed.
-Close the trial shell to discard its cache override. Run
-`dotnet new install Laniakea.Templates@1.3.0` to return to the stable template.
+Then follow [Without nuget.org](#without-nugetorg) with `$feed` as the package
+folder. If NuGet already cached the same version from nuget.org, clear it first
+with `dotnet nuget locals global-packages --clear`.
 
 ## Without nuget.org
 
@@ -153,8 +134,7 @@ enabled unless you have pre-staged the dependencies for an offline build.
 </configuration>
 ```
 
-Run `dotnet run -c Release`. If another feed also contains this exact version,
-use [the source and cache precautions above](#build-140-from-source).
+Run `dotnet run -c Release`.
 
 ## When restore fails
 

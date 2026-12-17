@@ -42,9 +42,7 @@ export default function ShowcasePage() {
           <h3 id="bridge-code">C# behind the demo</h3>
           <BridgeExamples />
           <p className="margin-top--md">
-            <Link to="/bridge/overview#connect-the-menu-and-the-plugin">See the matching C#</Link>
-            {' · '}
-            <Link to="/bridge/overview#try-the-windows-playground">Try the real Windows Playground</Link>
+            <Link to="/bridge/overview#menu-side">See the full menu and plugin code</Link>
           </p>
         </section>
       </main>
