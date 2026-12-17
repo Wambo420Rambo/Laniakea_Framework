@@ -67,7 +67,7 @@ every final value.
 ## 7. A frame-rate cap instead of relying on vsync alone
 
 **Chosen:** `LaniakeaOptions.MaxFrameRate` (120 by default) waits out the rest
-of each frame's time.
+of each frame's time with a high-resolution waitable timer, without spinning.
 **Why:** on a 240 Hz or faster screen the overlay would otherwise take GPU and
 CPU time the game needs.
 **Evidence:** `OverlayLoopTests`.

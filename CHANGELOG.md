@@ -3,13 +3,14 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## 1.4.0 - Unreleased
+## 1.4.0 - 2026-12-17
 
 Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 `Clipboard.TrySetText`, runtime `Translate` and `NotificationCorner`), so it is a minor release.
 
 - The overlay draws at most `LaniakeaOptions.MaxFrameRate` frames a second (120 by
   default, 0 for no cap), so a 240 Hz or faster screen doesn't make it take more time from the game.
+  The cap waits with a high-resolution timer instead of spinning.
 - The game side says once why it can't connect when Windows refuses access to the
   menu's pipe (one of the two runs as administrator) or the pipe fails another way,
   and sets `link.Problem`, instead of retrying silently.
@@ -19,7 +20,8 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 - `link.Get<T>` parses a number, bool, enum, vector or string once per change and keeps it, so
   reading a setting every frame allocates nothing. `link.Setting<T>(name, fallback)` returns a
   handle whose `Value` also skips the name lookup. Lists are still parsed on every read.
-- Settings that don't convert no longer throw and catch an exception on the way, on either side.
+- Settings that don't convert no longer throw and catch an exception on the way, on either side;
+  enums backed by `ulong` also accept names and numbers above `long.MaxValue`.
 - `Publish`, `Set` and `Note` build their warning texts only when there is something to warn about,
   and lines with nothing to escape are joined without a builder.
 - The game and menu agree on the highest wire format both speak. Both speak only format 3 today, so
@@ -36,8 +38,9 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
   audio and the bridge from reaching up; the game-side assembly references only `netstandard`.
 - New documentation pages: thread model (owners and lock order), threat model and design decisions;
   `ARCHITECTURE.md` maps every rule to the tests that hold it.
-- Releases attest build provenance for the packages and the zip; Dependabot keeps NuGet packages and
-  Actions current; CI runs the headless benchmarks and keeps the report.
+- Releases attest build provenance for the packages and the zip; Dependabot keeps NuGet packages,
+  the docs' npm packages, the .NET SDK and Actions current (actions pinned by commit SHA); CI runs
+  the headless benchmarks, the package/template smoke check and keeps the report.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.
@@ -55,7 +58,7 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 - General keyboard navigation is off by default. Enable it under **Settings → Input**
   when available, or through the app's keyboard navigation option. Text entry and
   search still use arrow keys while focused.
-- Check NuGet templates and Windows publish outputs in the release build and
+- Check NuGet templates and Windows publish outputs in CI and the release build, and
   documentation examples in CI. The stable installation guide remains pinned to the public release.
 - Add a standalone first-UI walkthrough and a runnable BepInEx Mono starter.
   An attached menu must be disposed on its render thread, or closed with

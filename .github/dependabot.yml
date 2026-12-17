@@ -1,13 +1,37 @@
-# Keeps the build's packages and Actions current. Grouped so a week's updates
+# Keeps packages, the .NET SDK and Actions current. Grouped so a week's updates
 # arrive as one pull request per ecosystem, each checked by CI.
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: /
+    directories:
+      - /src/Laniakea
+      - /src/Laniakea.Analyzers
+      - /src/Laniakea.Bridge
+      - /samples/Laniakea.Attach.Sample
+      - /samples/Laniakea.BepInEx.Sample
+      - /tests/Laniakea.Tests
+      - /tests/Laniakea.Bridge.FrameworkTests
     schedule:
       interval: weekly
     groups:
       nuget:
+        patterns: ['*']
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      sdk:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /docs-site
+    schedule:
+      interval: weekly
+    groups:
+      docs:
         patterns: ['*']
     open-pull-requests-limit: 5
 

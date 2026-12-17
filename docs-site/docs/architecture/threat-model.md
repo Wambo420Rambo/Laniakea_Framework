@@ -54,8 +54,10 @@ flowchart LR
 
 ## Supply chain
 
-- Dependabot keeps NuGet packages and GitHub Actions current
-  (`.github/dependabot.yml`).
+- Dependabot keeps NuGet packages, the docs site's npm packages, the .NET SDK
+  and GitHub Actions current (`.github/dependabot.yml`).
+- Workflow actions are pinned to their full commit SHA and updated weekly by
+  Dependabot (`.github/workflows/`).
 - Release packages are pushed with NuGet Trusted Publishing (no stored API key)
   and get a GitHub build-provenance attestation, which can be checked with
   `gh attestation verify <file> --repo Wambo420Rambo/Laniakea_Framework`.
