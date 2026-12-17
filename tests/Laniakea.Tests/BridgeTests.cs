@@ -542,7 +542,7 @@ public sealed class BridgeTests : IDisposable
         pipe.Connect(5000);
         var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         var reader = new StreamReader(pipe, new UTF8Encoding(false));
-        writer.WriteLine(Wire.Line(Wire.Hello, (Wire.Protocol + 5).ToString(), "1", Wire.MinProtocol.ToString()));
+        writer.WriteLine(Wire.Line(Wire.Hello, (Wire.Protocol + 5).ToString(), Environment.ProcessId.ToString(), Wire.MinProtocol.ToString()));
         var first = reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask();
         Until(() => first.IsCompleted, frame);
         Assert.Equal(new[] { Wire.Hello, Wire.Protocol.ToString() }, Wire.Split(first.Result!));
