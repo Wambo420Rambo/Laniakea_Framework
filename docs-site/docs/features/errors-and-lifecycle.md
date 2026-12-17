@@ -31,15 +31,22 @@ flowchart LR
 | `Start`, `Attach` or `Run` | Claims the app (one menu per process, one copy per app), places and copies the files (see [where files go](./saving.mdx#where-the-files-go)), reads the settings file, raises `Loaded`. |
 | Frames | Queued `Set` work, `Frame`, input, `OnDraw`, panels, menu, notifications and change reporting. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
 | Closing starts | The user pressed Unload or the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
-| `Closing` | Raised once. A `Set` here, or one already queued, is applied and saved. |
+| `Closing` | Raised once. A `Set` here, or one already queued, is applied and included in the final save attempt. |
 | Final save | The app attempts the pending save, then flushes the log (up to 2 s). |
-| `OnClose` | Your last code. Runs after the save, on the render thread (with `Attach`: the thread that drew the last frame). |
-| Closed | Sounds stop and the sound thread ends; `Closed` completes. `Run` returns `0`, or `1` after an error. |
+| `OnClose` | Your last code. Runs after the save attempt, on the render thread (with `Attach`: the thread that drew the last frame). |
+| Closed | The app requests audio shutdown and completes `Closed`. `Run` returns `0`, or `1` after an error. |
 
 A `Set` that arrives after the final save waits for it, then is applied and
-saved on its own thread. A late `Translate`, `NotificationCorner`, `Theme` or
-`Pages` change waits for the final save in the same way. The second app in the
-same process can start once `Closed` has completed.
+saved on its own thread. Another app in the same process can start once
+`Closed` completes. If the log reports that the final save is still pending,
+the background write may finish later; don't immediately reopen the same
+settings path.
+
+**Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` or
+`Pages` also wait for the final save. That save checks for `Saved<T>` edits
+that didn't reach a frame before closing. Closing discards queued audio and
+waits up to one second for sound cleanup; if a device or file call is still
+blocked, cleanup continues on the audio thread.
 
 An exception in one event listener is reported and later
 listeners still run. A failing button listener suppresses the local button

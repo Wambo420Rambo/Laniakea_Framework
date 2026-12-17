@@ -41,7 +41,7 @@ is opt-in and must be passed to both sides.
 | One line on the bridge | 1 MB | The connection is dropped; neither side sends such a line. |
 | Nesting of a list value on the bridge | 64 levels | The value is not read. |
 | Lines waiting for the game / for the menu | 4,096 / 1,024 | Dropped and logged once; the menu sends every setting again once the game reads. |
-| Distinct setting, warning and missing names per connection | 10,000 | New names past the cap are ignored and a warning is queued once. |
+| Distinct setting, warning and missing names per connection | 10,000 | New names past the cap are ignored. Known settings can still change. |
 | Callbacks waiting for `Poll` | 10,000 | Log lines first, then the oldest presses, then the oldest changes; if only connection or visibility transitions remain, the oldest of those go first. The next `Poll` says how many. |
 | Settings file | 16 MB | Not read; the defaults are used. If the file cannot be moved aside, it is left untouched and saving is disabled. |
 | Config file | 4 MB | Can't be loaded. |
@@ -49,6 +49,9 @@ is opt-in and must be passed to both sides.
 | Share code | 64 KB of text, 1 MB of JSON | Refused with a message; nothing changes. |
 | Picture | 16 MB, local files only | A network path (`\\server\…`, `//…`) or URL (`…://…`) is refused. |
 | A game's change request (`link.Set`) | Only settings the game can read, and not while the menu shows them locked (`EnableIf`) | Refused with a reason; `bridge.AllowGameChanges = false` refuses all. |
+
+**Unreleased:** The game side also applies the distinct-name limits.
+A setting it rejects at the limit doesn't trigger `Changed`.
 
 The values are copied from `FileLimits.cs`, `LineFramer.cs`, `ShareCode.cs`
 and the bridge code. Random and broken input

@@ -37,7 +37,7 @@ namespace Laniakea.Bridge
 
             if (type == typeof(object))
             {
-                value = node is List<object?> list ? list : node;
+                value = Untyped(node);
                 return true;
             }
 
@@ -47,20 +47,27 @@ namespace Laniakea.Bridge
             {
                 if (node is string name) return TryEnum(type, name, out value);
 
-                if (node is double number) { value = Enum.ToObject(type, (long)number); return true; }
-                return false;
+                if (node is not JsonNumber number) return false;
+                var code = Type.GetTypeCode(type);
+                if (code is TypeCode.Int64 or TypeCode.UInt64)
+                {
+                    if (!TryExactNumber(number, code, out var bits, truncate: true)) return false;
+                    value = Enum.ToObject(type, bits!);
+                }
+                else value = Enum.ToObject(type, (long)number.Approximate);
+                return true;
             }
 
             if (type.IsPrimitive || type == typeof(decimal))
             {
-                return node is double number && TryNumber(number, Type.GetTypeCode(type), out value);
+                return node is JsonNumber number && TryNumber(number, Type.GetTypeCode(type), out value);
             }
 
             if (Size(type) > 0 && node is Dictionary<string, object?> fields)
             {
                 var numbers = new float[Size(type)];
                 for (var i = 0; i < numbers.Length; i++)
-                    numbers[i] = fields.TryGetValue(Axes[i], out var axis) && axis is double d ? (float)d : 0f;
+                    numbers[i] = fields.TryGetValue(Axes[i], out var axis) && axis is JsonNumber n ? (float)n.Approximate : 0f;
                 value = Activator.CreateInstance(type, numbers);
                 return true;
             }
@@ -120,9 +127,50 @@ namespace Laniakea.Bridge
             return true;
         }
 
-        // A JSON number as a primitive, rounded like Convert (to even) for integer types; out of range doesn't convert.
-        private static bool TryNumber(double number, TypeCode code, out object? value)
+        // Untyped lists and dictionaries have always exposed numbers as doubles.
+        private static object? Untyped(object? node)
         {
+            if (node is JsonNumber number) return number.Approximate;
+            if (node is List<object?> items)
+            {
+                for (var i = 0; i < items.Count; i++) items[i] = Untyped(items[i]);
+            }
+            else if (node is Dictionary<string, object?> fields)
+            {
+                foreach (var key in new List<string>(fields.Keys)) fields[key] = Untyped(fields[key]);
+            }
+            return node;
+        }
+
+        // Wide integers (and decimals) must convert from the original JSON token.
+        // Decimal can represent every signed and unsigned 64-bit integer exactly.
+        private static bool TryExactNumber(JsonNumber number, TypeCode code, out object? value, bool truncate = false)
+        {
+            value = null;
+            if (!decimal.TryParse(number.Text, NumberStyles.Float, Invariant, out var exact)) return false;
+            if (code == TypeCode.Decimal) { value = exact; return true; }
+
+            var whole = truncate ? Math.Truncate(exact) : Math.Round(exact);
+            if (code == TypeCode.Int64 && whole >= long.MinValue && whole <= long.MaxValue)
+            {
+                value = (long)whole;
+                return true;
+            }
+            if (code == TypeCode.UInt64 && whole >= 0 && whole <= ulong.MaxValue)
+            {
+                value = (ulong)whole;
+                return true;
+            }
+            return false;
+        }
+
+        // A JSON number as a primitive, rounded like Convert (to even) for integer types; out of range doesn't convert.
+        private static bool TryNumber(JsonNumber token, TypeCode code, out object? value)
+        {
+            if (code is TypeCode.Int64 or TypeCode.UInt64 or TypeCode.Decimal)
+                return TryExactNumber(token, code, out value);
+
+            var number = token.Approximate;
             value = null;
             if (double.IsNaN(number) && code is not (TypeCode.Single or TypeCode.Double)) return false;
             var whole = Math.Round(number);
@@ -130,17 +178,12 @@ namespace Laniakea.Bridge
             {
                 case TypeCode.Single: value = (float)number; return true;
                 case TypeCode.Double: value = number; return true;
-                case TypeCode.Decimal:
-                    if (number < (double)decimal.MinValue || number > (double)decimal.MaxValue) return false;
-                    value = (decimal)number; return true;
                 case TypeCode.SByte: if (whole < sbyte.MinValue || whole > sbyte.MaxValue) return false; value = (sbyte)whole; return true;
                 case TypeCode.Byte: if (whole < byte.MinValue || whole > byte.MaxValue) return false; value = (byte)whole; return true;
                 case TypeCode.Int16: if (whole < short.MinValue || whole > short.MaxValue) return false; value = (short)whole; return true;
                 case TypeCode.UInt16: if (whole < ushort.MinValue || whole > ushort.MaxValue) return false; value = (ushort)whole; return true;
                 case TypeCode.Int32: if (whole < int.MinValue || whole > int.MaxValue) return false; value = (int)whole; return true;
                 case TypeCode.UInt32: if (whole < uint.MinValue || whole > uint.MaxValue) return false; value = (uint)whole; return true;
-                case TypeCode.Int64: if (whole < -9.2233720368547758E18 || whole >= 9.2233720368547758E18) return false; value = (long)whole; return true;
-                case TypeCode.UInt64: if (whole < 0 || whole >= 1.8446744073709552E19) return false; value = (ulong)whole; return true;
                 default: return false;
             }
         }

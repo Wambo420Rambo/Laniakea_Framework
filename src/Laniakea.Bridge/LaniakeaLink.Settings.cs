@@ -18,33 +18,39 @@ public sealed partial class LaniakeaLink
 
     // Raised each time the settings are cleared, so handles drop entries of a menu that left.
     private int _generation;
+    private bool _saidSettingLimit;
 
-    // Called under _gate.
-    private void Store(string name, string text)
+    // Called under _gate. True if the peer's setting was accepted.
+    private bool Store(string name, string text)
     {
         if (!_values.TryGetValue(name, out var entry))
         {
             if (_values.Count >= MaxTracked)
             {
-                if (FirstWarning("cap:values"))
+                if (!_saidSettingLimit)
+                {
+                    _saidSettingLimit = true;
                     Say($"The menu sent over {MaxTracked} different settings; new setting names are ignored.");
-                return;
+                }
+                return false;
             }
             _values[name] = new SettingEntry(text);
-            return;
+            return true;
         }
 
-        if (entry.Text == text) return;
-        entry.Text = text;
-        entry.Version++;
-        entry.CachedType = null;
-        entry.Cached = null;
+        if (entry.Text != text)
+        {
+            entry.Text = text;
+            entry.Version++;
+            entry.CachedType = null;
+            entry.Cached = null;
+        }
+        return true;
     }
 
-    // A value that callers can't change behind the cache's back: a struct, an enum or a string.
     private static class Cacheable<T>
     {
-        public static readonly bool Value = typeof(T).IsValueType || typeof(T) == typeof(string);
+        public static readonly bool Value = Values.CanCache(typeof(T));
     }
 
     /// <summary>
@@ -53,7 +59,7 @@ public sealed partial class LaniakeaLink
     /// has no such setting, or it doesn't convert. Nested settings are "Card.Name".
     /// </summary>
     /// <remarks>
-    /// A value type or string is parsed once per change and kept, so reading it every
+    /// A scalar, vector or string is parsed once per change and kept, so reading it every
     /// frame allocates nothing; a list is parsed on every call, because the caller may
     /// change the list it gets. <see cref="Setting{T}"/> also skips the name lookup.
     /// </remarks>
@@ -99,7 +105,8 @@ public sealed partial class LaniakeaLink
     /// camera.fieldOfView = fov.Value;</code>
     /// <see cref="LinkSetting{T}.Value"/> follows the menu like <see cref="Get{T}"/> (the
     /// fallback while disconnected, missing or not convertible), but finds the setting once
-    /// per connection and parses it once per change. Create handles once, not per frame.
+    /// per connection. Scalars, vectors and strings parse once per change; collections are fresh
+    /// copies on each read. Create handles once, not per frame.
     /// </summary>
     public LinkSetting<T> Setting<T>(string name, T fallback = default!)
     {
@@ -111,6 +118,7 @@ public sealed partial class LaniakeaLink
     {
         string text;
         int version;
+        SettingEntry entry;
         lock (_gate)
         {
             if (_readySession is null) return handle.Fallback;
@@ -125,16 +133,20 @@ public sealed partial class LaniakeaLink
                 (handle.Entry, handle.Generation, handle.Version) = (found, _generation, -1);
             }
 
-            var entry = (SettingEntry)handle.Entry;
-            if (entry.Version == handle.Version) return handle.Ok ? handle.Parsed : handle.Fallback;
+            entry = (SettingEntry)handle.Entry;
+            if (Cacheable<T>.Value && entry.Version == handle.Version)
+                return handle.Ok ? handle.Parsed : handle.Fallback;
             (text, version) = (entry.Text, entry.Version);
         }
 
         var ok = Values.TryParse(text, out T value);
-        lock (_gate)
+        if (Cacheable<T>.Value)
         {
-            if (handle.Generation == _generation && ((SettingEntry)handle.Entry).Version == version)
-                (handle.Version, handle.Parsed, handle.Ok) = (version, value, ok);
+            lock (_gate)
+            {
+                if (handle.Generation == _generation && ReferenceEquals(handle.Entry, entry) && entry.Version == version)
+                    (handle.Version, handle.Parsed, handle.Ok) = (version, value, ok);
+            }
         }
 
         if (ok) return value;

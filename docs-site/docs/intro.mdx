@@ -55,7 +55,7 @@ first questions are in [Good to know](./getting-started/faq.mdx).
 
 | | |
 |---|---|
-| Operating system | Windows 10 or 11, 64-bit |
+| Operating system | Windows x64; Windows 11 baseline. For Windows 10 LTSC/Enterprise exceptions, see [Installation](./getting-started/installation.md#what-you-need). |
 | Development | The .NET 10 SDK and any C# editor |
 | Screen | The menu scales with the drawable height. Above 100% Windows scaling it also respects monitor DPI. With a `Target` it follows the game on any monitor; without one it covers the main monitor. |
 | A game to overlay *(optional)* | Running in windowed or borderless mode. Exclusive fullscreen hides every overlay. |
@@ -84,16 +84,12 @@ To see all of it at once, open the [Showcase](/showcase): a working copy of a
 Laniakea UI menu in your browser, with every control, all icons, panels,
 notifications, the theme page and configs.
 
-:::info Using Laniakea UI with an older Unity game
-Laniakea UI runs on .NET 10. Unity games, including games modded with BepInEx (Mono
-or IL2CPP), run on older .NET runtimes, so Laniakea UI cannot be loaded *inside*
-them.
-
-For those games, run the Laniakea UI menu as **its own small app** next to the game
-and connect your mod to it with **Laniakea.Bridge**, a tiny library that works on
-any .NET version a mod loader uses. The mod reads the settings and receives
-button presses; the menu does all the drawing. See
-[Laniakea.Bridge](./bridge/overview.mdx).
+:::info When you need the Bridge
+If a compatible .NET 10 Windows host loads the UI in the same process, you
+don't need the Bridge. If the menu runs separately and must exchange settings
+or actions with the game, use [Laniakea.Bridge](./bridge/overview.mdx). Older
+runtimes used by many Unity/BepInEx games require a separate menu. A separate
+overlay that doesn't exchange game data needs no Bridge.
 :::
 
 ## Where to go next
@@ -106,12 +102,12 @@ button presses; the menu does all the drawing. See
 | learn from two complete menus, with their source | [Astra](./getting-started/sample-astra.mdx) · [Wayfinder](./getting-started/sample-wayfinder.mdx) |
 | see custom menus in released mods | [CloverMod](./getting-started/made-with.mdx#clovermod-for-cloverpit) · [Bloodshed Mod Menu](./getting-started/made-with.mdx#bloodshed-mod-menu) |
 | save settings, theme the menu, add panels, log | [Menu features](./features/menu-app.mdx) |
-| connect a Unity or BepInEx mod to a menu | [Laniakea.Bridge](./bridge/overview.mdx) |
+| connect a mod to a menu in a separate process | [Laniakea.Bridge](./bridge/overview.mdx) |
 | try a full menu in the browser | [Showcase](/showcase) |
 | understand how the pieces fit together | [Architecture](./architecture/overview.md) |
 | know what happens in every frame | [Rendering](./architecture/rendering.md) |
 | find out what happens on an error, or in which order the app starts and closes | [Errors and lifecycle](./features/errors-and-lifecycle.md) |
 | look up one type or member | [API reference](./api/laniakea.md) |
 | install Laniakea UI and write your first menu | [Installation](./getting-started/installation.md) · [First menu](./getting-started/first-menu.mdx) |
-| build a Unity mod with BepInEx, step by step | [Tutorial: BepInEx](./getting-started/bepinex.mdx) |
+| build a Unity Mono mod with BepInEx 5, step by step | [Tutorial: BepInEx 5](./getting-started/bepinex.mdx) |
 | get answers to the usual first questions | [Good to know](./getting-started/faq.mdx) |

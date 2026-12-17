@@ -21,8 +21,8 @@
 
 Write a settings class, mark its fields with attributes, and Laniakea UI draws
 the complete menu: pages, cards, more than twenty controls, search, undo,
-saving, configs, themes, HUD panels, notifications and sounds. The game-side
-`Laniakea.Bridge` package connects a mod to the menu over a named pipe.
+saving, configs, themes, HUD panels, notifications and sounds. If the menu
+runs separately, the optional `Laniakea.Bridge` package connects a mod to it.
 
 ## Samples
 
@@ -56,11 +56,17 @@ cd MyMod
 dotnet run
 ```
 
-Or add the packages to an existing project:
+For an existing `net10.0-windows` menu or host project:
 
 ```powershell
 dotnet add package Laniakea --version 1.4.0
-dotnet add package Laniakea.Bridge --version 1.4.0   # game side only
+```
+
+Only if a **separate** menu needs to talk to the game, add the companion
+package to the **game plugin** project:
+
+```powershell
+dotnet add package Laniakea.Bridge --version 1.4.0
 ```
 
 See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for source builds and offline use.
@@ -93,9 +99,13 @@ The X hides the menu. **Unload** exits.
 
 | Your project | How |
 |---|---|
-| A .NET 10 tool or mod | Reference `Laniakea` and read the settings object directly. |
-| A Unity game with BepInEx (Mono or IL2CPP), or an older .NET runtime | Run the menu as its own app. The mod references `Laniakea.Bridge` (`netstandard2.0`, no dependencies) and reads settings over a named pipe. |
-| Your own ImGui program | `menu.Attach(yourBackend)` draws Laniakea UI inside your loop. |
+| A compatible .NET 10 Windows host that can load the menu in its process | Reference `Laniakea` only. In a game plugin, keep the menu from `LaniakeaMenu.Create` and call `Start()` so you don't block waiting for it to close. |
+| A standalone menu in a separate process | Use `Laniakea` for the menu. If it needs data or actions from the game, add `Laniakea.Bridge` (`netstandard2.0`, no dependencies) to the game plugin, even if both use .NET 10. |
+| An existing compatible ImGui loop | `menu.Attach(yourBackend)` draws Laniakea UI in your loop. |
+
+Older runtimes used by many Unity/BepInEx games can't load the .NET 10 menu
+in-process. Use the separate menu for those hosts; add the Bridge only for
+game communication. `Target` tracks the game window, not game data.
 
 Laniakea UI is a **UI and transport framework**. It has no memory reading,
 offsets, hooks or injection. Your game code stays your own.
@@ -199,7 +209,7 @@ The full run, including every scenario and its notes, is in [PERFORMANCE.md](PER
 | [Getting started](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) | Install Laniakea UI and build the first menu |
 | [Components](https://wambo420rambo.github.io/Laniakea_Framework/components/) | Every attribute and control |
 | [Options](https://wambo420rambo.github.io/Laniakea_Framework/features/options) | Every `LaniakeaOptions` property |
-| [Bridge](https://wambo420rambo.github.io/Laniakea_Framework/bridge/overview) | Connecting a Unity/BepInEx mod |
+| [Bridge](https://wambo420rambo.github.io/Laniakea_Framework/bridge/overview) | Connecting a mod to a menu in a separate process |
 | [Shipping](https://wambo420rambo.github.io/Laniakea_Framework/features/shipping) | What to give your users |
 | [FAQ](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/faq) | Focus, keys, screenshots, files and copies |
 | [API reference](https://wambo420rambo.github.io/Laniakea_Framework/api/laniakea) | Generated reference for the public API |
@@ -209,7 +219,7 @@ The full run, including every scenario and its notes, is in [PERFORMANCE.md](PER
 
 | | |
 |---|---|
-| Menu | .NET 10 (`net10.0-windows`), Windows 10 or 11, 64-bit |
+| Menu | .NET 10 (`net10.0-windows`) and Windows x64; Windows 11 baseline. For Windows 10 LTSC/Enterprise exceptions, see [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation#what-you-need). |
 | Drawing | ImGui on DX11, with a software fallback (WARP) |
 | Game side | `Laniakea.Bridge`, `netstandard2.0` |
 
@@ -221,8 +231,12 @@ The game keeps the keyboard until you click into the menu.
 ```powershell
 dotnet build Laniakea.slnx -c Release
 dotnet test --project tests/Laniakea.Tests -c Release
-.\release.ps1        # tests, then packs the three packages into packages/
 ```
+
+Use the [local source-build instructions](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation#build-from-source)
+to try the packages. `.\release.ps1` is for maintainers preparing a release:
+by default it creates a version commit and a local Git tag, not just packages.
+It does not push or publish them.
 
 ## License
 

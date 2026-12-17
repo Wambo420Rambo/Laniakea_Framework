@@ -1,44 +1,30 @@
-using System.Collections.Concurrent;
-
 namespace Laniakea.Audio;
 
-// The sound thread: its queue, Play staying non-blocking, and closing before the app closes.
+// The sound thread owns the device from the first request through teardown.
 internal sealed partial class SoundPlayer
 {
-    private readonly BlockingCollection<Action> _work = new();
-    private bool _closing;
+    private const int CloseWaitMilliseconds = 1000;
     private readonly object _gate = new();
-    private readonly object _closeGate = new();
+    private volatile Queue<Action>? _work = new(); // null when this app's player has closed
     private Thread? _thread;
 
-    /// <summary>The app closed: sounds stop, the device and the cache are freed and the sound thread ends before this returns. A later Play starts again.</summary>
+    /// <summary>
+    /// Rejects new sound requests, discards pending ones and waits briefly for the
+    /// worker. A stalled I/O or device call finishes and cleans up on that worker
+    /// rather than holding the menu open or racing a second thread to the device.
+    /// </summary>
     public void Close()
     {
-        lock (_closeGate)
+        Thread? thread;
+        lock (_gate)
         {
-            Thread? thread;
-            lock (_gate)
-            {
-                _closing = true;
-                if (_thread is not null) _work.Add(static () => { });
-                thread = _thread;
-            }
-
-            if (thread is not null && thread != Thread.CurrentThread) thread.Join();
-
-            Output.StopAll();
-            (Output as IDisposable)?.Dispose();
-            _clips.Clear();
-            _lastUsed.Clear();
-            _cached = 0;
-
-            lock (_gate)
-            {
-                if (thread is not null && thread != Thread.CurrentThread && ReferenceEquals(_thread, thread)) _thread = null;
-                _closing = false;
-                Monitor.PulseAll(_gate);
-            }
+            _work = null;
+            thread = _thread;
+            Monitor.Pulse(_gate);
         }
+
+        if (thread is not null && thread != Thread.CurrentThread)
+            thread.Join(CloseWaitMilliseconds);
     }
 
     /// <summary>True while the sound thread runs (for tests).</summary>
@@ -53,59 +39,78 @@ internal sealed partial class SoundPlayer
     /// <summary>Waits until everything asked so far has been done (for tests).</summary>
     internal bool Flush(TimeSpan wait)
     {
-        using var done = new ManualResetEventSlim();
-        Post(done.Set);
-        return done.Wait(wait);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return Post(() => done.TrySetResult()) && done.Task.Wait(wait);
     }
 
-    private void Post(Action action)
+    private bool Post(Action action)
     {
         lock (_gate)
         {
-            while (_closing)
-            {
-                // The sound thread cannot wait for its own exit; a request from it during Close is dropped.
-                if (Thread.CurrentThread == _thread) return;
-                Monitor.Wait(_gate);
-            }
-            _work.Add(action);
+            if (_work is not { } queue) return false;
+            queue.Enqueue(action);
             if (_thread is null)
             {
                 _thread = new Thread(Loop) { IsBackground = true, Name = "sound" };
                 _thread.Start();
             }
+
+            Monitor.Pulse(_gate);
+            return true;
         }
     }
 
     private void Loop()
     {
-        while (true)
+        try
         {
-            lock (_gate)
+            while (_work is not null)
             {
-                // Closed and nothing new asked for: the thread ends (Post starts another).
-                if (_closing && _work.Count == 0)
+                // While a device is open its buffers need filling every few ms;
+                // otherwise sleep until another request arrives.
+                var wait = Output.Busy ? 15 : Timeout.Infinite;
+                Action? action;
+                lock (_gate)
                 {
-                    _thread = null;
-                    return;
+                    if (_work?.Count == 0) Monitor.Wait(_gate, wait);
+                    if (_work is not { } queue) break;
+                    queue.TryDequeue(out action);
                 }
-            }
 
-            // While a device is open the buffers need filling every few ms; otherwise the
-            // thread sleeps until a sound is asked for (no wake-ups while silent).
-            if (_work.TryTake(out var action, Output.Busy ? 15 : Timeout.Infinite))
+                if (action is not null)
+                {
+                    try
+                    {
+                        action();
+                    }
+                    catch (Exception error) when (error is not OutOfMemoryException)
+                    {
+                        Failed($"Sound failed: {error.Message}");
+                    }
+                }
+
+                if (_work is not null) Output.Collect();
+            }
+        }
+        finally
+        {
+            try
             {
-                try
-                {
-                    action();
-                }
-                catch (Exception error) when (error is not OutOfMemoryException)
-                {
-                    Failed($"Sound failed: {error.Message}");
-                }
+                try { Output.StopAll(); }
+                finally { (Output as IDisposable)?.Dispose(); }
             }
-
-            Output.Collect();
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                Failed($"Sound shutdown failed: {error.Message}");
+            }
+            finally
+            {
+                _clips.Clear();
+                _lastUsed.Clear();
+                _failed.Clear();
+                Interlocked.Exchange(ref _cached, 0);
+                lock (_gate) _thread = null;
+            }
         }
     }
 }

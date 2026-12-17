@@ -21,6 +21,41 @@ public sealed class BridgeFormatTests
         public Mode Mode;
     }
 
+    public sealed class PlayerId
+    {
+        public ulong Id;
+        public long SignedCode { get; set; }
+    }
+
+    [Fact]
+    public void Collection_ids_round_trip_between_both_bridge_implementations_exactly()
+    {
+        var ids = new List<PlayerId>
+        {
+            new() { Id = 9007199254740993UL, SignedCode = -9007199254740993L },
+            new() { Id = ulong.MaxValue, SignedCode = long.MaxValue },
+            new() { Id = 1UL << 63, SignedCode = long.MinValue },
+        };
+        var menuText = BridgeText.Format(ids);
+        var gameText = Laniakea.Bridge.Values.Format(ids);
+        // Both directions use JSON numbers, not quoted IDs or a new wire shape.
+        foreach (var text in new[] { menuText, gameText })
+        {
+            using var json = JsonDocument.Parse(text);
+            Assert.All(json.RootElement.EnumerateArray(), id =>
+            {
+                Assert.Equal(JsonValueKind.Number, id.GetProperty(nameof(PlayerId.Id)).ValueKind);
+                Assert.Equal(JsonValueKind.Number, id.GetProperty(nameof(PlayerId.SignedCode)).ValueKind);
+            });
+        }
+
+        Assert.True(GameParse(typeof(List<PlayerId>), menuText, out var fromMenu));
+        Assert.True(BridgeText.TryParse(gameText, out List<PlayerId> fromGame));
+        var expected = ids.Select(id => (id.Id, id.SignedCode)).ToArray();
+        Assert.Equal(expected, Assert.IsType<List<PlayerId>>(fromMenu).Select(id => (id.Id, id.SignedCode)));
+        Assert.Equal(expected, fromGame.Select(id => (id.Id, id.SignedCode)));
+    }
+
     public static TheoryData<object> Values() => new()
     {
         42, -7L, 0.25f, 1.5e-3, true, false, "text with spaces, commas, \"quotes\" and é", "", Mode.Hard,

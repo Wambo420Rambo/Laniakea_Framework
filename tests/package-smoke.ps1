@@ -104,6 +104,27 @@ if (!$PublicFeed) {
         Test-PublishedExecutable "$work/$mode" '--check-frame' "$mode frame"
     }
 
+    # Build the package-based tutorial project far enough to verify plugin staging.
+    # Keep its documented SDK properties; omit only the packages needed to compile
+    # Unity code, so this check does not depend on BepInEx's feed or a game install.
+    $guide = Get-Content "$root/docs-site/docs/getting-started/bepinex.mdx" -Raw
+    $pluginProject = [regex]::Match($guide, '(?s)```xml title="MyGamePlugin/MyGamePlugin\.csproj"\s*(.*?)```')
+    if (!$pluginProject.Success) { throw 'BepInEx tutorial project missing.' }
+    [xml]$plugin = $pluginProject.Groups[1].Value
+    foreach ($reference in $plugin.SelectNodes('/Project/ItemGroup/PackageReference')) {
+        if ($reference.Include -eq 'Laniakea.Bridge') { $reference.SetAttribute('Version', "[$version]") }
+        else { [void]$reference.ParentNode.RemoveChild($reference) }
+    }
+    $pluginDir = New-Item -ItemType Directory -Path (Join-Path $work 'TutorialPlugin')
+    $pluginPath = Join-Path $pluginDir.FullName 'TutorialPlugin.csproj'
+    $plugin.Save($pluginPath)
+    'public sealed class TutorialPlugin { public void Attach() => _ = typeof(Laniakea.Bridge.LaniakeaLink); }' |
+        Set-Content -LiteralPath (Join-Path $pluginDir.FullName 'TutorialPlugin.cs')
+    Invoke-CheckedDotnet build $pluginPath -c Release @sources '-m:1'
+    if (!(Test-Path -LiteralPath (Join-Path $pluginDir.FullName 'bin/Release/netstandard2.0/Laniakea.Bridge.dll') -PathType Leaf)) {
+        throw 'BepInEx tutorial build did not stage Laniakea.Bridge.dll for copying to plugins.'
+    }
+
     # Actual separately packed and restored binaries, joined using the public APIs.
     # This proves the artifacts talk to each other; it does not simulate BepInEx loading.
     $csproj = "$project/FirstMenu.csproj"

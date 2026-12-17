@@ -91,6 +91,35 @@ public sealed class BridgeValueParsingTests
         Assert.Equal(new[] { Shade.Blue, Shade.Green }, shades!);
     }
 
+    [Fact]
+    public void Json_64_bit_numbers_remain_exact_and_out_of_range_numbers_are_refused()
+    {
+        Assert.True(Values.TryParse("[-9223372036854775808,-9007199254740993,9223372036854775807]", out long[] signed));
+        Assert.Equal(new[] { long.MinValue, -9007199254740993L, long.MaxValue }, signed);
+
+        Assert.True(Values.TryParse("[9007199254740993,9223372036854775808,18446744073709551615]", out List<ulong> ids));
+        Assert.Equal(new[] { 9007199254740993UL, 1UL << 63, ulong.MaxValue }, ids);
+        Assert.False(Values.TryParse("[9223372036854775808]", out long[] _));
+        Assert.False(Values.TryParse("[18446744073709551616]", out ulong[] _));
+        Assert.False(Values.TryParse("[-1]", out ulong[] _));
+
+        Assert.True(Values.TryParse("[9.007199254740993e15,9007199254740993.5]", out long[] decimals));
+        Assert.Equal(new[] { 9007199254740993L, 9007199254740994L }, decimals);
+
+        Assert.True(Values.TryParse("[9223372036854775808,18446744073709551615]", out Big[] flags));
+        Assert.Equal(new[] { Big.Bit, Big.High }, flags);
+    }
+
+    [Fact]
+    public void Untyped_json_numbers_remain_doubles_inside_lists_and_objects()
+    {
+        Assert.True(Values.TryParse("[1,{\"entries\":[2]}]", out List<object> mixed));
+        Assert.Equal(1.0, Assert.IsType<double>(mixed[0]));
+        var fields = Assert.IsType<Dictionary<string, object?>>(mixed[1]);
+        var entries = Assert.IsType<List<object?>>(fields["entries"]);
+        Assert.Equal(2.0, Assert.IsType<double>(Assert.Single(entries)));
+    }
+
     public static TheoryData<string, Type> Refused() => new()
     {
         { "abc", typeof(int) },

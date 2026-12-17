@@ -46,7 +46,7 @@ menu.Closed.Wait();    // or menu.Run() to start and wait in one call
 | `Visible` | `bool` | Whether the menu is showing. Set it from any thread to open or close it. |
 | `Version` | `long` | Goes up by one for every change. Compare it to skip work when nothing changed. |
 | `IsRunning` | `bool` | True between `Start` and closing. |
-| `Closed` | `Task` | Completes after the menu has closed and the final save was attempted; a running menu also stops its sound thread first. Check the log for write failures. |
+| `Closed` | `Task` | Completes after the menu closes and attempts the final save. Check the log for pending or failed writes. See [shutdown details](./errors-and-lifecycle.md#from-create-to-closed). |
 | `Error` | `Exception?` | The error that closed the menu, or `null`. |
 | `Translate` | `Func<string,string?>?` | Runtime translator. See [language switching](./options.mdx#switching-the-language-while-the-menu-runs). |
 | `NotificationCorner` | `ScreenCorner` | Runtime notification position. |
@@ -148,18 +148,19 @@ menu.EnableIf(s => s.Smooth, s => s.Mode != AimMode.Off);
 ```
 
 The condition runs on the menu thread every frame. When the attribute has a
-`ShowIf`/`EnableIf` too, both must hold. A condition that throws is reported
-like an error in a handler, and the row is then shown and usable. Call it any
-time; it counts from the next frame. Rows only, not `[Section]` cards.
+`ShowIf`/`EnableIf` too, both must hold. An exception is reported like an error
+in a handler: a failing `ShowIf` doesn't hide the row, and a failing `EnableIf`
+disables it. Register conditions any time; they take effect from the next
+frame. Rows only, not `[Section]` cards.
 
 ### Before Start and while closing
 
 Before `Start` and after the menu closed, `Set` runs at once on your thread,
 and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
-`Translate`, `NotificationCorner`, `Theme` and `Pages` follow the same rule:
-queued between frames while the menu runs, and applied after the final save
-when they arrive late.
+**Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
+`Pages` also wait for the final save. While the menu runs, they are queued
+between frames.
 
 `Start` (and `Attach`) read the settings file **after** your constructor runs,
 so a `Set` made before `Start` can be overwritten by a saved value. For values

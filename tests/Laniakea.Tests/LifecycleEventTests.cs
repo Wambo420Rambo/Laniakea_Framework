@@ -80,6 +80,28 @@ public sealed class LifecycleEventTests : IDisposable
         Assert.True(JsonNode.Parse(File.ReadAllText(options.SettingsFile!))!["settings"]!["On"]!.GetValue<bool>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Saved_value_changed_just_before_Stop_or_in_Closing_is_saved(bool inClosing)
+    {
+        var options = Options();
+        File.WriteAllText(options.SettingsFile!, """{"settings":{},"values":{"volume":20}}""");
+        using var app = LaniakeaMenu.Create(new Sample(), options);
+        var volume = app.Saved("volume", 0);
+        var frame = app.Attach(new FakeBackend());
+        Assert.Equal(20, volume.Value);
+
+        if (inClosing) app.Closing += () => volume.Value = 75;
+        else volume.Value = 75;
+        app.Stop();
+        Fonts.UseBuiltIn();
+        Frame(frame); // Stop closes before the next frame can report edits.
+
+        Assert.True(app.Closed.IsCompletedSuccessfully);
+        Assert.Equal(75, JsonNode.Parse(File.ReadAllText(options.SettingsFile!))!["values"]!["volume"]!.GetValue<int>());
+    }
+
     [Fact]
     public void The_log_is_flushed_before_OnClose_so_a_Closing_line_is_already_in_the_file()
     {

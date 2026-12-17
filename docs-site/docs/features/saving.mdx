@@ -195,7 +195,8 @@ menu.Pages.Add("Sound", ui => ui.Slider("Volume", volume, 0f, 1f));
 A `Saved<T>` is only in the settings file: not in configs, share codes, the
 bridge or Reset. A change is noticed by comparing values, so changing a list
 in place is not saved; assign a new list. Until the file has loaded, `Value`
-is the default.
+is the default. **Unreleased:** If closing skips the next frame, the final
+save attempt still checks for a pending `Saved<T>` change.
 
 Only `ui.Toggle` and the float `ui.Slider` take a `Saved<T>` directly. For
 another type, read `.Value` into a local, draw it, and write it back:

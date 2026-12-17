@@ -150,6 +150,60 @@ public sealed class BridgeGameSideTests : IDisposable
         Assert.Equal(new[] { "A", "B" }, link.Get<List<string>>("Friends")!);
     }
 
+    public sealed class PartyMember
+    {
+        public string Name = "";
+    }
+
+    [Fact]
+    public void A_collection_handle_returns_a_fresh_copy_of_lists_arrays_and_nested_dtos()
+    {
+        var (_, link) = Connected(("Party", "[{\"Name\":\"A\"}]"), ("Slots", "[1,2]"));
+        var party = link.Setting<List<PartyMember>>("Party");
+        var first = Assert.IsType<List<PartyMember>>(party.Value);
+        first[0].Name = "Changed locally";
+        first.Add(new PartyMember { Name = "B" });
+        Assert.Equal("A", Assert.Single(party.Value).Name);
+
+        var slots = link.Setting<int[]>("Slots");
+        var local = slots.Value;
+        local[0] = 9;
+        Assert.Equal(new[] { 1, 2 }, slots.Value);
+    }
+
+    public struct MemberStats
+    {
+        public List<int> Scores;
+    }
+
+    [Fact]
+    public void Collection_reads_do_not_share_mutable_state_inside_struct_items()
+    {
+        const string item = "{\"Scores\":[1]}";
+        var (_, link) = Connected(("Party", "[" + item + "]"), ("One", item));
+        var party = link.Setting<List<MemberStats>>("Party");
+        var viaGet = link.Get<List<MemberStats>>("Party");
+
+        viaGet[0].Scores.Add(2);
+        Assert.Equal(1, Assert.Single(link.Get<List<MemberStats>>("Party")[0].Scores));
+        party.Value[0].Scores.Add(3);
+        Assert.Equal(1, Assert.Single(party.Value[0].Scores));
+
+        // DTOs are supported inside collections, not as standalone scalar text.
+        var fallback = new MemberStats { Scores = [99] };
+        Assert.Same(fallback.Scores, link.Get("One", fallback).Scores);
+        Assert.Same(fallback.Scores, link.Setting("One", fallback).Value.Scores);
+    }
+
+    [Fact]
+    public void A_collection_handle_distinguishes_a_published_null_from_its_fallback()
+    {
+        var (_, link) = Connected(("Party", "null"));
+        var fallback = new List<string> { "Fallback" };
+        Assert.Null(link.Setting<List<string>?>("Party", fallback).Value);
+        Assert.Same(fallback, link.Setting("Unknown", fallback).Value);
+    }
+
     [Fact]
     public void Polling_with_nothing_to_do_allocates_nothing()
     {
@@ -194,7 +248,34 @@ public sealed class BridgeGameSideTests : IDisposable
         Assert.Equal(10_000, values.Count);
         var warned = Names(link, "_warned");
         Assert.Equal(10_000, warned.Length);
-        Assert.Contains("cap:values", warned);
+    }
+
+    [Fact]
+    public void A_setting_at_capacity_is_only_reported_when_it_is_kept()
+    {
+        // Fill exactly one slot past capacity during the initial sync, then send
+        // an update and one more new name after Ready.
+        var settings = Enumerable.Range(0, 10_001)
+            .Select(i => ("Entry" + i, "1")).ToArray();
+        using var menu = new FakeMenu(_name, settings);
+        using var link = LaniakeaLink.Connect(_name);
+        var changes = new List<(string Name, string Value)>();
+        var logged = new List<string>();
+        var visible = false;
+        link.Log += logged.Add;
+        link.Changed += (name, value) => changes.Add((name, value));
+        link.MenuToggled += open => visible = open;
+        Until(() => link.Connected, link);
+
+        menu.Send(Wire.Set, "Extra", "3");
+        menu.Send(Wire.Set, "Entry0", "2");
+        menu.Send(Wire.Menu, Wire.Open);
+        Until(() => visible, link); // queued after both setting messages
+
+        Assert.Equal(("Entry0", "2"), Assert.Single(changes));
+        Assert.Equal(2, link.Get<int>("Entry0"));
+        Assert.Equal(-1, link.Get("Extra", -1));
+        Assert.Single(logged, line => line.Contains("new setting names are ignored."));
     }
 
     [Fact]

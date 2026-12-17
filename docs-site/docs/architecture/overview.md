@@ -31,9 +31,11 @@ flowchart LR
     class L game
 ```
 
-The menu is the only process that edits the settings object. The game reads
-values sent over the bridge, sends values and notes back, and can ask the menu
-to change a setting (`link.Set`); the menu checks the change and applies it.
+In this setup the menu process owns the settings object. The game receives
+values, sends values and notes back, and can ask the menu to change a setting
+(`link.Set`); the menu checks and applies the change. A compatible .NET 10
+Windows host can instead load the UI in the same process without the Bridge.
+See [When to use it](../bridge/overview.mdx#when-to-use-it).
 
 ## Layers and folders
 

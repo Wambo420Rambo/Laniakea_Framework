@@ -78,7 +78,11 @@ camera.fieldOfView = fov.Value;            // every frame: no lookup, no parsing
 A handle follows the menu like `Get<T>`: its `Fallback` while the menu isn't
 connected, has no such setting, or the value doesn't convert, and the new menu's
 value after a reconnect. The tests in `BridgeGameSideTests` measure 0 bytes per
-read for both.
+read for both access methods when reading a cached scalar.
+
+**Unreleased:** Collection handles also return a fresh list or array on each
+read. The parser preserves 64-bit integer values in collections without
+rounding them through `double`.
 
 ## Methods
 
@@ -88,7 +92,7 @@ read for both.
 | `Connect(string name, string? pipePrefix)` | `LaniakeaLink` | *static.* The same on a pipe with `pipePrefix`; pass the menu's `OpenBridge` prefix. `null` keeps the compatible default. |
 | `Poll()` | `void` | Runs at most 256 queued callbacks on this thread. After at least one queued callback, it yields when about 4 ms have elapsed. A running callback is never preempted. On disconnect, pending button and setting-change callbacks from that menu are discarded. A setting that changed several times since the last call is reported once, with its newest value. At most 10,000 wait; past that log lines go first, then the oldest presses, then the oldest changes, and the next `Poll` says how many to `Log`. If only connection and visibility transitions remain, the oldest of those go first, keeping the newest state. |
 | `Get<T>(string name, T fallback = default)` | `T` | A setting converted to `T` (bool, numbers, `char`, `decimal`, `DateTime`, enums, strings, vectors, lists and arrays), or `fallback`. |
-| `Setting<T>(string name, T fallback = default)` | `LinkSetting<T>` | A handle whose `Value` reads the setting like `Get<T>`, without the name lookup. Create it once. |
+| `Setting<T>(string name, T fallback = default)` | `LinkSetting<T>` | A handle that looks up the setting once per connection and provides the same typed conversion and fallback as `Get<T>`. Create it once. |
 | `Get(string name)` | `string` | A setting as text (`"true"`, `"42.5"`, `"Red"`), or `null`. |
 | `GetBind(string name, LinkBind fallback = default)` | `LinkBind` | A `[Keybind]` as key name and mode, or `fallback`. |
 | `On(string name, Action action)` | `IDisposable` | Runs `action` inside `Poll` when the menu's button `name` is pressed. Dispose the result to stop. |

@@ -186,12 +186,13 @@ if (Pictures.TryGet(path, out var texture, out var size))
 | `Forget(path)` | Drops the picture from the GPU; freed next frame. |
 | `Choose(context)` | Opens Windows' picture dialog for the control. |
 | `TryTakeChosen(context, out path)` | True once, on the frame after the dialog closed; `path` is `null` if it was cancelled. |
-| `Keep(pickedPath, baseName)` | Copies the picked file next to the exe as `baseName` plus its extension and returns the file name to save, so settings hold no personal paths. |
-| `PathOf(saved)` | The full path for a value `Keep` returned. |
+| `Keep(pickedPath, baseName)` | Copies the picked file to the configured picture folder as `baseName` plus its extension, replacing an earlier copy with the same base name. Returns the file name to save, or the picked path if copying is off or fails. |
+| `PathOf(saved)` | Resolves a saved file name in the configured picture folder, or returns a local full path value unchanged. |
 | `Delete(saved, baseName)` | Deletes the copy `Keep` made; a full path to elsewhere is left alone. |
 
-This is what [`[Picture]`](../components/picture.mdx) uses: `Choose`, then
-`TryTakeChosen`, then `Keep`.
+[`[Picture]`](../components/picture.mdx) uses the same dialog, but stores
+picked files as content-hashed snapshots and leaves older copies in place for
+Undo and saved configs. It does not use the replacing `Keep` helper.
 
 ## `Shared<T>`
 

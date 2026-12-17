@@ -9,8 +9,15 @@ package. Newest first.
   for the final save when they arrive late, like late `Set` calls.
 - Translation callbacks run outside the translation cache lock, and a result
   from the old translator is not cached after a translator change.
-- Closing a running menu waits for the sound thread and audio device shutdown
-  before `Closed` completes.
+- Closing drops queued audio requests and rejects new work for that menu. If
+  the device stalls, closing stops waiting and the audio worker cleans up when
+  the device returns.
+- Theme updates are applied in menu-thread order, and dirty `Saved<T>` values
+  are included in the final save even when no render frame runs after the edit.
+- The Bridge reports changes only for settings it accepted. JSON collections
+  preserve 64-bit integer values and setting handles do not reuse mutable reads.
+- The docs explain when a Bridge is needed, how to build a Mono plugin and ship
+  a menu, and how to keep local candidate packages separate from stable NuGet.
 - The game side caps distinct setting, warning and missing-setting names per
   connection at 10,000, matching the menu side.
 - Recovery idle frames no longer inflate the next frame's delta time.
