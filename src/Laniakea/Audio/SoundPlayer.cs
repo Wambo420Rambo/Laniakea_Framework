@@ -9,20 +9,16 @@ namespace Laniakea.Audio;
 /// one used longest ago is dropped (and decoded again when it is played).
 /// <see cref="Close"/> stops the thread and the device when the app closes.
 /// </summary>
-internal sealed class SoundPlayer
+internal sealed partial class SoundPlayer
 {
     /// <summary>About 64 MB of decoded sound (16-bit samples).</summary>
     public const long CacheSamples = 32L * 1024 * 1024;
 
-    private readonly BlockingCollection<Action> _work = new();
     private readonly ConcurrentDictionary<string, SoundClip> _clips = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, long> _lastUsed = new(StringComparer.OrdinalIgnoreCase); // sound thread only
     private long _uses;
     private long _cached;
-    private bool _closing;
     private readonly ConcurrentDictionary<string, DateTime> _failed = new(StringComparer.OrdinalIgnoreCase); // path -> its write time when it failed
-    private readonly object _gate = new();
-    private Thread? _thread;
     private float _master = 1f;
 
     /// <summary>Where sounds go. Tests put a fake here.</summary>
@@ -52,36 +48,8 @@ internal sealed class SoundPlayer
 
     public void StopAll() => Post(() => Output.StopAll());
 
-    /// <summary>The app closed: sounds stop, the device and the cache are freed, the thread ends. A later Play starts again.</summary>
-    public void Close() => Post(() =>
-    {
-        Output.StopAll();
-        (Output as IDisposable)?.Dispose();
-        _clips.Clear();
-        _lastUsed.Clear();
-        _cached = 0;
-        lock (_gate) _closing = _work.Count == 0; // a Play asked for after Close keeps the thread
-    });
-
     /// <summary>Total samples of the decoded sounds kept (for tests).</summary>
     internal long Cached => Interlocked.Read(ref _cached);
-
-    /// <summary>True while the sound thread runs (for tests).</summary>
-    internal bool Running
-    {
-        get
-        {
-            lock (_gate) return _thread is not null;
-        }
-    }
-
-    /// <summary>Waits until everything asked so far has been done (for tests).</summary>
-    internal bool Flush(TimeSpan wait)
-    {
-        using var done = new ManualResetEventSlim();
-        Post(done.Set);
-        return done.Wait(wait);
-    }
 
     // A failure is reported once and not retried while the file stays as it
     // was; a file that appears or changes later is read again.
@@ -134,52 +102,6 @@ internal sealed class SoundPlayer
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return DateTime.MinValue;
-        }
-    }
-
-    private void Post(Action action)
-    {
-        lock (_gate)
-        {
-            _work.Add(action);
-            _closing = false;
-            if (_thread is null)
-            {
-                _thread = new Thread(Loop) { IsBackground = true, Name = "sound" };
-                _thread.Start();
-            }
-        }
-    }
-
-    private void Loop()
-    {
-        while (true)
-        {
-            lock (_gate)
-            {
-                // Closed and nothing new asked for: the thread ends (Post starts another).
-                if (_closing && _work.Count == 0)
-                {
-                    _thread = null;
-                    return;
-                }
-            }
-
-            // While a device is open the buffers need filling every few ms; otherwise the
-            // thread sleeps until a sound is asked for (no wake-ups while silent).
-            if (_work.TryTake(out var action, Output.Busy ? 15 : Timeout.Infinite))
-            {
-                try
-                {
-                    action();
-                }
-                catch (Exception error) when (error is not OutOfMemoryException)
-                {
-                    Failed($"Sound failed: {error.Message}");
-                }
-            }
-
-            Output.Collect();
         }
     }
 }

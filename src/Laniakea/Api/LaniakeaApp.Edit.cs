@@ -147,6 +147,19 @@ public sealed partial class LaniakeaApp<TSettings>
         }
     }
 
+    // Runtime appearance and navigation state that is not saved: applied on
+    // the menu thread while it runs, otherwise under LateGate so it never
+    // overlaps Finish's final save.
+    private void OnMenuThreadState(Action change)
+    {
+        if (_life.TryQueue(change)) return;
+        lock (_life.LateGate)
+        {
+            if (_life.TryQueue(change)) return;
+            change();
+        }
+    }
+
     /// <summary>True when the settings class has the public parameterless constructor <see cref="Snapshot"/> needs.</summary>
     public bool CanSnapshot => Setup.Changes.CanSnapshot;
 

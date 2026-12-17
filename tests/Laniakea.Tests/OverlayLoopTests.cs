@@ -98,6 +98,18 @@ public sealed class OverlayLoopTests
         public void Restart() => Restarts++;
     }
 
+    private sealed class ResettingClock : IOverlayClock
+    {
+        public double Seconds { get; set; }
+        public int Restarts { get; private set; }
+
+        public void Restart()
+        {
+            Restarts++;
+            Seconds = 0;
+        }
+    }
+
     [Fact]
     public void Six_hundred_idle_frames_run_without_a_window()
     {
@@ -190,6 +202,21 @@ public sealed class OverlayLoopTests
         Assert.Equal(1, host.Fonts);
         Assert.Equal(1, host.Begins);
         Assert.Equal(1, host.Draws);
+    }
+
+    [Fact]
+    public void A_recovery_wait_does_not_inflate_the_next_frame_delta()
+    {
+        var host = new FakeHost { DeviceLost = true, FailRecoveries = 1 };
+        var clock = new ResettingClock { Seconds = 5 };
+        var loop = new OverlayLoop(host, clock);
+
+        loop.Run(maxFrames: 1);
+
+        Assert.Equal(1, loop.Frames);
+        Assert.Equal(1, host.Idles);
+        Assert.Equal(1, host.Begins);
+        Assert.True(host.Deltas[0] < 0.001f, $"Delta after recovery was {host.Deltas[0]} s.");
     }
 
     [Fact]

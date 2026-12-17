@@ -36,7 +36,7 @@ flowchart LR
 | Another Windows user or another machine opens the bridge | The pipe's access list admits only the current user; network logons are denied | `BridgeServer.Security.cs`, `BridgeRobustnessTests` |
 | A program lies about which process it is | The menu asks Windows for the client's real process id and refuses a mismatch | `BridgeServer.cs`, `BridgeRobustnessTests` |
 | Broken or hostile lines on the pipe (huge, deeply nested, invalid UTF-8, wrong order) | Line limit 1 MiB, nesting limit 64, startup order checked, a 10 s handshake timeout; the connection is dropped, the menu keeps running | `LineFramer.cs`, `FuzzTests`, `WireConformanceTests` |
-| A game that floods or stops reading | Bounded queues on both sides; dropped lines are logged and the settings sent again | `BridgeRobustnessTests` |
+| A game that floods or stops reading | Bounded queues and 10,000-name caps on both sides; dropped lines are logged and the settings sent again | `BridgeRobustnessTests`, `BridgeGameSideTests` |
 | Oversized or corrupt files | Size limits per file type; an oversized settings file is moved aside, not overwritten | `FileLimits.cs`, `FileLimitsTests`, `SettingsFileTests` |
 | A share code that expands into something huge | 64 KB of text, 1 MB of JSON | `ShareCode.cs`, `FuzzTests` |
 | A picture from the network | Only local paths are read | `FileLimits.cs` |
@@ -55,7 +55,7 @@ flowchart LR
 ## Supply chain
 
 - Dependabot keeps NuGet packages, the docs site's npm packages, the .NET SDK
-  and GitHub Actions current (`.github/dependabot.yml`).
+  within .NET 10 and GitHub Actions current (`.github/dependabot.yml`).
 - Workflow actions are pinned to their full commit SHA and updated weekly by
   Dependabot (`.github/workflows/`).
 - Release packages are pushed with NuGet Trusted Publishing (no stored API key)

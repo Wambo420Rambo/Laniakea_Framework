@@ -65,9 +65,12 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 
 ## Values
 
-How a `<value>` in `set`, `pub` and `put` is written. Both sides use the same
-code (`src/Laniakea.Bridge/Values*.cs`), always with the invariant culture, so a
-German PC still writes `0.5`, not `0,5`.
+How a `<value>` in `set`, `pub` and `put` is written. Both sides implement this
+format with the invariant culture, so a German PC still writes `0.5`, not
+`0,5`: the menu in `src/Laniakea/Bridge/BridgeText.cs` (with `ValueJson`) and
+the game in `src/Laniakea.Bridge/Values*.cs`. `BridgeFormatTests` checks every
+supported value type in both directions; `Wire.cs`, `Names.cs` and
+`LineFramer.cs` are shared source.
 
 | Type | Written as | Example |
 |---|---|---|
@@ -83,8 +86,9 @@ German PC still writes `0.5`, not `0,5`.
 | `null` | An empty field | `set Target ` |
 
 A value the other side can't read as the setting's type is refused (`put`) or
-ignored and the fallback kept (`Get`). Objects nested deeper than 8 levels are
-written as `null`; a list nested deeper than 64 levels is not read.
+ignored and the fallback kept (`Get`). On the game side, objects nested deeper
+than 8 levels are written as `null`; nesting deeper than 64 levels is not read
+on either side.
 
 ## A session
 

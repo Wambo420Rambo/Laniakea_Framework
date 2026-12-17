@@ -32,10 +32,13 @@ public sealed partial class LaniakeaLink
 
     private void Say(string text) => Queue(() => Deliver(Log, text));
 
+    // Caller holds _gate.
+    private bool FirstWarning(string key) => _warned.Count < MaxTracked && _warned.Add(key);
+
     private void Warn(string key, string text)
     {
         bool first;
-        lock (_gate) first = _warned.Add(key);
+        lock (_gate) first = FirstWarning(key);
         if (first) Say(text);
     }
 
@@ -64,7 +67,14 @@ public sealed partial class LaniakeaLink
     // Called under _gate.
     private void ReportMissing(string name, string call)
     {
-        if (!_missing.Add(name)) return;
+        if (_missing.Contains(name)) return;
+        if (_missing.Count >= MaxTracked)
+        {
+            if (FirstWarning("cap:missing"))
+                Say($"Over {MaxTracked} different missing setting names were reported; new ones are not logged.");
+            return;
+        }
+        _missing.Add(name);
         Say($"{call}(\"{name}\"): the menu has no setting with that name, so the fallback is used.{Names.Hint(name, _values.Keys.ToArray())}");
     }
 

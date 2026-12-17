@@ -26,11 +26,7 @@ public sealed partial class LaniakeaApp<TSettings>
     public Func<string, string?>? Translate
     {
         get => Setup.Context.Translate;
-        set
-        {
-            void Apply() => Setup.Context.Translate = value;
-            if (!_life.TryQueue(Apply)) Apply();
-        }
+        set => OnMenuThreadState(() => Setup.Context.Translate = value);
     }
 
     /// <summary>
@@ -45,13 +41,11 @@ public sealed partial class LaniakeaApp<TSettings>
         {
             if (!Enum.IsDefined(value))
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown notification corner.");
-            void Apply()
+            OnMenuThreadState(() =>
             {
                 if (Setup.Pages is { } pages) pages.NotificationCorner = value;
                 else Setup.Context.Notices.Corner = value;
-            }
-
-            if (!_life.TryQueue(Apply)) Apply();
+            });
         }
     }
 }

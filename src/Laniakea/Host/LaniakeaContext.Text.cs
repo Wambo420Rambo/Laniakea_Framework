@@ -15,7 +15,7 @@ internal sealed partial class LaniakeaContext
     // App-local formatting. Do not change the process or host thread culture.
     private CultureInfo ResolveCulture()
     {
-        if (_translate is null) return CultureInfo.InvariantCulture;
+        if (Translate is null) return CultureInfo.InvariantCulture;
         var name = Tr("@culture");
         if (string.IsNullOrWhiteSpace(name) || name.StartsWith('@')) return CultureInfo.InvariantCulture;
         try { return CultureInfo.GetCultureInfo(name); }
@@ -27,7 +27,7 @@ internal sealed partial class LaniakeaContext
 
     internal string Heading(string original, string fallback)
     {
-        if (_translate is null) return fallback;
+        if (Translate is null) return fallback;
         if (_headings.TryGetValue(original, out var heading)) return heading;
         var translated = Tr(original);
         if (translated == original) translated = Tr(fallback);
@@ -38,7 +38,10 @@ internal sealed partial class LaniakeaContext
     /// <summary>The app's <see cref="LaniakeaOptions.Translate"/>; setting it forgets earlier translations.</summary>
     public Func<string, string?>? Translate
     {
-        get => _translate;
+        get
+        {
+            lock (_translated) return _translate;
+        }
         set
         {
             lock (_translated)
@@ -56,28 +59,60 @@ internal sealed partial class LaniakeaContext
     /// <summary><paramref name="text"/> as the app translates it; the text itself without a translation.</summary>
     public string Tr(string text)
     {
-        if (_translate is not { } translate || text.Length == 0) return text;
+        if (text.Length == 0) return text;
+
+        Func<string, string?>? translate;
+        int version;
         lock (_translated)
         {
+            translate = _translate;
+            if (translate is null) return text;
             if (_translated.TryGetValue(text, out var known)) return known;
-            string? result;
-            try
-            {
-                result = translate(text);
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-                if (!_reportedTranslationError)
-                {
-                    _reportedTranslationError = true;
-                    Faults.Logged?.Invoke("Translation failed. Original text shown", error);
-                }
-                result = null;
-            }
+            version = LanguageVersion;
+        }
 
+        // User code runs outside the lock: a slow or blocking translator must
+        // not hold up other callers, and it may itself call Translate.
+        string? result;
+        Exception? failure = null;
+        try
+        {
+            result = translate(text);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            result = null;
+            failure = error;
+        }
+
+        string shown;
+        var report = false;
+        lock (_translated)
+        {
+            // The translator changed while the callback ran: this result belongs
+            // to the old language and must not enter the new cache.
+            if (LanguageVersion != version) return result ?? text;
+            if (failure is not null && !_reportedTranslationError)
+            {
+                _reportedTranslationError = true;
+                report = true;
+            }
             // Changing text (numbers, names) would fill this forever: start again past the limit.
             if (_translated.Count >= MaxRemembered) _translated.Clear();
-            return _translated[text] = result ?? text;
+            shown = _translated[text] = result ?? text;
         }
+
+        if (report)
+        {
+            try
+            {
+                Faults.Logged?.Invoke("Translation failed. Original text shown", failure!);
+            }
+            catch (Exception)
+            {
+                // A broken error log must not turn a failed translation into a crash.
+            }
+        }
+        return shown;
     }
 }

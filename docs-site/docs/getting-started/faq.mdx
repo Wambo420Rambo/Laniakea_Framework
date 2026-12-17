@@ -70,9 +70,11 @@ Open it with the menu key, close it with Unload or the panic key.
 
 ### Does the overlay cost FPS?
 
-Very little. The overlay draws in its own process with VSync, allocates
-nothing per frame, and does almost no work while the menu is hidden. See
-[Performance](../features/performance.md) for the measured frame times.
+Very little. The overlay draws in its own process with VSync, does almost no
+work while the menu is hidden, and the framework itself allocates nothing per
+frame once warmed up. Sample and custom drawing code can allocate; see
+[Performance](../features/performance.md) for the measured frame times and
+allocation numbers.
 
 ## Keys and focus
 

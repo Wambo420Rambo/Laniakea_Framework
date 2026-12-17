@@ -7,7 +7,8 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 
 ## What you need
 
-- **.NET 10 SDK** to build. ([download](https://dotnet.microsoft.com/download/dotnet/10.0))
+- **.NET 10 SDK** to build. The repository's `global.json` pins `10.0.404` and
+  rolls forward to the latest patch in that band. ([download](https://dotnet.microsoft.com/download/dotnet/10.0))
 - **.NET 10 Runtime** to run a framework-dependent build, or publish
   self-contained (see [Shipping a mod](../features/shipping.mdx)).
 - **Windows x64 with Direct3D 11.** Use a Windows release that

@@ -17,6 +17,7 @@ internal static partial class PictureDialog
         public bool Done;
         public string? Picked;
         internal Action? Opening; // overlay can yield foreground input and z-order before launch
+        public Action<Exception>? Failed;
     }
 
     private static State S => LaniakeaContext.Current.Dialog;
@@ -53,8 +54,22 @@ internal static partial class PictureDialog
             launch(() =>
             {
                 string? picked = null;
-                try { picked = pick(); }
-                finally { Complete(state, picked); }
+                try
+                {
+                    picked = pick();
+                }
+                catch (Exception error) when (error is not OutOfMemoryException)
+                {
+                    try { state.Failed?.Invoke(error); }
+                    catch (Exception)
+                    {
+                        // A broken error reporter must not crash the picker thread.
+                    }
+                }
+                finally
+                {
+                    Complete(state, picked);
+                }
             });
         }
         catch

@@ -24,6 +24,12 @@ public sealed partial class LaniakeaLink
     {
         if (!_values.TryGetValue(name, out var entry))
         {
+            if (_values.Count >= MaxTracked)
+            {
+                if (FirstWarning("cap:values"))
+                    Say($"The menu sent over {MaxTracked} different settings; new setting names are ignored.");
+                return;
+            }
             _values[name] = new SettingEntry(text);
             return;
         }

@@ -12,7 +12,7 @@ public sealed partial class LaniakeaApp<TSettings>
         // A Set from Closing (or just before, or from a thread a queued change
         // waits for) is kept. A Set that arrives after the drain waits for this
         // lock, then applies and saves on its own thread. No user code runs
-        // under the lock, so nothing here can wait for that Set (R4).
+        // while this lock is held, so nothing here can wait for that Set.
         _life.Drain(error => Faults.Report(Setup.Context.Faults, "A change from your code", error));
         string? failure = null;
         lock (_life.LateGate)
@@ -52,7 +52,7 @@ public sealed partial class LaniakeaApp<TSettings>
             Error ??= error;
         }
 
-        Setup.Context.Sound.Close(); // the device, the decoded sounds and the sound thread go (G8)
+        Setup.Context.Sound.Close(); // stop sounds and end the sound thread before Closed completes
         Setup.Context.ReleaseCurrent();
         _life.Close();
     }

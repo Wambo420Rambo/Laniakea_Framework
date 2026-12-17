@@ -2139,7 +2139,7 @@ Raised for every setting that changes, whatever changed it.
 
 #### `public System.Threading.Tasks.Task Closed { get; }`
 
-Completes when the menu has closed (Unload, panic key, `Stop` or an error) after the final save attempt. Write failures are logged.
+Completes when the menu has closed (Unload, panic key, `Stop` or an error), after the final save attempt and sound shutdown for a running menu. Write failures are logged.
 
 #### `public event Action? Closing`
 

@@ -469,6 +469,76 @@ public sealed class LifecycleTests : IDisposable
     }
 
     [Fact]
+    public void Late_runtime_look_setters_wait_for_the_final_save()
+    {
+        var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        app.Dispose();
+        var context = app.Setup.Context;
+
+        Func<string, string?> translate = text => "old:" + text;
+        AssertChangeWaitsForLateGate(app.Lifecycle.LateGate,
+            () => app.Translate = translate,
+            () => Assert.Null(context.Translate),
+            () => Assert.Same(translate, context.Translate));
+
+        var oldCorner = context.Notices.Corner;
+        var newCorner = oldCorner == ScreenCorner.TopLeft ? ScreenCorner.TopRight : ScreenCorner.TopLeft;
+        AssertChangeWaitsForLateGate(app.Lifecycle.LateGate,
+            () => app.NotificationCorner = newCorner,
+            () => Assert.Equal(oldCorner, context.Notices.Corner),
+            () => Assert.Equal(newCorner, context.Notices.Corner));
+
+        var oldTheme = app.Setup.Skin.Theme;
+        var newTheme = new Theme().WithAccent(Theme.Rgb(0xFF0000));
+        AssertChangeWaitsForLateGate(app.Lifecycle.LateGate,
+            () => app.Theme = newTheme,
+            () =>
+            {
+                Assert.Same(oldTheme, app.Theme);
+                Assert.Same(oldTheme, app.Setup.Skin.Theme);
+            },
+            () =>
+            {
+                Assert.Same(newTheme, app.Theme);
+                Assert.Same(newTheme, app.Setup.Skin.Theme);
+            });
+
+        AssertChangeWaitsForLateGate(app.Lifecycle.LateGate,
+            () => app.Pages.Add("Late", _ => { }),
+            () => Assert.DoesNotContain("Late", app.Pages.Names),
+            () => Assert.Contains("Late", app.Pages.Names));
+    }
+
+    private static void AssertChangeWaitsForLateGate(object gate, Action change, Action unchanged, Action changed)
+    {
+        using var holding = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            lock (gate)
+            {
+                holding.Set();
+                release.Wait();
+            }
+        }) { IsBackground = true };
+        holder.Start();
+        Assert.True(holding.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+        var worker = new Thread(() => change()) { IsBackground = true };
+        worker.Start();
+        var blocked = !worker.Join(200);
+        if (blocked) unchanged();
+        release.Set();
+        Assert.True(blocked, "The change ran without waiting for LateGate.");
+        Assert.True(worker.Join(TimeSpan.FromSeconds(5)));
+        holder.Join();
+        changed();
+    }
+
+    [Fact]
     public void A_change_that_waits_for_another_thread_setting_a_value_does_not_hang_the_close()
     {
         var app = LaniakeaMenu.Create(new Sample(), Options());

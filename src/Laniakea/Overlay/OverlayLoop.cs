@@ -95,6 +95,7 @@ internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock, in
             {
                 lastFrameEmpty = false;
                 host.Idle();
+                clock.Restart();
                 continue;
             }
 
