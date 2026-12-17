@@ -234,7 +234,7 @@ as keyboard navigation should be remembered but never sent to the game, use
 `[NotShared]`. If `Get` keeps returning the fallback for an existing member,
 check these attributes before changing names or connection settings.
 
-**Unreleased:** Editing a shared `[ListOf]` item, including in a nested list,
+**Since 1.5.0:** Editing a shared `[ListOf]` item, including in a nested list,
 sends the resulting outer list under its setting name. The game reads the
 list as a whole; individual items do not have wire keys. This includes Undo
 and Redo and does not add a separate `Changed` event on the menu for the parent.
@@ -256,7 +256,7 @@ link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
   read the latest value with `link.Get`, or observe changes in `Changed` when you call `Poll`.
   Setting the current value does not produce a separate acknowledgement.
 - Only settings the game can read can be changed: saved, not `[NotShared]`
-  or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows. **Unreleased:**
+  or `[NotSaved]`, not Laniakea UI's own Theme and Configs rows. **Since 1.5.0:**
   A shared list with excluded item fields is read-only from the game.
 - A setting the menu shows as **locked** (its `EnableIf`, or its section's,
   is false) is refused too, exactly as a click on it would do nothing. Once the

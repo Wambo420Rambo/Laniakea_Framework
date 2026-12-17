@@ -85,7 +85,7 @@ supported value type in both directions; `Wire.cs`, `Names.cs` and
 | An object inside a list | A JSON object of its public fields and properties | `[{"Name":"A","Fov":30}]` |
 | `null` | An empty field | `set Target ` |
 
-**Unreleased:** Both sides encode non-finite floats inside collections as
+**Since 1.5.0:** Both sides encode non-finite floats inside collections as
 JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`. In 1.4.0, the game-side
 writer used `null` and the game-side reader did not decode the menu's quoted
 values as floats. Use finite collection values with 1.4.0 game clients.
@@ -140,7 +140,7 @@ sequenceDiagram
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
 | Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
 
-**Unreleased:** Both send queues also limit estimated retained data to
+**Since 1.5.0:** Both send queues also limit estimated retained data to
 8 MiB, and the callback queue has a 4 MiB limit. Waiting `Publish` updates to
 the same name keep only the latest sample; this does not add a per-value
 receipt or change the wire format. See [Security](../features/security.md).

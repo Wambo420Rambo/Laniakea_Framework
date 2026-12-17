@@ -118,9 +118,9 @@ try {
     }
     $program = Get-Content "$project/Program.cs" -Raw
     if (!$program.Contains('menu.Run();')) { throw 'Template entry point changed' }
-    if (!$PublicFeed) {
-        # 1.4.0 predates the explicit attached frame handoff. Compile the candidate
-        # calls directly, so the same check qualifies the Native AOT consumer.
+    if (!$PublicFeed -or ([version]$version -ge [version]'1.5.0')) {
+        # The attached frame handoff is available from 1.5.0. Compile calls
+        # directly for published packages too, including Native AOT candidates.
         $templateProject = "$project/FirstMenu.csproj"
         $templateXml = [xml](Get-Content $templateProject -Raw)
         $propertyGroup = $templateXml.CreateElement('PropertyGroup')

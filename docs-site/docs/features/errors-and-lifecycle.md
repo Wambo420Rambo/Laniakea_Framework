@@ -37,21 +37,21 @@ flowchart LR
 | Closed | The app requests audio shutdown and completes `Closed`. `menu.Run()` returns after that; the static `LaniakeaMenu.Run(...)` returns `0`, or `1` after a reported error. |
 
 Don't call `menu.Run()` from the app's startup or render thread: it would
-wait for that thread to finish the menu. Call `Stop()` instead. **Unreleased:**
+wait for that thread to finish the menu. Call `Stop()` instead. **Since 1.5.0:**
 The app throws for that invalid `Run()` call instead of waiting on itself.
 
 In 1.4.0, a `Set` that arrives after the final save waits for it, then is
 applied and saved on its own thread. If the log says the final write is still
 pending, don't immediately reopen the same settings path.
 
-**Unreleased:** Another app in the same process can take over once `Closed`
+**Since 1.5.0:** Another app in the same process can take over once `Closed`
 completes. The old menu no longer writes after that point. A save still queued
 or preparing at shutdown is canceled and reported; reapply unsaved edits
 once storage is writable. If the atomic file replacement is already underway,
 closing waits for it. A late `Set` can still update the old in-memory object,
 but cannot save after the old menu has retired its writer.
 
-**Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` or
+**Since 1.5.0:** Late changes to `Translate`, `NotificationCorner`, `Theme` or
 `Pages` also wait for the final save. That save checks for `Saved<T>` edits
 that didn't reach a frame before closing. Closing discards queued audio and
 waits up to one second for sound cleanup; if a device or file call is still

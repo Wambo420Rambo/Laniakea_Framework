@@ -7,7 +7,7 @@ description: Declared API members and types in the Laniakea.Bridge package (the 
 # Laniakea.Bridge API reference
 
 :::note Source reference
-This reference is generated from the repository build, not the [stable NuGet packages](../getting-started/installation.md). The website tracks `main`, so some APIs shown here are unreleased. Regenerate with `dotnet run --project tools/ApiDocs`; don't edit these pages by hand.
+This reference is generated from the repository build, not the [stable NuGet packages](../getting-started/installation.md). When `main` is ahead of the published packages, this reference can include unreleased APIs. Regenerate with `dotnet run --project tools/ApiDocs`; don't edit these pages by hand.
 :::
 
 Generated from `Laniakea.Bridge.xml` by `dotnet run --project tools/ApiDocs`.
