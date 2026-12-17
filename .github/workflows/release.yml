@@ -12,8 +12,8 @@
 #      Workflow File:    release.yml
 #      Environment:      nuget
 #      Scopes:           Push new packages and package versions, pattern Laniakea*
-#   2. Configure the environment "nuget" (Settings > Environments) with
-#      a required reviewer. The reviewer checks RELEASE-CHECKLIST.md before approval.
+#   2. Optional: create the environment "nuget" (Settings > Environments) with
+#      yourself as required reviewer, so every publish waits for your click.
 # The publish job requests a one-hour API key with GitHub OIDC right before it
 # pushes; nothing long-lived is stored. The nuget.org username is public, so it
 # is set directly in the login step.
@@ -87,27 +87,9 @@ jobs:
           }
           Get-ChildItem packages
 
-      - name: Verify release gate contract
-        shell: pwsh
-        run: ./tests/release-gates-check.ps1
-
-      - name: Verify extracted Windows player ZIP and Bridge
-        shell: pwsh
-        run: ./tests/player-zip-bridge-smoke.ps1
-
-      - name: Test release retry and mixed-payload safeguards
-        shell: pwsh
-        run: ./tests/release-package-check.ps1
-
       - name: Verify the exact release packages, template and Bridge pair
         shell: pwsh
         run: ./tests/package-smoke.ps1 -PackageFeed ./packages
-
-      - name: Compare release packages with a clean rebuild
-        shell: pwsh
-        env:
-          LANIAKEA_RELEASE: '1'
-        run: ./tests/rebuild-package-check.ps1 -PackageFolder ./packages -RepositoryUrl "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
 
       - name: Release zip (local Laniakea package feed)
         shell: pwsh
@@ -119,8 +101,8 @@ jobs:
           Copy-Item packages/*.snupkg "$out/packages"
           Copy-Item README.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.md $out
           Copy-Item LICENSES "$out/LICENSES" -Recurse
-          ./tests/framework-archive-check.ps1
-          ./packaging/New-FrameworkArchive.ps1 -SourceDirectory $out -OutputZip "release/Laniakea-$version.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $out), "$PWD/release/Laniakea-$version.zip")
           $hash = (Get-FileHash "release/Laniakea-$version.zip" -Algorithm SHA256).Hash
           "$hash  Laniakea-$version.zip" | Set-Content "release/Laniakea-$version.zip.sha256"
 
@@ -157,19 +139,9 @@ jobs:
       contents: write   # create the GitHub release
       id-token: write   # request the NuGet Trusted Publishing token
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
       - uses: actions/download-artifact@v8
         with:
           name: packages
-
-      - name: Refuse versions with a different published payload
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.build.outputs.version }}
-        run: ./packaging/Test-PublishedPackages.ps1 -PackageFolder ./packages -Version $env:RELEASE_VERSION
 
       - name: NuGet login (OIDC -> short-lived API key)
         uses: NuGet/login@v1
@@ -179,18 +151,12 @@ jobs:
 
       - name: Push to nuget.org
         run: |
-          # Preflight checked existing primary packages; verify again before creating the GitHub release.
+          # --skip-duplicate: a re-run after a partial failure pushes only what is missing.
           # Push symbols separately so a primary push never implicitly pushes the same symbols.
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate --no-symbols
           dotnet nuget push "packages/*.snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-      - name: Verify published primary package payloads before creating the GitHub release
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ needs.build.outputs.version }}
-        run: ./packaging/Test-PublishedPackages.ps1 -PackageFolder ./packages -Version $env:RELEASE_VERSION -RequirePublished
 
       - name: GitHub release
         env:

@@ -2,7 +2,7 @@
 const laniakeaCode = require('./src/prism/laniakeaThemes');
 
 /** The Laniakea UI version these docs describe. Keep in step with Directory.Build.props. */
-const laniakeaVersion = '1.3.1';
+const laniakeaVersion = '1.4.0';
 const stableVersion = require('node:fs').readFileSync(require('node:path').join(__dirname, 'stable-version.txt'), 'utf8').trim();
 const versionLabel = stableVersion === laniakeaVersion ? 'v' + stableVersion : 'NuGet ' + stableVersion + ' · Docs v' + laniakeaVersion;
 

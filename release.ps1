@@ -106,7 +106,9 @@ $sums = Get-ChildItem $out -Recurse -File | Sort-Object FullName | ForEach-Objec
 $sums | Set-Content "$out\SHA256SUMS.txt"
 $zip = "$out.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-& "$root/packaging/New-FrameworkArchive.ps1" -SourceDirectory $out -OutputZip $zip
+# ZipFile, not Compress-Archive: Windows PowerShell 5.1's Compress-Archive writes '\' into entry names.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($out, $zip)
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 "$hash  Laniakea-$Version.zip" | Set-Content "$zip.sha256"
 

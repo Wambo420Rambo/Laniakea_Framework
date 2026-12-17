@@ -27,7 +27,7 @@ export default function ShowcasePage() {
         <p>
           This browser preview does not open a game or connect over a Windows named pipe.
           For the native keyboard navigation switch, see the{' '}
-          <Link to="/getting-started/installation#2-create-a-project">1.3.1 template</Link>.
+          <Link to="/getting-started/installation#2-create-a-project">1.4.0 template</Link>.
           Want to see the menu and game talk? <a href="#bridge-demo">Try the Bridge demo</a>.
         </p>
         <Showcase />

@@ -75,29 +75,6 @@ full source also demonstrates button callbacks and notifications when paired
 with the larger `samples/Laniakea.Sample` overlay. Run only one overlay at a
 time when using the shared sample bridge name.
 
-## 4. Package it for players
-
-If you want the game to start the menu automatically, use the repository's
-[ZIP script](../features/shipping.mdx#one-zip-for-windows-players). The sample
-plugin starts the companion only when it finds the packaged executable next
-to the loader's plugin folder. The ZIP layout keeps its .NET runtime out of
-the plugin folder.
-
-```powershell
-$BuiltPlugin = 'samples/Laniakea.BepInEx.Sample/bin/Release/netstandard2.0'
-./packaging/New-PlayerZip.ps1 -MenuProject ./samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj -MenuExe Laniakea.BepInEx.Menu.exe -PluginFiles @("$BuiltPlugin/Laniakea.BepInEx.Sample.dll", "$BuiltPlugin/Laniakea.Bridge.dll") -OutputZip ./artifacts/LaniakeaHello-win-x64.zip -PluginFolderName LaniakeaHello
-```
-
-With a working BepInEx Mono install, extract the ZIP at the game root and
-start the game as usual. The archive uses the same `plugins/LaniakeaHello` folder
-as the manual tutorial. When moving from an older ZIP that installed its plugin
-directly under `plugins`, close the game and remove only the old loose
-`Laniakea.BepInEx.Sample.dll` first so BepInEx will not load two copies.
-Leave the loose Bridge DLL alone if another mod needs it.
-`BepInEx/LogOutput.log` reports whether the companion process started and whether
-the Bridge connected.
-The Windows desktop should still be tested before shipping.
-
 ## When something doesn't work
 
 | What you see | Why, and what to do |

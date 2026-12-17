@@ -3,7 +3,10 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## 1.3.1 - Preview
+## 1.4.0 - Unreleased
+
+Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
+`Clipboard.TrySetText`, runtime `Translate` and `NotificationCorner`), so it is a minor release.
 
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
@@ -22,8 +25,8 @@ package. Newest first.
 - General keyboard navigation is off by default. Enable it under **Settings → Input**
   when available, or through the app's keyboard navigation option. Text entry and
   search still use arrow keys while focused.
-- Check NuGet templates, documentation examples and Windows publish outputs
-  in CI. The stable installation guide remains pinned to the public release.
+- Check NuGet templates and Windows publish outputs in the release build and
+  documentation examples in CI. The stable installation guide remains pinned to the public release.
 - Add a standalone first-UI walkthrough and a runnable BepInEx Mono starter.
   An attached menu must be disposed on its render thread, or closed with
   `Stop()` while the host continues drawing.

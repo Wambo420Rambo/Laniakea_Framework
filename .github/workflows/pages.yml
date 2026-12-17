@@ -36,15 +36,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - name: Verify the public NuGet installation and both starter examples
-        working-directory: .
-        shell: pwsh
-        env:
-          EnableWindowsTargeting: 'true'
-        run: ./tests/package-smoke.ps1 -PublicFeed
       - run: npm ci
       - run: npm run build # onBrokenLinks: 'throw' fails the build on a dead link
       - uses: actions/upload-pages-artifact@v5

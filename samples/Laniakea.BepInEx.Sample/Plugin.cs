@@ -71,7 +71,7 @@ public sealed class Plugin : BaseUnityPlugin
         var menuExe = Path.Combine(menuFolder, menuName + ".exe");
         if (!File.Exists(menuExe))
         {
-            Logger.LogInfo("Packaged companion not found. If using the tutorial, start the menu manually; otherwise re-extract the full mod ZIP.");
+            Logger.LogInfo("Companion menu not found under BepInEx/" + menuName + ". Start the menu manually.");
             return;
         }
 

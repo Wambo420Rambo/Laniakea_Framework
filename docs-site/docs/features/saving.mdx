@@ -232,7 +232,7 @@ var labels = menu.Config.Preview(text);     // the rows it would change
 |---|---|---|
 | `Applied` | `bool` | `true` for an accepted code, including queued work. |
 | `Problem` | `string?` | What is wrong, or `null` when it worked. |
-| `ToString()` | `string` | `Problem` or the status. See the 1.3.1 changes below. |
+| `ToString()` | `string` | `Problem` or the status. See the 1.4.0 changes below. |
 
 The `<app>` part comes from `Identity.AppId` when it is set, otherwise from the
 menu's `Title` (case and outer spaces ignored). When it comes from `Title`,
@@ -241,7 +241,7 @@ with "That code is for a different app." Set
 [`Identity.AppId`](./runtime-identity.mdx) once if your codes must survive a
 rename. Saved configs are files and keep working either way.
 
-### Import and storage changes in 1.3.1
+### Import and storage changes in 1.4.0
 
 - Preview compares normalized values with the current settings. Use the arrows
   to inspect more than four changes. Lists and objects are summarized by entry count. A rebind
