@@ -5,6 +5,8 @@ package. Newest first.
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-17
+
 ### Audit hardening
 
 - Retire the settings writer before a closed menu releases its ownership. Late
