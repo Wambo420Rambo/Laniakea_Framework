@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 4 | 4 | 35 | 35 | 0 | 0 |
+| 5 | 5 | 40 | 40 | 0 | 0 |
 
 ## Types
 
@@ -87,6 +87,10 @@ Safe to call twice, and from a callback in `Poll`.
 A setting, converted to `T` (bool, numbers, enums,
 strings), or `fallback` when the menu isn't connected,
 has no such setting, or it doesn't convert. Nested settings are "Card.Name".
+
+A value type or string is parsed once per change and kept, so reading it every
+frame allocates nothing; a list is parsed on every call, because the caller may
+change the list it gets. `Setting<T>` also skips the name lookup.
 
 #### `public string? Get(string name)`
 
@@ -196,6 +200,20 @@ Asks the menu to change a setting. The menu applies it like its own code would
 Dropped while not connected. A refusal (no such setting, a value that doesn't
 fit, or the menu turned this off) is written to `Log` once per name.
 
+#### `public Laniakea.Bridge.LinkSetting<T?> Setting<T>(string name, T? fallback = default)`
+
+A handle to one setting, for code that reads it every frame:
+
+```csharp
+var fov = link.Setting("Aim.Fov", 90f);
+            // every frame:
+            camera.fieldOfView = fov.Value;
+```
+
+`Value` follows the menu like `Get<T>` (the
+fallback while disconnected, missing or not convertible), but finds the setting once
+per connection and parses it once per change. Create handles once, not per frame.
+
 ## Laniakea.Bridge.LinkBind
 
 public struct LinkBind
@@ -268,3 +286,28 @@ Neutral.
 #### `public const Laniakea.Bridge.LinkNotice Success`
 
 Green.
+
+## Laniakea.Bridge.LinkSetting&lt;T&gt;
+
+public sealed class LinkSetting&lt;T&gt;
+
+One of the menu's settings, read through `Setting<T>`.
+Safe to read from any thread.
+
+### Members
+
+#### `public T? Fallback { get; }`
+
+What `Value` returns while the menu isn't connected, or when it has no such setting or the value doesn't convert.
+
+#### `public string Name { get; }`
+
+The setting's name in the menu, "Card.Name" for a nested one.
+
+#### `public string ToString()`
+
+_Inherited documentation (`<inheritdoc/>`)._
+
+#### `public T? Value { get; }`
+
+The menu's current value, or `Fallback`.

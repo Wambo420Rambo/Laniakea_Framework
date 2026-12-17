@@ -51,6 +51,10 @@
     <!-- The Customization sample, all of it but Program.cs: CustomizationSampleTests checks what it promises. -->
     <Compile Include="..\..\samples\Laniakea.Customization.Sample\**\*.cs" Exclude="..\..\samples\Laniakea.Customization.Sample\Program.cs;..\..\samples\Laniakea.Customization.Sample\bin\**;..\..\samples\Laniakea.Customization.Sample\obj\**" LinkBase="CustomizationSample" />
     <None Include="ThemeFixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The wire-format cases both ends of the bridge are checked against. -->
+    <Compile Include="..\Shared\WireVectors.cs" Link="Shared\WireVectors.cs" />
+    <Compile Include="..\Shared\FakeMenu.cs" Link="Shared\FakeMenu.cs" />
+    <None Include="..\Shared\wire-vectors.txt" Link="wire-vectors.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\samples\Laniakea.Sample\themes\*.json" Link="SampleThemes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

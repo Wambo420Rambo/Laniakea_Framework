@@ -18,10 +18,11 @@ using Laniakea.Bridge;
 
 var link = LaniakeaLink.Connect("MyGame");      // same name as menu.OpenBridge("MyGame")
 link.On("AddGold", () => Gold += 100);           // a [Button] in the menu
+var godMode = link.Setting("GodMode", false);    // a handle: no lookup or parsing per frame
 
 // every frame, on the game thread:
 link.Poll();
-if (link.Get("GodMode", false)) Health = MaxHealth;
+if (godMode.Value) Health = MaxHealth;
 link.Publish("Enemies", enemies.Count);
 
 // on unload:

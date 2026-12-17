@@ -47,6 +47,24 @@ public sealed class FuzzTests
     }
 
     [Fact]
+    public void The_game_sides_value_parser_takes_any_text_without_throwing()
+    {
+        var random = new Random(304);
+        for (var round = 0; round < Rounds; round++)
+        {
+            var text = Noise(random, 60);
+            Values.TryParse(text, out int _);
+            Values.TryParse(text, out float _);
+            Values.TryParse(text, out bool _);
+            Values.TryParse(text, out DayOfWeek _);
+            Values.TryParse(text, out System.Numerics.Vector3 _);
+            Values.TryParse(text, out decimal _);
+            Values.TryParse(text, out List<int>? _);
+            Values.TryParse(text, out string[]? _);
+        }
+    }
+
+    [Fact]
     public void Wire_split_takes_any_text()
     {
         var random = new Random(302);

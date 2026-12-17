@@ -86,7 +86,7 @@ public sealed partial class LaniakeaLink
         var buffer = new byte[4096];
         var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         var hello = Wire.Line(Wire.Hello, Wire.Protocol.ToString(CultureInfo.InvariantCulture),
-            CurrentProcessId.ToString(CultureInfo.InvariantCulture));
+            CurrentProcessId.ToString(CultureInfo.InvariantCulture), Wire.MinProtocol.ToString(CultureInfo.InvariantCulture));
         writer.WriteLine(hello);
         Traffic("→", hello);
 

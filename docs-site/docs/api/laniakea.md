@@ -2308,7 +2308,9 @@ kept in range, reported as `Code`, then saved.
 
 Changes one setting from your code: like `Set`,
 but only that setting is checked for the change, so it stays cheap when
-called every frame from a game loop on a big menu.
+called every frame from a game loop on a big menu. While a change waits for the
+menu thread, a newer one to the same setting replaces it (the newest value wins,
+and `Changed` fires once for it).
 
 ```csharp
 menu.Set(s => s.Fov, 60);
@@ -4686,7 +4688,8 @@ The setting's name: `"Fov"`, or `"Aim.Fov"` in a nested settings card.
 
 Changes the setting: like `menu.Set(s => s.Fov, value)`. Safe from any
 thread; kept in range, reported as `Code`, saved.
-While a nested settings object is `null`, it does nothing.
+While a nested settings object is `null`, it does nothing. While a change
+waits for the menu thread, a newer one replaces it: the newest value wins.
 
 #### `public string ToString()`
 

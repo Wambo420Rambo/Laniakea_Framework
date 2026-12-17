@@ -8,6 +8,11 @@ link.MenuLost += () => Console.WriteLine("Menu lost: every feature off, game sta
 link.MenuToggled += open => Console.WriteLine(open ? "Menu opened." : "Menu closed.");
 link.Changed += (name, value) => Console.WriteLine($"{name} = {value}");
 
+// Settings read every frame: a handle finds the setting once and parses it once per change.
+// The fallback is used while no menu is connected, so features default to off.
+var enabled = link.Setting("Enabled", false);
+var fov = link.Setting("Fov", 0f);
+
 // A [Button] in the menu: this runs inside Poll, on the game's thread.
 link.On("TestNotification", () => link.Note("The game got the button", LinkNotice.Success));
 
@@ -17,12 +22,9 @@ while (true)
 {
     link.Poll(); // once per game frame: callbacks run here
 
-    // Reading settings: the fallback is used while no menu is connected, so features default to off.
-    var aimbot = link.Get("Enabled", false);
-    var fov = link.Get("Fov", 0f);
     if (++frame % 120 == 0)
     {
-        Console.WriteLine($"frame {frame}: aim {(aimbot ? "on" : "off")}, fov {fov}");
+        Console.WriteLine($"frame {frame}: aim {(enabled.Value ? "on" : "off")}, fov {fov.Value}");
         link.Publish("Frame", frame); // the menu reads it with menu.Bridge.Value("Frame", 0)
     }
 

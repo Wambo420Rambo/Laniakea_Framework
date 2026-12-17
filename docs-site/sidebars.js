@@ -97,7 +97,7 @@ const sidebars = {
     {
       type: 'category',
       label: 'Architecture',
-      items: ['architecture/overview', 'architecture/rendering'],
+      items: ['architecture/overview', 'architecture/rendering', 'architecture/thread-model', 'architecture/threat-model', 'architecture/decisions'],
     },
     {
       type: 'category',

@@ -43,7 +43,8 @@ public sealed class Setting<TValue>
     /// <summary>
     /// Changes the setting: like <c>menu.Set(s =&gt; s.Fov, value)</c>. Safe from any
     /// thread; kept in range, reported as <see cref="ChangeReason.Code"/>, saved.
-    /// While a nested settings object is <c>null</c>, it does nothing.
+    /// While a nested settings object is <c>null</c>, it does nothing. While a change
+    /// waits for the menu thread, a newer one replaces it: the newest value wins.
     /// </summary>
     public void Set(TValue value) => _onMenuThread(() =>
     {

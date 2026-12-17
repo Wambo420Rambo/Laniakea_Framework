@@ -44,6 +44,7 @@ runs without the confirmation line.
   <SyntaxRow n={5}><P>link</P><K>.On(</K> <P>button</P> <K>, () =&gt;</K> <P>action</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={6}><P>link</P><K>.Publish(</K> <P>name</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
   <SyntaxRow n={7}><P>link</P><K>.Set(</K> <P>setting</P> <K>,</K> <P>value</P> <K>);</K></SyntaxRow>
+  <SyntaxRow n={8}><K>var</K> <P>handle</P> <K>=</K> <P>link</P><K>.Setting&lt;T&gt;(</K> <P>setting</P> <K>,</K> <P opt>fallback</P> <K>);</K> <P>handle</P><K>.Value</K></SyntaxRow>
 </Syntax>
 
 <SyntaxDefs>
@@ -59,7 +60,25 @@ runs without the confirmation line.
 the game thread. (4) Read a typed setting. Pass a fallback to infer the type, or
 call `Get<T>(setting)` explicitly. Plain `Get(setting)` returns text. (5) React to a button. (6) Send a live
 value to the menu, read there with `bridge.Value`. (7) Ask the menu to change
-a setting.
+a setting. (8) A handle for a setting read every frame: create it once, then
+read `Value`.
+
+### Reading every frame
+
+`Get<T>` parses a number, bool, enum, vector or string once per change and keeps
+it, so reading it every frame allocates nothing. A list or array is parsed on
+every call, because the caller may change the list it gets. A handle from
+`Setting<T>` also skips the name lookup:
+
+```csharp
+var fov = link.Setting("Aim.Fov", 90f);   // once, when the mod loads
+camera.fieldOfView = fov.Value;            // every frame: no lookup, no parsing, no allocation
+```
+
+A handle follows the menu like `Get<T>`: its `Fallback` while the menu isn't
+connected, has no such setting, or the value doesn't convert, and the new menu's
+value after a reconnect. The tests in `BridgeGameSideTests` measure 0 bytes per
+read for both.
 
 ## Methods
 
@@ -68,7 +87,8 @@ a setting.
 | `Connect(string name)` | `LaniakeaLink` | *static.* Starts connecting to the menu's bridge `name`. Returns at once. |
 | `Connect(string name, string? pipePrefix)` | `LaniakeaLink` | *static.* The same on a pipe with `pipePrefix`; pass the menu's `OpenBridge` prefix. `null` keeps the compatible default. |
 | `Poll()` | `void` | Runs at most 256 queued callbacks on this thread. After at least one queued callback, it yields when about 4 ms have elapsed. A running callback is never preempted. On disconnect, pending button and setting-change callbacks from that menu are discarded. A setting that changed several times since the last call is reported once, with its newest value. At most 10,000 wait; past that log lines go first, then the oldest presses, then the oldest changes, and the next `Poll` says how many to `Log`. If only connection and visibility transitions remain, the oldest of those go first, keeping the newest state. |
-| `Get<T>(string name, T fallback = default)` | `T` | A setting converted to `T` (bool, numbers, enums, strings, vectors, lists, arrays and other `IConvertible` types such as `DateTime`), or `fallback`. |
+| `Get<T>(string name, T fallback = default)` | `T` | A setting converted to `T` (bool, numbers, `char`, `decimal`, `DateTime`, enums, strings, vectors, lists and arrays), or `fallback`. |
+| `Setting<T>(string name, T fallback = default)` | `LinkSetting<T>` | A handle whose `Value` reads the setting like `Get<T>`, without the name lookup. Create it once. |
 | `Get(string name)` | `string` | A setting as text (`"true"`, `"42.5"`, `"Red"`), or `null`. |
 | `GetBind(string name, LinkBind fallback = default)` | `LinkBind` | A `[Keybind]` as key name and mode, or `fallback`. |
 | `On(string name, Action action)` | `IDisposable` | Runs `action` inside `Poll` when the menu's button `name` is pressed. Dispose the result to stop. |

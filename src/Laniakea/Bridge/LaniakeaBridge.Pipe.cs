@@ -34,7 +34,7 @@ public sealed partial class LaniakeaBridge
         _failures.Clear();
         Interlocked.Exchange(ref _connectedAt, Environment.TickCount64);
         // Hello, then every setting, then ready: the game's features turn on with a complete set.
-        Send(Wire.Line(Wire.Hello, Wire.Protocol.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Send(Wire.Line(Wire.Hello, session.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var count = 0;
         foreach (var (name, value) in _hooks.Settings())
         {

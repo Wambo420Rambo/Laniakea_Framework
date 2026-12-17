@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -17,7 +18,13 @@ namespace Laniakea.Analyzers.Shapes;
 /// </summary>
 /// <remarks>
 /// Incremental: each class becomes a <see cref="ShapeFile"/> of plain strings, so
-/// an edit that changes no settings class leaves every output cached.
+/// an edit that changes no settings class leaves every output cached, and an edit
+/// to one settings class re-emits only that class's file.
+/// <para>Classes are found with a syntax provider, not <c>ForAttributeWithMetadataName</c>:
+/// a custom control's attribute derives from <c>ControlAttribute</c> under a name only
+/// the user's code knows, so there is no fixed list of attribute names to ask for.
+/// The predicate stays syntax-only and the transform drops a class after one cached
+/// look at its base classes.</para>
 /// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class ShapeGenerator : IIncrementalGenerator
@@ -39,12 +46,24 @@ public sealed class ShapeGenerator : IIncrementalGenerator
             .Where(static file => file is not null)
             .WithTrackingName(SavedStep);
 
-        context.RegisterSourceOutput(classes.Collect().Combine(saved.Collect()), static (output, files) =>
-        {
-            var done = new HashSet<string>();
-            foreach (var file in files.Left.Concat(files.Right))
-                if (done.Add(file!.Hint)) output.AddSource(file.Hint + ".g.cs", file.Code);
-        });
+        // A partial class comes once per declaration and a Saved<T> type once per call: the same
+        // file each time. One per hint, then one output per file, so a change to one settings
+        // class re-emits only its own file.
+        var files = classes.Collect().Combine(saved.Collect())
+            .SelectMany(static (found, _) => Distinct(found.Left.AddRange(found.Right)))
+            .WithTrackingName(FileStep);
+        context.RegisterSourceOutput(files, static (output, file) => output.AddSource(file.Hint + ".g.cs", file.Code));
+    }
+
+    public const string FileStep = "LaniakeaFiles";
+
+    private static ImmutableArray<ShapeFile> Distinct(ImmutableArray<ShapeFile?> found)
+    {
+        var done = new HashSet<string>();
+        var files = ImmutableArray.CreateBuilder<ShapeFile>(found.Length);
+        foreach (var file in found)
+            if (file is not null && done.Add(file.Hint)) files.Add(file);
+        return files.ToImmutable();
     }
 
     // Cheap, syntax only: attributes on a member (or a record parameter), or a base class that may have them.
