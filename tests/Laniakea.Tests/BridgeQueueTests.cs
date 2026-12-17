@@ -1,6 +1,6 @@
-using System.IO.Pipes;
 using System.Text;
 using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
 
 namespace Laniakea.Tests;
 
@@ -11,8 +11,7 @@ public class BridgeQueueTests
     public async Task A_plugin_that_never_polls_keeps_at_most_the_newest_callbacks()
     {
         var name = $"QueueTest-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream("Laniakea.Bridge." + name, PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var cancellation = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation); // TimeoutException: the link never connected
@@ -41,8 +40,7 @@ public class BridgeQueueTests
     public async Task A_lifecycle_only_backlog_is_bounded_and_keeps_the_final_visibility()
     {
         var name = $"LifecycleQueue-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var cancellation = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);

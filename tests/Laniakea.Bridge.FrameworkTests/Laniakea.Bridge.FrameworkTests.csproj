@@ -28,6 +28,7 @@
     <Compile Include="..\..\src\Laniakea.Bridge\LineFramer.cs" Link="Wire\LineFramer.cs" />
     <Compile Include="..\Shared\WireVectors.cs" Link="Wire\WireVectors.cs" />
     <Compile Include="..\Shared\FakeMenu.cs" Link="Wire\FakeMenu.cs" />
+    <Compile Include="..\Shared\TestMenuPipe.cs" Link="Wire\TestMenuPipe.cs" />
     <None Include="..\Shared\wire-vectors.txt" Link="wire-vectors.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

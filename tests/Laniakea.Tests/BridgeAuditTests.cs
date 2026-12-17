@@ -1,11 +1,39 @@
 using System.Collections.ObjectModel;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
 
 namespace Laniakea.Tests;
 
 public sealed class BridgeAuditTests
 {
     private enum ByteMode : byte { Off, On }
+
+    [Fact]
+    public async Task The_test_menu_pipe_is_explicitly_owned_by_the_Windows_account()
+    {
+        TestCategories.RequireWindows();
+        var name = "account-owner-" + Guid.NewGuid().ToString("N");
+        using var menu = new FakeMenu(name);
+        using var client = new NamedPipeClientStream(".", Wire.PipeName(name), PipeDirection.InOut, PipeOptions.Asynchronous);
+        await client.ConnectAsync(5_000, TestContext.Current.CancellationToken);
+
+        // Read the actual connected object's policy, not the token's default owner
+        // (which can be an administrators group instead of the account SID).
+        var security = client.GetAccessControl();
+        using var me = WindowsIdentity.GetCurrent();
+        Assert.Equal(me.User, security.GetOwner(typeof(SecurityIdentifier)));
+        var network = new SecurityIdentifier(WellKnownSidType.NetworkSid, null);
+        var rules = security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<PipeAccessRule>().ToArray();
+        Assert.Contains(rules, rule => rule.AccessControlType == AccessControlType.Deny &&
+            rule.IdentityReference.Equals(network) && rule.PipeAccessRights == PipeAccessRights.FullControl);
+        Assert.Contains(rules, rule => rule.AccessControlType == AccessControlType.Allow &&
+            rule.IdentityReference.Equals(me.User) && rule.PipeAccessRights == PipeAccessRights.FullControl);
+        Assert.Equal(2, rules.Length);
+    }
 
     [Fact]
     public void Unsupported_concrete_collection_uses_the_conversion_fallback()

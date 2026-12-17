@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Text;
 using ImGuiNET;
 using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
 using Laniakea.Rendering;
 
 namespace Laniakea.Tests;
@@ -292,8 +293,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     [InlineData("99")]
     public async Task The_game_side_refuses_a_menu_with_another_protocol(string offered)
     {
-        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(_name));
         var link = LaniakeaLink.Connect(_name);
         _cleanup.Add(link);
         var logged = new List<string>();
@@ -359,8 +359,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     [Fact]
     public async Task Dispose_ends_a_connected_link_without_waiting_for_the_menu()
     {
-        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(_name));
         var link = LaniakeaLink.Connect(_name);
         var cancellation = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
@@ -380,8 +379,7 @@ public sealed class BridgeRobustnessTests : IDisposable
     [Fact]
     public async Task The_game_side_says_why_it_dropped_an_oversized_line()
     {
-        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(_name));
         var link = LaniakeaLink.Connect(_name);
         _cleanup.Add(link);
         var logged = new List<string>();

@@ -126,9 +126,19 @@ public sealed class StateAuditTests : IDisposable
         var oldVersion = registry.Version;
         var ocean = registry.Get("Ocean")!;
 
+        // Both JSON strings have the same size, and a fast rewrite can share
+        // the old last-write tick. Make the edit visible to the disk watcher.
+        var oldWriteTime = File.GetLastWriteTimeUtc(path);
         File.WriteAllText(path, """{"name":"Ocean","Accent":"#FF3300"}""");
+        File.SetLastWriteTimeUtc(path, oldWriteTime.AddSeconds(10));
+        Assert.NotEqual(oldWriteTime, File.GetLastWriteTimeUtc(path));
+
         using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
+            registry.Tick(10_000); // first reload fails on the exclusive lock
+            Assert.Same(ocean, registry.Get("Ocean"));
+            Assert.Equal(oldVersion, registry.Version);
+
             registry.SetApp(replacement);
             Assert.Same(replacement, registry.Get("Default"));
             Assert.True(registry.Version > oldVersion);
@@ -136,8 +146,9 @@ public sealed class StateAuditTests : IDisposable
             Assert.Equal(ocean.Accent, registry.Get("Ocean")!.Accent);
             Assert.Equal(replacement.CardRadius, registry.Get("Ocean")!.CardRadius);
         }
-        registry.Tick(10_000);
-        Assert.NotEqual(ocean.Accent, registry.Get("Ocean")!.Accent);
+        registry.Tick(12_000); // retry, without a second file change
+        Assert.True(ThemeTokens.TryHex("#FF3300", out var changedAccent));
+        Assert.Equal(changedAccent, registry.Get("Ocean")!.Accent);
     }
 
     [Fact]

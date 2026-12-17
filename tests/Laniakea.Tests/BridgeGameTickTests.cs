@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using Laniakea.Bridge;
+using Laniakea.Tests.Shared;
 
 namespace Laniakea.Tests;
 
@@ -11,8 +12,7 @@ public class BridgeGameTickTests
     public async Task A_game_whose_update_loop_pauses_sends_heartbeats_without_polling(int delayedReadMilliseconds)
     {
         var name = $"Paused-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         link.Heartbeat = TimeSpan.FromMilliseconds(100);
         var token = TestContext.Current.CancellationToken;
@@ -40,8 +40,7 @@ public class BridgeGameTickTests
     public async Task Game_tick_does_not_run_an_entire_backlog_or_work_from_lost_menu(bool disconnect)
     {
         var name = $"GameTick-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var token = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
@@ -79,8 +78,7 @@ public class BridgeGameTickTests
     public async Task Game_tick_yields_after_a_slow_handler_without_preempting_it()
     {
         var name = $"SlowHandler-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var token = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
@@ -115,8 +113,7 @@ public class BridgeGameTickTests
     public async Task An_early_press_during_initial_settings_is_discarded_without_losing_the_menu()
     {
         var name = $"InitialSettings-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var token = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
@@ -151,8 +148,7 @@ public class BridgeGameTickTests
     public async Task Disposing_a_registration_drops_a_press_that_has_not_run()
     {
         var name = $"Unsubscribe-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var token = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
@@ -177,8 +173,7 @@ public class BridgeGameTickTests
     public async Task A_send_started_in_one_session_never_reaches_its_replacement()
     {
         var name = $"Reconnect-{Guid.NewGuid():N}";
-        NamedPipeServerStream NewServer() => new(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        NamedPipeServerStream NewServer() => TestMenuPipe.Open(Wire.PipeName(name));
 
         var token = TestContext.Current.CancellationToken;
         using var first = NewServer();
@@ -238,8 +233,7 @@ public class BridgeGameTickTests
     public async Task Incomplete_startup_returns_to_waiting_for_a_menu()
     {
         var name = $"Startup-{Guid.NewGuid():N}";
-        using var server = new NamedPipeServerStream(Wire.PipeName(name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var server = TestMenuPipe.Open(Wire.PipeName(name));
         using var link = LaniakeaLink.Connect(name);
         var token = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
