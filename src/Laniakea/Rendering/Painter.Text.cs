@@ -3,7 +3,6 @@ using ImGuiNET;
 
 namespace Laniakea.Rendering;
 
-// Text.
 public readonly partial struct Painter
 {
     /// <summary>Size of <paramref name="text"/> in the given font.</summary>

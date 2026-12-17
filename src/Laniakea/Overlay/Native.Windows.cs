@@ -76,4 +76,37 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    // Frame-rate cap waits: a high-resolution waitable timer sleeps the rest of the frame
+    // without burning CPU. The handle lives for the process; the overlay has one render
+    // thread, so one timer is enough.
+    private const uint CreateWaitableTimerHighResolution = 0x00000002;
+    private const uint TimerAllAccess = 0x001F0003;
+    private const uint Infinite = 0xFFFFFFFF;
+    private static readonly Lazy<IntPtr> FrameTimer = new(() =>
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134)
+            ? CreateWaitableTimerExW(IntPtr.Zero, null, CreateWaitableTimerHighResolution, TimerAllAccess)
+            : IntPtr.Zero);
+
+    /// <summary>Sleeps about <paramref name="seconds"/> with a high-resolution timer. False if it can't wait.</summary>
+    public static bool Delay(double seconds)
+    {
+        if (seconds <= 0) return true;
+        var timer = FrameTimer.Value;
+        if (timer == IntPtr.Zero) return false;
+        var due = -(long)Math.Ceiling(seconds * TimeSpan.TicksPerSecond);
+        if (!SetWaitableTimer(timer, due < 0 ? due : -1, 0, IntPtr.Zero, IntPtr.Zero, false)) return false;
+        return WaitForSingleObject(timer, Infinite) == 0;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr CreateWaitableTimerExW(IntPtr attributes, string? name, uint flags, uint access);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWaitableTimer(IntPtr timer, in long dueTime, int period,
+        IntPtr completionRoutine, IntPtr argument, [MarshalAs(UnmanagedType.Bool)] bool resume);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial uint WaitForSingleObject(IntPtr handle, uint milliseconds);
 }

@@ -83,7 +83,7 @@ internal sealed unsafe class Dx11Renderer : IDisposable
                 if (command.UserCallback != IntPtr.Zero)
                 {
                     // ImGui's own "reset the render state" marker, or a callback a developer added with
-                    // ImDrawList.AddCallback: it runs here, in order, and may change any state (F10).
+                    // ImDrawList.AddCallback: it runs here, in order, and may change any state.
                     if (command.UserCallback == ResetRenderStateCallback) SetupRenderState(data, output);
                     else ((delegate* unmanaged[Cdecl]<ImDrawList*, ImDrawCmd*, void>)command.UserCallback)(
                         commands.NativePtr, (ImDrawCmd*)commands.CmdBuffer.Data + i);

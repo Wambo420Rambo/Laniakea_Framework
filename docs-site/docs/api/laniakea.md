@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 986 | 929 | 57 | 0 |
+| 106 | 106 | 987 | 930 | 57 | 0 |
 
 ## Types
 
@@ -2866,6 +2866,14 @@ Adds a Log page (under Settings) showing `Log`, newest first.
 #### `public int LogSize { get; init; }`
 
 How many lines `Log` keeps in memory.
+
+#### `public int MaxFrameRate { get; init; }`
+
+The most frames a second Laniakea UI's own overlay draws: 120 by default. The
+overlay waits for the monitor's refresh too, so on a 60 Hz or 120 Hz screen this
+changes nothing; on a faster screen it keeps the overlay from taking GPU and CPU
+time from the game. 0: no cap beyond the monitor's refresh. Otherwise 15 to 1000.
+Ignored with `Attach`, where your program draws.
 
 #### `public Laniakea.Key MenuKey { get; init; }`
 

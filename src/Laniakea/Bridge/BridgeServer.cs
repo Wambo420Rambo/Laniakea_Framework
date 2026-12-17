@@ -80,7 +80,7 @@ internal sealed partial class BridgeServer : IDisposable
     /// <summary>
     /// Closes the pipe: the game sees the menu go (and turns its features off).
     /// Waits up to <see cref="DisposeWait"/> for the bridge's threads to end, so
-    /// nothing is left running after the menu closes (F6). Safe to call twice.
+    /// nothing is left running after the menu closes. Safe to call twice.
     /// </summary>
     public void Dispose()
     {

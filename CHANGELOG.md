@@ -8,6 +8,14 @@ package. Newest first.
 Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 `Clipboard.TrySetText`, runtime `Translate` and `NotificationCorner`), so it is a minor release.
 
+- The overlay draws at most `LaniakeaOptions.MaxFrameRate` frames a second (120 by
+  default, 0 for no cap), so a 240 Hz or faster screen doesn't make it take more time from the game.
+- The game side says once why it can't connect when Windows refuses access to the
+  menu's pipe (one of the two runs as administrator) or the pipe fails another way,
+  and sets `link.Problem`, instead of retrying silently.
+- `link.Dispose()` ends a connected link's read through cancellation too, not only by
+  closing the pipe, so a plugin reload leaves no thread behind on runtimes where closing doesn't end a blocked read.
+- A settings flush waits only for the writes queued before it, not for writes queued later.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.

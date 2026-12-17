@@ -37,9 +37,8 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
     {
         var rows = setup.Model.RowsOf(name).Where(Includes).ToList();
         if (rows.Count == 0) return "the menu has no setting the game can change with that name";
-        // A row the menu shows as locked (EnableIf false) is locked for the game too
-        // (owner decision 2026-12-08): otherwise the menu's own guard could be
-        // bypassed and the value change while it looks frozen.
+        // A row the menu shows as locked (EnableIf false) is locked for the game too:
+        // otherwise the menu's own guard could be bypassed and the value change while it looks frozen.
         if (!rows.Any(row => row.Enabled))
             return "it is locked in the menu right now (its EnableIf, or its section's, is false), so the game can't change it either";
         var binding = rows[0].Member!;

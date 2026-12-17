@@ -24,7 +24,7 @@ internal sealed class ShapeFile(string hint, string code) : IEquatable<ShapeFile
     /// <summary>The file for a settings class (and the data classes it holds), or null.</summary>
     public static ShapeFile? ForClass(GeneratorSyntaxContext context, CancellationToken token)
     {
-        // Once per compilation, not per class: no Laniakea UI here means nothing to do (F9).
+        // Once per compilation, not per class: no Laniakea UI here means nothing to do.
         if (ShapeContext.For(context.SemanticModel.Compilation) is not { } laniakea) return null;
         if (context.SemanticModel.GetDeclaredSymbol(context.Node, token) is not INamedTypeSymbol type) return null;
         // Picked only for its base list (no attributed member here): a base list of interfaces alone can't bring rows.

@@ -5,7 +5,6 @@ namespace Laniakea.Persistence;
 
 internal sealed partial class SettingsFile
 {
-    // The whole file as text.
     private string Text()
     {
         var document = new JsonObject { ["version"] = Version };

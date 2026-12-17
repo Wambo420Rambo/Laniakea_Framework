@@ -4,7 +4,7 @@ using Vortice.DXGI;
 
 namespace Laniakea.Overlay;
 
-// The flip-model path (F10): a composition swap chain that DirectComposition puts on
+// The flip-model path: a composition swap chain that DirectComposition puts on
 // the window. A plain window swap chain in flip mode can't be see-through (it showed a
 // black background), a composition one can: its alpha is premultiplied, and what ImGui
 // blends onto the cleared, fully transparent buffer already is.

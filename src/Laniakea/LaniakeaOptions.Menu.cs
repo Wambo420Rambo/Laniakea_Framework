@@ -1,6 +1,6 @@
 namespace Laniakea;
 
-// The menu frame, the overlay extras and the app's process: what used to be fixed or reachable only through the Theme page.
+// The menu frame, the overlay extras and the app's process.
 public sealed partial class LaniakeaOptions
 {
     /// <summary>
@@ -102,6 +102,15 @@ public sealed partial class LaniakeaOptions
     /// </summary>
     public bool FlipModelSwapChain { get; init; }
 
+    /// <summary>
+    /// The most frames a second Laniakea UI's own overlay draws: 120 by default. The
+    /// overlay waits for the monitor's refresh too, so on a 60 Hz or 120 Hz screen this
+    /// changes nothing; on a faster screen it keeps the overlay from taking GPU and CPU
+    /// time from the game. 0: no cap beyond the monitor's refresh. Otherwise 15 to 1000.
+    /// Ignored with <see cref="LaniakeaApp{TSettings}.Attach"/>, where your program draws.
+    /// </summary>
+    public int MaxFrameRate { get; init; } = 120;
+
     private void ValidateMenu()
     {
         if (DrawSidebar is not null && DrawLayout is not null)
@@ -117,6 +126,8 @@ public sealed partial class LaniakeaOptions
             throw new InvalidOperationException($"LaniakeaOptions.NotificationSeconds must be between 0.5 and 60, not {NotificationSeconds}.");
         if (UiScale is < 50 or > 200)
             throw new InvalidOperationException($"LaniakeaOptions.UiScale must be between 50 and 200, not {UiScale}.");
+        if (MaxFrameRate != 0 && MaxFrameRate is < 15 or > 1000)
+            throw new InvalidOperationException($"LaniakeaOptions.MaxFrameRate must be 0 (no cap) or between 15 and 1000, not {MaxFrameRate}.");
     }
 
     /// <summary>The Theme page is on and shows at least one card.</summary>

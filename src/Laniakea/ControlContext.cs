@@ -31,7 +31,7 @@ public readonly partial struct ControlContext
 
     internal const float DisabledOpacity = 0.38f;
 
-    /// <summary>The app this control is drawn for, passed down explicitly (F11).</summary>
+    /// <summary>The app this control is drawn for, passed down explicitly.</summary>
     internal Host.LaniakeaContext App => _interaction?.Context ?? Host.LaniakeaContext.Current;
 
     /// <summary>The row's label (a wide control draws its own), or "" outside a row.</summary>

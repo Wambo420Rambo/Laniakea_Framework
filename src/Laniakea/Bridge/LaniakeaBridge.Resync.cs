@@ -7,8 +7,8 @@ namespace Laniakea;
 public sealed partial class LaniakeaBridge
 {
     private int _resync; // 1 after a line for the game was lost: every setting goes out again once its queue drains
-    private int _resyncSent; // settings of the current resync already sent (it goes out in parts, N4)
-    private bool _readyPending; // menu thread: "ready" of this connection hasn't gone out yet (its queue was full, F2)
+    private int _resyncSent; // settings of the current resync already sent (it goes out in parts)
+    private bool _readyPending; // menu thread: "ready" of this connection hasn't gone out yet (its queue was full)
     private int _lostPresses; // button presses dropped with a full queue since the last resync (a press isn't state: it isn't sent again)
 
     private int _totalLost;
@@ -60,7 +60,7 @@ public sealed partial class LaniakeaBridge
         }
     }
 
-    /// <summary>Game notes shown as notifications per second; the rest are only logged (F3).</summary>
+    /// <summary>Game notes shown as notifications per second; the rest are only logged.</summary>
     internal const int MaxNotesPerSecond = 5;
 
     private long _notesSince; // pipe thread: start of the current second
@@ -88,7 +88,7 @@ public sealed partial class LaniakeaBridge
     }
 
     // A line for the game didn't fit in its queue (it stopped reading). Said once; the settings go out again once it reads.
-    // A button press isn't sent again (it's an event, not a state), so the user is told too (F5).
+    // A button press isn't sent again (it's an event, not a state), so the user is told too.
     private void Overflowed()
     {
         if (Interlocked.Exchange(ref _resync, 1) == 0)

@@ -3,7 +3,7 @@ namespace Laniakea.Host;
 // The developer's code runs inside guards: an error is reported (Faults) and the frame goes on.
 internal sealed partial class MenuRuntime
 {
-    /// <summary>How long one frame may spend on queued work before the rest waits for the next frame (F3).</summary>
+    /// <summary>How long one frame may spend on queued work before the rest waits for the next frame.</summary>
     internal static readonly long PostedBudgetTicks = System.Diagnostics.Stopwatch.Frequency * 4 / 1000; // 4 ms
 
     // menu.Set changes, Visible, ShowPage, bridge messages: each runs alone, so one that throws doesn't drop the rest.

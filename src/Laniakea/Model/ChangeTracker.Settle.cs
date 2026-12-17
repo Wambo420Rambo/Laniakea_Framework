@@ -1,6 +1,6 @@
 namespace Laniakea.Model;
 
-// One CheckAndSettle's memory: what it reported, and the rows an OnChange moved on after that (F1).
+// One CheckAndSettle's memory: what it reported, and the rows an OnChange moved on after that.
 internal sealed partial class ChangeTracker
 {
     // What one CheckAndSettle has reported so far, and the rows that moved on since.

@@ -10,12 +10,15 @@ namespace Laniakea.Persistence;
 /// </summary>
 internal sealed partial class BackgroundWriter(Action<string, string>? write = null)
 {
-    private sealed record Job(string Path, string Text, TaskCompletionSource<bool>? Done);
+    private sealed record Job(long Seq, string Path, string Text, TaskCompletionSource<bool>? Done);
 
     private readonly Action<string, string> _write = write ?? WriteFile;
     private readonly object _gate = new();
     private readonly Queue<Job> _jobs = new();
-    private readonly List<TaskCompletionSource<bool>> _flushes = [];
+    // Each Flush waits for the jobs queued before it (by sequence number), not for an empty queue.
+    private readonly List<(long Upto, TaskCompletionSource<bool> Waiter)> _flushes = [];
+    private long _seq;
+    private long? _inFlight;
     private Task? _worker;
     private string? _failure;
 
@@ -23,6 +26,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     public string? Problem => _problem;
     private volatile string? _problem;
     public bool Busy { get { lock (_gate) return _worker is not null; } }
+    internal int WaitingFlushes { get { lock (_gate) return _flushes.Count; } }
 
     /// <summary>Queues <paramref name="text"/> to be written to <paramref name="path"/>. Returns at once.</summary>
     public void Queue(string path, string text)
@@ -32,7 +36,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
             // Only the newest background text for a path waits. A synchronous
             // Write keeps its job, so its caller still learns how it went.
             DropQueued(path);
-            _jobs.Enqueue(new Job(path, text, null));
+            _jobs.Enqueue(new Job(++_seq, path, text, null));
             EnsureWorker();
         }
     }
@@ -50,7 +54,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
         completion = done.Task;
         lock (_gate)
         {
-            _jobs.Enqueue(new Job(path, text, done));
+            _jobs.Enqueue(new Job(++_seq, path, text, done));
             EnsureWorker();
         }
 
@@ -76,9 +80,9 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     }
 
     /// <summary>
-    /// Waits until everything queued when this was called is written (and the
-    /// write in flight is done), at most <paramref name="timeout"/>. False if
-    /// it took longer.
+    /// Waits until everything queued when this was called is written (or replaced
+    /// by a newer text for the same path), at most <paramref name="timeout"/>.
+    /// Jobs queued later don't hold it up. False if it took longer.
     /// </summary>
     public bool Flush(TimeSpan timeout)
     {
@@ -87,7 +91,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
         {
             if (_worker is null && _jobs.Count == 0) return true;
             waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _flushes.Add(waiter);
+            _flushes.Add((_seq, waiter));
         }
 
         try
@@ -133,6 +137,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
                 }
 
                 job = _jobs.Dequeue();
+                _inFlight = job.Seq;
             }
 
             var written = true;
@@ -152,6 +157,8 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
             job.Done?.TrySetResult(written);
             lock (_gate)
             {
+                _inFlight = null;
+                CompleteFlushes();
                 if (_jobs.Count != 0) continue;
                 // Publish idle before waking a caller that checks the save status.
                 _worker = null;
@@ -165,7 +172,14 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     private void CompleteFlushes()
     {
         if (_flushes.Count == 0) return;
-        foreach (var waiter in _flushes) waiter.TrySetResult(true);
-        _flushes.Clear();
+        // Jobs leave the queue in order, so the oldest one still waiting or in flight
+        // is the first that a flush can still be waiting for.
+        var oldest = _inFlight ?? (_jobs.Count > 0 ? _jobs.Peek().Seq : long.MaxValue);
+        _flushes.RemoveAll(flush =>
+        {
+            if (flush.Upto >= oldest) return false;
+            flush.Waiter.TrySetResult(true);
+            return true;
+        });
     }
 }

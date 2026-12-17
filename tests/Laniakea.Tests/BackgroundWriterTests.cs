@@ -119,4 +119,27 @@ public sealed class BackgroundWriterTests : IDisposable
         BackgroundWriter.WriteFile(path, "{}");
         Assert.Equal("{}"u8.ToArray(), File.ReadAllBytes(path));
     }
+
+    [Fact]
+    public void A_flush_is_not_held_up_by_writes_queued_after_it()
+    {
+        using var firstStarted = new ManualResetEventSlim();
+        using var releaseFirst = new ManualResetEventSlim();
+        using var releaseLater = new ManualResetEventSlim();
+        var writer = new BackgroundWriter((path, _) =>
+        {
+            if (path == "first") { firstStarted.Set(); releaseFirst.Wait(TimeSpan.FromSeconds(10)); }
+            else releaseLater.Wait(TimeSpan.FromSeconds(10));
+        });
+
+        writer.Queue("first", "1");
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5)));
+        var flush = Task.Run(() => writer.Flush(TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => writer.WaitingFlushes == 1, TimeSpan.FromSeconds(5)));
+        writer.Queue("later", "2"); // a write that keeps the disk busy after the flush started
+        releaseFirst.Set();
+
+        Assert.True(flush.Wait(TimeSpan.FromSeconds(6)) && flush.Result);
+        releaseLater.Set();
+    }
 }

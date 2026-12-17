@@ -26,7 +26,7 @@ public static class Anim
     public static float Toward(string id, float target, float speed = 0f) =>
         Toward(Host.LaniakeaContext.Current, id, target, speed);
 
-    // The same, on an app given explicitly (a control's own app, F11).
+    // The same, on an app given explicitly (a control's own app).
     internal static float Toward(Host.LaniakeaContext app, string id, float target, float speed = 0f)
     {
         if (speed <= 0f) speed = app.AnimationSpeed;

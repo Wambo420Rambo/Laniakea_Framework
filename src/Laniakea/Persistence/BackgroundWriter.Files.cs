@@ -6,7 +6,7 @@ internal sealed partial class BackgroundWriter
     /// <summary>
     /// Writes a unique temporary file, flushes it to the disk, then moves it over
     /// <paramref name="path"/>. The flush comes first so a power loss can't leave
-    /// the rename on disk with an empty or half-written file behind it (F7).
+    /// the rename on disk with an empty or half-written file behind it.
     /// </summary>
     public static void WriteFile(string path, string text) => WriteFile(path, text, null);
 
