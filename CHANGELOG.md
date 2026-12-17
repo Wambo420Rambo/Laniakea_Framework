@@ -25,6 +25,8 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
 - The game and menu agree on the highest wire format both speak. Both speak only format 3 today, so
   nothing changes for 1.4 pairs; a later release can keep talking to this one.
 - `tests/Shared/wire-vectors.txt` holds wire cases that the menu's and the game side's tests both check.
+- The source generator emits one output per generated file, so an edit to one settings class
+  re-emits only that class's file instead of every file.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.

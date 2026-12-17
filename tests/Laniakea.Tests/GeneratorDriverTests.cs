@@ -105,4 +105,70 @@ public class GeneratorDriverTests
         Assert.Equal(2, hints.Count);
         Assert.Equal(2, hints.Distinct().Count());
     }
+
+    private static readonly IncrementalStepRunReason[] Kept = [IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged];
+
+    [Fact]
+    public void An_edit_to_one_settings_class_re_emits_only_its_file()
+    {
+        var first = Tree("public class First { [Toggle] public bool On; }", "First.cs");
+        var compilation = Compile(first,
+            Tree("public class Second { [Slider(0, 1)] public float Value; }", "Second.cs"),
+            Tree("public class Third { [Text] public string Name = \"\"; }", "Third.cs"));
+        var driver = Driver().RunGenerators(compilation, TestContext.Current.CancellationToken);
+
+        var edited = compilation.ReplaceSyntaxTree(first, Tree("public class First { [Toggle] public bool On; [Toggle] public bool Off; }", "First.cs"));
+        var result = driver.RunGenerators(edited, TestContext.Current.CancellationToken).GetRunResult().Results[0];
+
+        var outputs = result.TrackedOutputSteps.SelectMany(step => step.Value).SelectMany(step => step.Outputs).ToList();
+        Assert.Equal(3, outputs.Count);
+        Assert.Single(outputs, output => !Kept.Contains(output.Reason));
+        Assert.Equal(2, outputs.Count(output => Kept.Contains(output.Reason)));
+        Assert.Contains("Off", result.GeneratedSources.Single(source => source.HintName.Contains("First")).SourceText.ToString());
+    }
+
+    [Fact]
+    public void A_partial_settings_class_over_two_files_gets_one_file_that_compiles()
+    {
+        var compilation = Compile(
+            Tree("public partial class S { [Toggle] public bool On; }", "S1.cs"),
+            Tree("public partial class S : IDisposable { [Slider(0, 10)] public int Level; public void Dispose() { } }", "S2.cs"),
+            Tree("public partial class S { public int Plain; }", "S3.cs"));
+        var result = RunAndCompile(compilation);
+        var shape = Assert.Single(result.GeneratedSources, source => source.HintName.StartsWith("LaniakeaShape.S."));
+        var code = shape.SourceText.ToString();
+        Assert.Contains("\"On\"", code);
+        Assert.Contains("\"Level\"", code);
+    }
+
+    [Fact]
+    public void Nested_record_and_nullable_settings_classes_compile_and_an_open_generic_one_is_left_to_reflection()
+    {
+        var compilation = Compile(Tree("""
+            #nullable enable
+            public class Outer
+            {
+                public class Inner { [Toggle] public bool On; [Text] public string? Note; }
+            }
+            public record class Card { [Slider(0, 5)] public int Stars { get; set; } [Text] public string Title { get; set; } = ""; }
+            public class Generic<T> { [Toggle] public bool On; public T? Value; }
+            public class Closed : Generic<int> { }
+            """, "S.cs"));
+        var result = RunAndCompile(compilation);
+        var hints = result.GeneratedSources.Select(source => source.HintName).ToList();
+        Assert.Contains(hints, hint => hint.Contains("Outer_Inner"));
+        Assert.Contains(hints, hint => hint.StartsWith("LaniakeaShape.Card."));
+        Assert.Contains(hints, hint => hint.StartsWith("LaniakeaShape.Closed."));
+        Assert.DoesNotContain(hints, hint => hint.StartsWith("LaniakeaShape.Generic_"));
+    }
+
+    // Runs the generator, checks that its output compiles, and returns its run result.
+    private static GeneratorRunResult RunAndCompile(CSharpCompilation compilation)
+    {
+        var driver = Driver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var problems, TestContext.Current.CancellationToken);
+        Assert.Empty(problems);
+        var errors = output.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+        return driver.GetRunResult().Results[0];
+    }
 }
