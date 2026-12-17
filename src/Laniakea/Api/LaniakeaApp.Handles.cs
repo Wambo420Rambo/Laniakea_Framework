@@ -22,7 +22,7 @@ public sealed partial class LaniakeaApp<TSettings>
         var type = rows[0].Member!.Type;
         if (type != typeof(TValue))
             throw new ArgumentException($"{name} is {TypeNames.WithArticle(TypeNames.Friendly(type))}, not {TypeNames.Friendly(typeof(TValue))}.", nameof(setting));
-        return new Setting<TValue>(rows, OnMenuThread, Setup.Changes, handler => WatchRow(SavedRow(name, rows), handler));
+        return new Setting<TValue>(rows, change => OnMenuThreadLatest(rows[0], change), Setup.Changes, handler => WatchRow(SavedRow(name, rows), handler));
     }
 
     private (string Name, IReadOnlyList<Row> Rows) SelectedRows<TValue>(Expression<Func<TSettings, TValue>> setting)

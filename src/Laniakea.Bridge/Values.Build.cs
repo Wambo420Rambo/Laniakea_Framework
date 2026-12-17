@@ -45,11 +45,7 @@ namespace Laniakea.Bridge
             if (type == typeof(bool)) { if (node is not bool flag) return false; value = flag; return true; }
             if (type.IsEnum)
             {
-                if (node is string name)
-                {
-                    value = Enum.Parse(type, name, true);
-                    return true;
-                }
+                if (node is string name) return TryEnum(type, name, out value);
 
                 if (node is double number) { value = Enum.ToObject(type, (long)number); return true; }
                 return false;
@@ -57,9 +53,7 @@ namespace Laniakea.Bridge
 
             if (type.IsPrimitive || type == typeof(decimal))
             {
-                if (node is not double number) return false;
-                value = Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
-                return true;
+                return node is double number && TryNumber(number, Type.GetTypeCode(type), out value);
             }
 
             if (Size(type) > 0 && node is Dictionary<string, object?> fields)
@@ -124,6 +118,31 @@ namespace Laniakea.Bridge
 
             value = instance;
             return true;
+        }
+
+        // A JSON number as a primitive, rounded like Convert (to even) for integer types; out of range doesn't convert.
+        private static bool TryNumber(double number, TypeCode code, out object? value)
+        {
+            value = null;
+            if (double.IsNaN(number) && code is not (TypeCode.Single or TypeCode.Double)) return false;
+            var whole = Math.Round(number);
+            switch (code)
+            {
+                case TypeCode.Single: value = (float)number; return true;
+                case TypeCode.Double: value = number; return true;
+                case TypeCode.Decimal:
+                    if (number < (double)decimal.MinValue || number > (double)decimal.MaxValue) return false;
+                    value = (decimal)number; return true;
+                case TypeCode.SByte: if (whole < sbyte.MinValue || whole > sbyte.MaxValue) return false; value = (sbyte)whole; return true;
+                case TypeCode.Byte: if (whole < byte.MinValue || whole > byte.MaxValue) return false; value = (byte)whole; return true;
+                case TypeCode.Int16: if (whole < short.MinValue || whole > short.MaxValue) return false; value = (short)whole; return true;
+                case TypeCode.UInt16: if (whole < ushort.MinValue || whole > ushort.MaxValue) return false; value = (ushort)whole; return true;
+                case TypeCode.Int32: if (whole < int.MinValue || whole > int.MaxValue) return false; value = (int)whole; return true;
+                case TypeCode.UInt32: if (whole < uint.MinValue || whole > uint.MaxValue) return false; value = (uint)whole; return true;
+                case TypeCode.Int64: if (whole < -9.2233720368547758E18 || whole >= 9.2233720368547758E18) return false; value = (long)whole; return true;
+                case TypeCode.UInt64: if (whole < 0 || whole >= 1.8446744073709552E19) return false; value = (ulong)whole; return true;
+                default: return false;
+            }
         }
 
         // A small JSON writer and reader: the list format both packages share, with no dependencies.

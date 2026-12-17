@@ -26,6 +26,9 @@
     <!-- The fake menu speaks the same wire format, from the same source. -->
     <Compile Include="..\..\src\Laniakea.Bridge\Wire.cs" Link="Wire\Wire.cs" />
     <Compile Include="..\..\src\Laniakea.Bridge\LineFramer.cs" Link="Wire\LineFramer.cs" />
+    <Compile Include="..\Shared\WireVectors.cs" Link="Wire\WireVectors.cs" />
+    <Compile Include="..\Shared\FakeMenu.cs" Link="Wire\FakeMenu.cs" />
+    <None Include="..\Shared\wire-vectors.txt" Link="wire-vectors.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

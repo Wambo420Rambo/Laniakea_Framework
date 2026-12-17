@@ -5,7 +5,7 @@ namespace Laniakea.Host;
 /// <summary>
 /// One app's start-to-close state machine, apart from what the app does in
 /// each step: Created → Running → Closed (a failed start goes back to
-/// Created). It owns the claims a running app holds (one running menu per
+/// Created). <see cref="LifeTransitions"/> lists every allowed move. It owns the claims a running app holds (one running menu per
 /// process, one copy per title), the queue of work for the menu thread, and
 /// the rule for changes that arrive while the app closes.
 /// <para>Late changes: when the app closes, <see cref="Drain"/> runs the queue
@@ -20,13 +20,12 @@ namespace Laniakea.Host;
 /// </summary>
 internal sealed partial class AppLifecycle(object owner, string title, RuntimeIdentity? identity = null, bool singleInstance = true)
 {
-    private const int Created = 0, Running = 1, Closed = 2, RunningAttached = 3;
 
     private readonly RuntimeIdentity _identity = identity ?? RuntimeIdentity.Default;
 
     private readonly object _queueGate = new();
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _state;
+    private int _state; // a LifeState, as an int for Volatile
     private bool _drained;
     private Mutex? _instance;
     private StartupAttempt? _startup;
@@ -47,13 +46,15 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
     /// <summary>The thread that draws the menu (Laniakea UI's render thread, or the host's with Attach), or null.</summary>
     public Thread? Thread { get; set; }
 
-    public bool IsCreated => Volatile.Read(ref _state) == Created;
+    public LifeState State => (LifeState)Volatile.Read(ref _state);
 
-    public bool IsRunning => Volatile.Read(ref _state) is Running or RunningAttached;
+    public bool IsCreated => State == LifeState.Created;
 
-    public bool IsAttached => Volatile.Read(ref _state) == RunningAttached;
+    public bool IsRunning => State is LifeState.Running or LifeState.RunningAttached;
 
-    public bool IsClosed => Volatile.Read(ref _state) == Closed;
+    public bool IsAttached => State == LifeState.RunningAttached;
+
+    public bool IsClosed => State == LifeState.Closed;
 
     /// <summary>True once the closing app has run its last queued work: later changes apply at once.</summary>
     public bool Drained
@@ -132,7 +133,7 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
         lock (_queueGate)
         {
             if (!IsCreated) return false;
-            Volatile.Write(ref _state, Closed);
+            MoveTo(LifeState.Closed, nameof(TryCloseBeforeStart));
             _drained = true;
             Posted.Clear();
             _deferredStartupEdits.Clear();
@@ -145,12 +146,23 @@ internal sealed partial class AppLifecycle(object owner, string title, RuntimeId
     {
         lock (_queueGate)
         {
+            if (!LifeTransitions.IsAllowed(State, LifeState.Closed, nameof(Close)))
+                throw new InvalidOperationException($"The menu can't close from {State}.");
             Release();
             _startup?.Completion.TrySetResult(false);
             _startup = null;
-            Volatile.Write(ref _state, Closed);
+            MoveTo(LifeState.Closed, nameof(Close));
             _closed.TrySetResult();
         }
+    }
+
+    // Callers hold _queueGate: the check and the write are one step.
+    private void MoveTo(LifeState next, string by)
+    {
+        var current = State;
+        if (!LifeTransitions.IsAllowed(current, next, by))
+            throw new InvalidOperationException($"{by}: the menu can't go from {current} to {next}.");
+        Volatile.Write(ref _state, (int)next);
     }
 
     private void RunQueued(Action<Exception> fault)

@@ -1,0 +1,81 @@
+# Wire-format vectors, read by the menu's tests (.NET 10) and the game side's
+# tests (.NET Framework 4.8). Both ends must split every "wire" line into exactly
+# the "field" lines below it, and join those fields back into the same line
+# unless the case says "split-only".
+#
+# Notation: ⇥ is a real tab, ↵ a real line feed, ␍ a real carriage return;
+# "field:" with nothing after it is an empty field.
+# Everything else, backslashes included, is literal.
+
+case: a bare message
+wire: beat
+field: beat
+
+case: the game's hello with its protocol range
+wire: hello⇥3⇥4242⇥3
+field: hello
+field: 3
+field: 4242
+field: 3
+
+case: a setting with a plain value
+wire: set⇥Aim.Fov⇥90
+field: set
+field: Aim.Fov
+field: 90
+
+case: an empty value is a field
+wire: set⇥Name⇥
+field: set
+field: Name
+field:
+
+case: a tab inside a value
+wire: set⇥Name⇥tab\there
+field: set
+field: Name
+field: tab⇥here
+
+case: line breaks inside a value
+wire: note⇥Info⇥one\ntwo\r\nthree
+field: note
+field: Info
+field: one↵two␍↵three
+
+case: a backslash inside a value
+wire: set⇥Path⇥C:\\Games\\Mod
+field: set
+field: Path
+field: C:\Games\Mod
+
+case: a backslash at the end of a value
+wire: set⇥Path⇥ends\\
+field: set
+field: Path
+field: ends\
+
+case: JSON stays as it is apart from escapes
+wire: set⇥Friends⇥["A",null,""]
+field: set
+field: Friends
+field: ["A",null,""]
+
+case: non-ASCII text
+wire: note⇥Success⇥Gespeichert ✓ 保存
+field: note
+field: Success
+field: Gespeichert ✓ 保存
+
+case: an unknown escape keeps the character
+split-only
+wire: set⇥x⇥a\qb
+field: set
+field: x
+field: aqb
+
+case: a lone backslash at the very end is kept
+split-only
+wire: set⇥x⇥a\
+field: set
+field: x
+field: a\

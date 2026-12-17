@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using Laniakea.Bridge;
 
-namespace Laniakea.Bridge.FrameworkTests;
+namespace Laniakea.Tests.Shared;
 
 /// <summary>
 /// The menu's end of the pipe, as small as the protocol allows: waits for one

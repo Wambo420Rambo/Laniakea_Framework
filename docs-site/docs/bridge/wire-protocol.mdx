@@ -32,10 +32,12 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 - Fields are separated by a **tab**.
 - A backslash escapes tab (`\t`), newline (`\n`), carriage return (`\r`) and
   itself (`\\`).
-- The plugin sends its wire identifier and process ID; the menu checks both
-  before replying with its own identifier. This build accepts only its current
-  format, identified by `3`. The identifier is internal, not a package version
-  or a settings option. On a mismatch, reinstall both parts from the same mod
+- The plugin sends the newest and oldest wire format it speaks and its process
+  ID; the menu checks the ID and answers with the highest format both speak.
+  This build speaks only format `3`, so today both ends must be on `3`; the
+  range lets a later release keep talking to this one. A plugin from before
+  the range sends no oldest format, which counts as its one format. The
+  identifier is internal, not a package version or a settings option. On a mismatch, reinstall both parts from the same mod
   release. Check the connection at runtime with the exact two files you package;
   a successful build alone does not run the handshake.
 - A line longer than 1 MiB drops the connection, and the link connects again.
@@ -48,8 +50,8 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 
 | To | Line | Meaning |
 |---|---|---|
-| → menu | `hello 3 <pid>` | The game's protocol and process id. The menu checks the id against the pipe. |
-| → game | `hello 3` | The menu confirms the matching wire format. |
+| → menu | `hello <newest> <pid> <oldest>` | The formats the game speaks and its process id. The menu checks the id against the pipe. |
+| → game | `hello <format>` | The highest format both speak. If there is none, the menu sends `error` instead. |
 | → game | `set <name> <value>` | One setting. Sent for eligible shared settings after `hello` (subject to the line limit), then for changes. |
 | → game | `ready` | Ends initial sync. The link becomes ready and queues `MenuConnected` for delivery in `Poll`. |
 | → game | `menu open` / `menu closed` | Menu visibility. After initial sync, visibility changes queue `MenuToggled` for delivery in `Poll`. |
@@ -90,7 +92,7 @@ written as `null`; a list nested deeper than 64 levels is not read.
 sequenceDiagram
     participant G as Game (LaniakeaLink)
     participant M as Menu (LaniakeaBridge)
-    G->>M: hello 3 4812
+    G->>M: hello 3 4812 3
     M->>G: hello 3
     M->>G: set Immortal false
     M->>G: set Speed 1
@@ -128,6 +130,14 @@ sequenceDiagram
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
 | Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+
+## Conformance cases
+
+`tests/Shared/wire-vectors.txt` lists wire lines with the fields each must split
+into: escapes, empty fields, line breaks, a trailing backslash, non-ASCII text.
+The menu's tests (.NET 10) and the game side's tests (.NET Framework 4.8) both
+read that file, so a change to the format that only one side picks up fails a
+test. Add a case there when the format changes.
 
 ## See also
 
