@@ -25,17 +25,26 @@ public class VersionTests
             Assert.Contains("<Version>$(LaniakeaVersion)</Version>", File.ReadAllText(Path.Combine(Root(), project)));
     }
 
-    // Package installation commands are canonical in Installation and the README.
-    [Theory]
-    [InlineData("docs-site/docs/getting-started/installation.md")]
-    [InlineData("README.md")]
-    public void Package_commands_name_the_stable_version(string file)
+    [Fact]
+    public void Installation_names_the_stable_package_version()
     {
         var stable = StableVersion();
-        var text = File.ReadAllText(Path.Combine(Root(), file));
+        var text = File.ReadAllText(Path.Combine(Root(), "docs-site/docs/getting-started/installation.md"));
         Assert.Contains($"dotnet new install Laniakea.Templates@{stable}", text);
         Assert.Contains($"dotnet add package Laniakea --version {stable}", text);
         Assert.Contains($"dotnet add package Laniakea.Bridge --version {stable}", text);
+    }
+
+    [Fact]
+    public void Readme_copied_into_release_archives_defers_package_pins_to_the_installation_guide()
+    {
+        var text = File.ReadAllText(Path.Combine(Root(), "README.md"));
+        Assert.Contains("dotnet new install Laniakea.Templates", text);
+        Assert.Contains("dotnet add package Laniakea", text);
+        Assert.Contains("dotnet add package Laniakea.Bridge", text);
+        Assert.DoesNotContain("dotnet new install Laniakea.Templates@", text);
+        Assert.DoesNotMatch(@"dotnet add package Laniakea(?:\.Bridge)? --version\b", text);
+        Assert.Contains("https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation", text);
     }
 
     [Fact]
