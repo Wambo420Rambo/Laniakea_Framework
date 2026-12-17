@@ -33,6 +33,7 @@ internal abstract class SettingsMember
     public abstract bool CanRead { get; }
     public abstract bool CanWrite { get; }
     public abstract bool IsInitOnly { get; }
+    public virtual bool IsVirtualProperty => false;
 
     /// <summary>A public field, or a property with a public getter (what JSON writes).</summary>
     public virtual bool PublicGet => IsPublic;
@@ -73,6 +74,9 @@ internal abstract class SettingsMember
     /// <summary>System.Text.Json metadata for this field or property, made without reflection; null when only reflection can.</summary>
     public virtual System.Text.Json.Serialization.Metadata.JsonPropertyInfo? JsonProperty(System.Text.Json.JsonSerializerOptions options,
         string? jsonName, System.Text.Json.Serialization.JsonIgnoreCondition? ignore, bool write) => null;
+
+    /// <summary>True when this method can be called through a descriptor with an ordinary value.</summary>
+    public virtual bool CanCall => false;
 
     /// <summary>Calls a method with no parameter or one (<paramref name="argument"/>). Exceptions come out unwrapped.</summary>
     public abstract object? Call(object? target, object? argument = null);

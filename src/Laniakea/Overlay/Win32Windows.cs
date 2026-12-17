@@ -84,7 +84,7 @@ internal sealed class Win32Windows : IWindowSource
         area = default;
         minimized = false;
         if (!IsWindow(window)) return false;
-        if (IsIconic(window))
+        if (IsIconic(window) || !IsWindowVisible(window))
         {
             minimized = true;
             return true;

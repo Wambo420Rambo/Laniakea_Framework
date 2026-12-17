@@ -63,8 +63,9 @@ menu.OpenBridge("MyGame");   // the name the plugin connects with
 menu.Run();
 ```
 
-`Target` matters for a game: without it the overlay covers the main monitor
-and your hotkeys also fire while you type in other programs.
+Set `Target` to follow the game window from startup. If you leave it out,
+the menu uses the connected plugin's process to find the game window. Until
+it finds one, the overlay covers the main monitor and hotkeys are global.
 
 ## 2. The plugin project
 

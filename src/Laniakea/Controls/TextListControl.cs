@@ -8,15 +8,39 @@ internal sealed class TextListControl(string placeholder, int maxItems, int maxL
 {
     private const string AddPart = ".add";
 
-    /// <summary>Null entries are dropped: only real names are saved and shown.</summary>
-    public override void Sanitize(ref List<string> value) =>
-        value = value is null ? [] : value.Where(item => item is not null).ToList();
+    /// <summary>Apply the same list and entry limits to loaded and code-set values.</summary>
+    public override void Sanitize(ref List<string> value) => Normalize(ref value);
+
+    private bool Normalize(ref List<string> value)
+    {
+        if (value is null)
+        {
+            value = [];
+            return true;
+        }
+
+        var changed = value.RemoveAll(static item => item is null) != 0;
+        if (value.Count > maxItems)
+        {
+            value.RemoveRange(maxItems, value.Count - maxItems);
+            changed = true;
+        }
+        for (var i = 0; i < value.Count; i++)
+        {
+            var item = value[i];
+            if (item.Length <= maxLength) continue;
+            var end = maxLength;
+            if (char.IsHighSurrogate(item[end - 1]) && char.IsLowSurrogate(item[end])) end--;
+            value[i] = item[..end];
+            changed = true;
+        }
+        return changed;
+    }
 
     /// <inheritdoc/>
     public override void Draw(ControlContext context, ref List<string> value)
     {
-        value ??= [];
-        value.RemoveAll(item => item is null);
+        var changed = Normalize(ref value);
         var theme = context.Theme;
         var style = theme.Dropdown;
         var painter = context.Painter;
@@ -30,12 +54,13 @@ internal sealed class TextListControl(string placeholder, int maxItems, int maxL
         painter.Border(field, open || hovered ? theme.AccentLine : theme.Line, theme.FrameRadius);
         var chevronRight = theme.ItemInset + style.ChevronSize + 2f;
         var text = new Rect(field.X + theme.ItemInset, field.Y, field.W - theme.ItemInset - chevronRight - 4f, field.H);
-        painter.Text(TextStyle.Body, text, _summary.Get(new SummaryKey(value, text.W)), value.Count == 0 ? theme.Ink3 : theme.Ink);
+        if (value.Count == 0) painter.Text(TextStyle.Body, text, "Empty", theme.Ink3);
+        else painter.Literal(TextStyle.Body, text, _summary.Get(new SummaryKey(value, text.W)), theme.Ink);
         var chevron = new Rect(field.Right - chevronRight, field.Center.Y - style.ChevronSize * 0.5f, style.ChevronSize, style.ChevronSize);
         painter.Icon(open ? Icon.ChevronUp : Icon.ChevronDown, chevron, theme.Ink2);
 
-        if (open && DrawList(context, value))
-            context.Changed();
+        if (open) changed |= DrawList(context, value);
+        if (changed) context.Changed();
     }
 
     // The list is edited in place, so the cache key is its content (count and a hash), not the list.
@@ -63,12 +88,22 @@ internal sealed class TextListControl(string placeholder, int maxItems, int maxL
     internal static string Summary(List<string> items, float width)
     {
         if (items.Count == 0) return "Empty";
-        for (var shown = items.Count; shown >= 1; shown--)
+        // ImGui's unwrapped single-line glyph advances add up. Measure each
+        // visible prefix incrementally instead of joining N, N-1, ... strings.
+        var separatorWidth = Painter.MeasureLiteral(TextStyle.Body, ", ").X;
+        var prefixWidth = 0f;
+        var best = 1;
+        for (var i = 0; i < items.Count; i++)
         {
-            var text = string.Join(", ", items.Take(shown)) + (shown < items.Count ? $" +{items.Count - shown}" : "");
-            if (shown == 1 || Painter.Measure(TextStyle.Body, text).X <= width) return text;
+            prefixWidth += (i == 0 ? 0f : separatorWidth) + Painter.MeasureLiteral(TextStyle.Body, items[i] ?? "").X;
+            if (prefixWidth > width) break;
+            var remaining = items.Count - i - 1;
+            var suffixWidth = remaining > 0 ? Painter.MeasureLiteral(TextStyle.Body, $" +{remaining}").X : 0f;
+            if (prefixWidth + suffixWidth <= width) best = i + 1;
         }
-        return items[0] ?? "";
+
+        var summary = string.Join(", ", items.Take(best));
+        return best < items.Count ? summary + $" +{items.Count - best}" : summary;
     }
 
     // One row per entry with a remove button, then "+ Add" (or the box to type into). True if the list changed.
@@ -106,9 +141,8 @@ internal sealed class TextListControl(string placeholder, int maxItems, int maxL
         var (first, count) = PopupList.Window(body, scroll, style.OptionHeight, Math.Max(1, rows));
         popup.Painter.PushClip(body);
 
-        for (var i = 0; i < items.Count; i++)
+        for (var i = first; i < Math.Min(items.Count, first + count); i++)
         {
-            if (i < first || i >= first + count) continue;
             var row = PopupList.Row(body, scroll, style.OptionHeight, 0f, i);
             var cross = new Rect(row.Right - row.H, row.Y, row.H, row.H);
             if (popup.Released(cross, out var crossHovered, ".remove" + i)) remove = i;

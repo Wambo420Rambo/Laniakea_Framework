@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Numerics;
 using Laniakea.Panels;
 
@@ -12,7 +11,7 @@ namespace Laniakea;
 public sealed class PanelList
 {
     private readonly Persistence.SavedValues _values;
-    private readonly ConcurrentDictionary<string, Panel> _panels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Panel> _panels = new(StringComparer.OrdinalIgnoreCase);
     private volatile Panel[] _ordered = [];
 
     private static readonly string[] ReservedNames = ["Watermark", "Notifications"];
@@ -35,21 +34,30 @@ public sealed class PanelList
         var area = size ?? new Vector2(240f, 160f);
         var state = _values.Get("panel." + name, new PanelState(start.X, start.Y, area.X, area.Y));
         var panel = new Panel(name, draw, state);
-        if (!_panels.TryAdd(name, panel))
-            throw new ArgumentException($"There is already a panel called \"{name}\".", nameof(name));
-        lock (_panels) _ordered = [.. _ordered, panel];
+        lock (_panels)
+        {
+            if (!_panels.TryAdd(name, panel))
+                throw new ArgumentException($"There is already a panel called \"{name}\".", nameof(name));
+            _ordered = [.. _ordered, panel];
+        }
         return panel;
     }
 
     /// <summary>Removes a panel. Where it was stays saved, for when it is added again.</summary>
     public void Remove(string name)
     {
-        if (!_panels.TryRemove(name, out var panel)) return;
-        lock (_panels) _ordered = [.. _ordered.Where(other => !ReferenceEquals(other, panel))];
+        lock (_panels)
+        {
+            if (!_panels.Remove(name, out var panel)) return;
+            _ordered = [.. _ordered.Where(other => !ReferenceEquals(other, panel))];
+        }
     }
 
     /// <summary>The panel called <paramref name="name"/>, or null.</summary>
-    public Panel? this[string name] => _panels.GetValueOrDefault(name);
+    public Panel? this[string name]
+    {
+        get { lock (_panels) return _panels.GetValueOrDefault(name); }
+    }
 
     /// <summary>Every panel's name, in the order they were added (later ones draw on top).</summary>
     public IReadOnlyList<string> Names => _ordered.Select(panel => panel.Name).ToList();

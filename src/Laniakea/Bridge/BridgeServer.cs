@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
@@ -33,7 +32,7 @@ internal sealed partial class BridgeServer : IDisposable
     private readonly CancellationTokenSource _stop = new();
     internal sealed class Session(int capacity, int version)
     {
-        public readonly BlockingCollection<string> Outgoing = new(capacity);
+        public readonly BufferedLines Outgoing = new(capacity);
 
         /// <summary>The protocol agreed with this game in the hello.</summary>
         public readonly int Version = version;
@@ -41,7 +40,7 @@ internal sealed partial class BridgeServer : IDisposable
 
     private volatile Session? _session;
     public bool IsCurrent(Session session) => ReferenceEquals(_session, session);
-    internal enum SendResult { Unavailable, Queued, Full }
+    internal enum SendResult { Unavailable, Queued, Full, TooLong }
     private volatile NamedPipeServerStream? _current;
 
     /// <summary>How long <see cref="Dispose"/> waits for the bridge's threads to end.</summary>
@@ -66,9 +65,11 @@ internal sealed partial class BridgeServer : IDisposable
     }
 
     // Always write to the captured peer's queue, never whichever peer has since arrived.
-    public SendResult Send(Session session, string line)
+    public SendResult Send(Session session, string line, out int oversizedBytes)
     {
+        oversizedBytes = 0;
         if (!IsCurrent(session)) return SendResult.Unavailable;
+        if ((oversizedBytes = LineFramer.TooLong(line)) > 0) return SendResult.TooLong;
         try
         {
             if (session.Outgoing.TryAdd(line)) return SendResult.Queued;
@@ -182,7 +183,6 @@ internal sealed partial class BridgeServer : IDisposable
         finally
         {
             _session = null;
-            outgoing.CompleteAdding();
             talking.Cancel();
             server.Dispose(); // A synchronous write can be blocked even after cancellation.
             if (sender.Join(1000)) outgoing.Dispose(); // a Send racing with this sees ObjectDisposed: the game left

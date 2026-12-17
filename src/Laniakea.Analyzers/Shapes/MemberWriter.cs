@@ -67,7 +67,8 @@ internal sealed class MemberWriter(ShapeContext laniakea, StringBuilder accessor
         var visible = Wider(property.GetMethod?.DeclaredAccessibility, property.SetMethod?.DeclaredAccessibility);
         var flags = int.Parse(Flags(visible, property.IsStatic, false))
             | (Public(property, property.GetMethod) ? 8 : 0) | (Public(property, property.SetMethod) && set != "null" ? 16 : 0)
-            | (property.IsRequired ? 32 : 0);
+            | (property.IsRequired ? 32 : 0)
+            | (property.IsVirtual || property.IsOverride || property.IsAbstract ? 128 : 0);
         return $"{Factory}Value<{owner}, {type}>({Literal(property.Name)}, false, {flags}, {attributes}, {get}, {set})";
     }
 
@@ -77,8 +78,7 @@ internal sealed class MemberWriter(ShapeContext laniakea, StringBuilder accessor
         if (method.Parameters.Any(p => !Usable(p.Type)) || (!method.ReturnsVoid && !laniakea.CanName(method.ReturnType))) return Skip;
         string owner = Name(declaring), returns = method.ReturnsVoid ? "void" : Name(method.ReturnType);
         var flags = Flags(method.DeclaredAccessibility, method.IsStatic, false);
-        var callable = method.Parameters.Length <= 1 && method.Parameters.All(p => p.RefKind == RefKind.None) && !method.ReturnType.IsRefLikeType;
-        if (!callable)
+        if (!Names.Callable(method))
         {
             var types = string.Join(", ", method.Parameters.Select(p => $"typeof({Name(p.Type)})"));
             return $"{Factory}Other<{owner}>({Literal(method.Name)}, {flags}, {attributes}, typeof({returns}), new global::System.Type[] {{ {types} }})";

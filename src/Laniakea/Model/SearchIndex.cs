@@ -39,7 +39,7 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
                 if (row.Label.Length > 0) _entries.Add(entry);
                 if (row.Control is not Lists.IListItemSource source) continue;
                 _lists.Add((entry, source));
-                foreach (var item in source.ForSearch(row.Member))
+                foreach (var item in source.ForSearch(row))
                 {
                     var title = item.Title?.Get<string>();
                     _items.Add((item, title));
@@ -56,7 +56,7 @@ internal sealed class SearchIndex(MenuModel model, Host.LaniakeaContext? context
         var i = 0;
         foreach (var (owner, source) in _lists)
         {
-            var items = source.ForSearch(owner.Row!.Member!);
+            var items = source.ForSearch(owner.Row!);
             for (var j = 0; j < items.Count; j++, i++)
                 if (i >= _items.Count || items[j] != _items[i].Item ||
                     items[j].Title?.Get<string>() != _items[i].Title) return true;

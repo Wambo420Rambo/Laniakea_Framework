@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using ImGuiNET;
 using Laniakea.Builtin;
 using Laniakea.Input;
@@ -26,9 +27,7 @@ internal sealed partial class MenuRuntime
     private void SyncListRows()
     {
         _seenListRows.Clear();
-        foreach (var source in _listSources)
-            for (var i = 0; i < source.ItemRows.Count; i++)
-                _seenListRows.Add(source.ItemRows[i]);
+        foreach (var source in _listSources) CollectListRows(source);
 
         var changed = _seenListRows.Count != _listRows.Count;
         if (!changed)
@@ -43,6 +42,14 @@ internal sealed partial class MenuRuntime
         _listRows.Clear();
         foreach (var row in _seenListRows) _listRows.Add(row);
         RebuildTickRows();
+    }
+
+    private void CollectListRows(Lists.IListItemSource source)
+    {
+        var rows = source.ItemRows;
+        for (var i = 0; i < rows.Count; i++)
+            if (_seenListRows.Add(rows[i]) && rows[i].Control is Lists.IListItemSource nested)
+                CollectListRows(nested);
     }
 
     // The static rows, then the current list items' rows: binds and hotkeys work inside lists too.
@@ -74,27 +81,43 @@ internal sealed partial class MenuRuntime
             }
     }
 
+    private readonly HashSet<HotkeyAction> _firedHotkeys = [];
+    private readonly record struct HotkeyAction(object Target, SettingsMember Member, Key Key)
+    {
+        public bool Equals(HotkeyAction other) =>
+            ReferenceEquals(Target, other.Target) && ReferenceEquals(Member, other.Member) && Key == other.Key;
+
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Target), RuntimeHelpers.GetHashCode(Member), Key);
+    }
+
     // A row's hotkey flips its toggle or presses its button, like a click would (a row turned off by EnableIf ignores it).
     private void TickHotkeys()
     {
         foreach (var row in _hotkeyRows)
         {
+            if (_shutdown) break;
             var hotkey = row.Hotkey!;
-            if (!hotkey.Pressed(hotkey.Accepts(hotkey.Key) && SampleShortcut(hotkey.Key), Context.BindsPaused) || !row.Enabled) continue;
+            if (!hotkey.Pressed(hotkey.Accepts(hotkey.Key) && SampleShortcut(hotkey.Key), Context.BindsPaused)) continue;
+            var member = row.Member!;
+            // Separate list positions keep their own edge and UI state, but
+            // the same key activates one underlying setting or method once.
+            if (member.TargetOrNull is not { } target || !row.Enabled ||
+                !_firedHotkeys.Add(new(target, member.Declaration, hotkey.Key))) continue;
 
             if (row.Control is ButtonControl)
             {
-                ButtonControl.Run(row.Label, row.Member, Context, row.Store == Rows.MenuStore);
+                ButtonControl.Run(row.Label, member, Context, row.Store == Rows.MenuStore);
             }
-            else if (row.Member!.Get() is bool on)
+            else if (member.Get() is bool on)
             {
-                row.Member.Set(!on);
+                member.Set(!on);
                 Notice($"{row.Label} {(on ? "off" : "on")}", on ? NoticeKind.Info : NoticeKind.Success);
             }
 
             MarkEdited(row);
             _file.MarkChanged(Environment.TickCount64);
         }
+        _firedHotkeys.Clear();
     }
 
     // A saved row is checked alone. A button, label or separator has no saved value:
@@ -167,6 +190,4 @@ internal sealed partial class MenuRuntime
         _edited.Clear();
     }
 
-    // ImGui would write imgui.ini next to the exe; Laniakea UI keeps no ImGui window state.
-    private static unsafe void DisableIniFile() => ImGuiNET.ImGui.GetIO().NativePtr->IniFilename = null;
 }

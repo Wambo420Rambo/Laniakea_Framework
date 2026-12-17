@@ -24,6 +24,10 @@ public sealed partial class LaniakeaBridge
                 Interlocked.Increment(ref _lostPresses);
                 Interlocked.Increment(ref _totalLost);
                 break;
+            case BridgeServer.SendResult.TooLong:
+                Interlocked.Increment(ref _totalLost);
+                if (WarnOnce("too-long:press")) _hooks.Log.Warn("A bridge button action was too long and was dropped.");
+                break;
             case BridgeServer.SendResult.Unavailable:
                 Interlocked.Increment(ref _totalLost);
                 _hooks.Log.Warn($"Bridge \"{Name}\": the game disconnected before button action \"{name}\" could be sent.");

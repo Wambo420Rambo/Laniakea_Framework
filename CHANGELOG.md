@@ -5,6 +5,22 @@ package. Newest first.
 
 ## Unreleased
 
+### Audit hardening
+
+- Retire the settings writer before a closed menu releases its ownership. Late
+  edits to that closed instance remain local. Preserve the selected on-disk
+  config identity, explicit saved nulls and recover gracefully from invalid JSON.
+- Keep host-owned ImGui state intact, retry initial fonts and finish attached
+  frames safely before releasing textures referenced by their draw data.
+- Reject recursive list schemas with a diagnostic; keep undo snapshots in the
+  control's codec and disambiguate UI/Bridge identities for hidden members.
+- Align generated JSON and callbacks with supported inheritance and attribute
+  visibility; fix callback selection across referenced assemblies.
+- Bound Bridge, file-log and audio backlogs, and keep queued callbacks scoped
+  to their peer. The wire protocol version is unchanged.
+- Verify exact package bytes from isolated feeds, a separate process Bridge
+  round trip and the extracted ZIP; correct package and integration docs.
+
 - Runtime `Translate`, `NotificationCorner`, `Theme` and `Pages` changes wait
   for the final save when they arrive late, like late `Set` calls.
 - Translation callbacks run outside the translation cache lock, and a result

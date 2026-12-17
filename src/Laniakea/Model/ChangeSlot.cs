@@ -1,5 +1,5 @@
-using System.Text.Json;
-using Laniakea.Persistence;
+using System.Collections;
+using System.Text.Json.Nodes;
 
 namespace Laniakea.Model;
 
@@ -13,6 +13,10 @@ internal abstract class ChangeSlot
     public virtual bool TracksObject => false;
 
     internal virtual bool CopyScalar(object root) => false;
+
+    internal virtual ControlSnapshot? OldSnapshot => null;
+    internal virtual ControlSnapshot? CurrentSnapshot => null;
+    internal virtual ListMembership? OldMembership => null;
 
     public static ChangeSlot For(Row row)
     {
@@ -55,43 +59,71 @@ internal abstract class ChangeSlot
     private sealed class JsonSlot : ChangeSlot
     {
         private readonly Row _row;
-        private string _json;
+        private ControlSnapshot _current;
         private object? _copy;
+        private ControlSnapshot? _oldSnapshot;
+        private ListMembership? _membership;
+        private ListMembership? _oldMembership;
 
         public override bool TracksObject => true;
+        internal override ControlSnapshot? OldSnapshot => _oldSnapshot;
+        internal override ControlSnapshot CurrentSnapshot => _current;
+        internal override ListMembership? OldMembership => _oldMembership;
 
         public JsonSlot(Row row)
         {
             _row = row;
-            _json = Json();
-            _copy = Copy(_json);
+            var node = _row.Control.Save(_row.Member!);
+            var live = _row.Member!.Get();
+            _current = Remember(node, Encode(node, live));
+            if (row.Control is Lists.IListItemSource) _membership = new ListMembership((IList?)live);
         }
 
         // The JSON is made every check; the copy only when it changed (it is the slow part).
         public override bool Refresh(out object? before, out object? now)
         {
-            var json = Json();
+            var node = _row.Control.Save(_row.Member!);
             before = _copy;
             now = _row.Member!.Get();
-            if (json == _json) return false;
-            (_json, _copy) = (json, Copy(json));
+            var json = Encode(node, now);
+            var structuralEdit = TrackMembership(now);
+            if (json == _current.Json && !structuralEdit) return false;
+            // Keep the serialized form even if a Changed handler edits the
+            // detached OldValue. The same snapshot also identifies late changes.
+            _oldSnapshot = _current;
+            _current = Remember(node, json);
             return true;
         }
 
-        private string Json() => _row.Control.Save(_row.Member!)?.ToJsonString() ?? "null";
-
-        private object? Copy(string json)
+        private bool TrackMembership(object? live)
         {
-            var member = _row.Member!;
-            if (member.Get() is null) return null;
-            try
-            {
-                return ValueJson.Read(json, member.Type);
-            }
-            catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException)
-            {
-                return null;
-            }
+            _oldMembership = null;
+            if (_membership is not { } previous || previous.Matches((IList?)live)) return false;
+            var current = (IList?)live;
+            _membership = new ListMembership(current);
+            // Whole-list replacements follow the normal JSON history. A
+            // membership edit must keep the original item instances alive
+            // so earlier item edits still undo against the right objects.
+            if (!previous.IsSameListOrNull(current)) return false;
+            _oldMembership = previous;
+            return true;
+        }
+
+        private static string? Encode(JsonNode? node, object? live) =>
+            live is null ? null : node?.ToJsonString() ?? "null";
+
+        private ControlSnapshot Remember(JsonNode? node, string? json)
+        {
+            _copy = null;
+            var canRestore = json is null || (node is not null && _row.Control.TryCopySaved(node, out _copy));
+            return new ControlSnapshot(json, canRestore);
         }
     }
+}
+
+internal sealed record ControlSnapshot(string? Json, bool CanRestore)
+{
+    internal object? DetachedValue(Control control) =>
+        CanRestore && Json is not null && JsonNode.Parse(Json) is { } node &&
+        control.TryCopySaved(node, out var value) ? value : null;
 }

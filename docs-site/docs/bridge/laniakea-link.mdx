@@ -101,6 +101,10 @@ rounding them through `double`.
 | `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu; at most 5 a second, the rest are only logged. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
 | `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end. Safe to call twice and from a callback running in `Poll`. |
 
+**Unreleased:** Pending `Publish` calls for the same name coalesce to the
+latest sample. `Publish` is for live state, not for individual events that
+must all be delivered.
+
 ## Properties
 
 | Member | Type | Meaning |

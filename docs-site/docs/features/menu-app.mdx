@@ -160,7 +160,8 @@ and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
 **Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
 `Pages` also wait for the final save. While the menu runs, they are queued
-between frames.
+between frames. A `Set` after the old menu retires can change its in-memory
+settings but does not write its settings file.
 
 `Start` (and `Attach`) read the settings file **after** your constructor runs,
 so a `Set` made before `Start` can be overwritten by a saved value. For values
@@ -233,9 +234,9 @@ behind is dimmed. Both are safe from any thread.
 
 ## `ILaniakeaApp` and `ILaniakeaAware`
 
-A `[Button]` method or a property of the settings class can't name
-`LaniakeaApp<Settings>` without a loop in its own type. Implement `ILaniakeaAware`
-and keep the `ILaniakeaApp` it gets: the same app without its settings type.
+If your settings object needs to call menu commands, implement `ILaniakeaAware`
+and keep the `ILaniakeaApp` passed to it. This exposes the same app without a
+dependency on a particular `LaniakeaApp<TSettings>`.
 
 ```csharp
 public sealed class Settings : ILaniakeaAware

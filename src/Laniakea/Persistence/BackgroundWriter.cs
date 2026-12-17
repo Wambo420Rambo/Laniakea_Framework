@@ -8,11 +8,10 @@ namespace Laniakea.Persistence;
 /// temporary file first and is then moved over the real one, so a crash
 /// mid-write never leaves half a file.
 /// </summary>
-internal sealed partial class BackgroundWriter(Action<string, string>? write = null)
+internal sealed partial class BackgroundWriter(Action<string, string>? write = null, Action? beforeMove = null)
 {
     private sealed record Job(long Seq, string Path, string Text, TaskCompletionSource<bool>? Done);
 
-    private readonly Action<string, string> _write = write ?? WriteFile;
     private readonly object _gate = new();
     private readonly Queue<Job> _jobs = new();
     // Each Flush waits for the jobs queued before it (by sequence number), not for an empty queue.
@@ -33,6 +32,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     {
         lock (_gate)
         {
+            if (_retired) return;
             // Only the newest background text for a path waits. A synchronous
             // Write keeps its job, so its caller still learns how it went.
             DropQueued(path);
@@ -44,7 +44,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
     /// <summary>
     /// Queues a write, then waits until it has happened. False when the write
     /// failed or took longer than <paramref name="timeout"/>; a timed-out job
-    /// stays queued and is still written once the disk comes back.
+    /// stays queued until the disk comes back or the owner retires the writer.
     /// </summary>
     internal bool Write(string path, string text, TimeSpan timeout) => Write(path, text, timeout, out _);
 
@@ -54,6 +54,11 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
         completion = done.Task;
         lock (_gate)
         {
+            if (_retired)
+            {
+                done.SetResult(false);
+                return false;
+            }
             _jobs.Enqueue(new Job(++_seq, path, text, done));
             EnsureWorker();
         }
@@ -143,8 +148,17 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
             var written = true;
             try
             {
-                _write(job.Path, job.Text);
-                _problem = null;
+                if (_retired) written = false;
+                else
+                {
+                    if (write is null) WriteFile(job.Path, job.Text, beforeMove, MoveWhileOwned);
+                    else write(job.Path, job.Text); // test-supplied writer
+                    _problem = null;
+                }
+            }
+            catch (OperationCanceledException) when (_retired)
+            {
+                written = false;
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {

@@ -3,10 +3,13 @@ namespace Laniakea.Rendering;
 internal static partial class Textures
 {
     /// <summary>Called once by the host, before the first frame.</summary>
-    public static void Attach(ILaniakeaBackend backend)
+    public static void Attach(ILaniakeaBackend backend, bool trackFrameUse = false)
     {
         ReleaseAll();
-        S.Backend = backend;
+        var s = S;
+        s.Backend = backend;
+        s.AcceptsReads = true;
+        s.TrackFrameUse = trackFrameUse;
     }
 
     /// <summary>
@@ -32,9 +35,12 @@ internal static partial class Textures
         // Detach before invoking the host, so failure or reentrancy cannot
         // leave stale handles registered for a later shutdown or attach retry.
         s.ToRemove.Clear();
+        s.Evictable.Clear();
         s.Loaded.Clear();
         s.CachedBytes = s.Access = s.PreviousFrame = 0;
         s.Backend = null;
+        s.TrackFrameUse = false;
+        s.LastFrameUsed = null;
 
         if (backend is null || handles is null) return;
         List<Exception>? failures = null;

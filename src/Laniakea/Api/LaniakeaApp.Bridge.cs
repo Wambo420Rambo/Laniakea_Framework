@@ -42,9 +42,11 @@ public sealed partial class LaniakeaApp<TSettings>
         ObjectDisposedException.ThrowIf(_closing, this);
         if (_bridge is not null) throw new InvalidOperationException($"This menu already has a bridge (\"{_bridge.Name}\").");
         var game = new GameSettings(Setup, () => _file.MarkChanged(Environment.TickCount64));
+        if (game.NotSharedCount > 0)
+            Log.Warn($"Bridge \"{name}\": {game.NotSharedCount} settings have ambiguous or invalid wire names and are not shared.");
         var bridge = new LaniakeaBridge(name, new BridgeHooks(
             _life.Post,
-            game.All,
+            game.SlotsFrom,
             () => Visible,
             processId => _runtime?.FollowProcess(processId),
             () =>
@@ -59,8 +61,8 @@ public sealed partial class LaniakeaApp<TSettings>
         Setup.Context.Bridge = bridge;
         Changed += change =>
         {
-            if (GameSettings.Includes(change.Row) && change.Name == change.Row!.Member!.Name)
-                bridge.SettingChanged(change.Name, change.NewValue);
+            if (game.NameFor(change) is { } wireName)
+                bridge.SettingChanged(wireName, change.NewValue);
         };
         ButtonPressed += press =>
         {

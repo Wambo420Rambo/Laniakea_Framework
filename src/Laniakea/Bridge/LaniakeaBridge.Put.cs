@@ -18,38 +18,55 @@ public sealed partial class LaniakeaBridge
 
     // Names with a "put" waiting for the menu thread, and the newest value asked for each.
     private readonly Dictionary<(BridgeServer.Session Session, string Name), string> _puts = new();
+    private const int PendingChangeByteLimit = 4 * 1024 * 1024;
+    private long _putBytes;
 
     // Pipe thread: the game asked for a change. Applied (or refused) between frames.
     // A game that sets a value every frame faster than the menu draws queues one
     // piece of work per name, not per line: the newest value wins, as with Publish.
     private void Put(BridgeServer.Session session, string name, string text)
     {
+        if (!LineFramer.ValidName(name)) return;
         var key = (session, name);
         lock (_puts)
         {
-            if (_puts.ContainsKey(key))
-            {
-                _puts[key] = text; // already queued: it will apply this value
-                return;
-            }
-
-            if (_puts.Count >= MaxTracked)
+            var waiting = _puts.TryGetValue(key, out var previous);
+            var bytes = LineFramer.RetainedBytes(text) + (waiting
+                ? -LineFramer.RetainedBytes(previous!) : LineFramer.RetainedBytes(name));
+            if ((!waiting && _puts.Count >= MaxTracked) || _putBytes + bytes > PendingChangeByteLimit)
             {
                 if (WarnOnce("cap:puts"))
-                    _hooks.Log.Warn($"Bridge \"{Name}\": over {MaxTracked} different settings asked for at once; the others are ignored.");
+                    _hooks.Log.Warn($"Bridge \"{Name}\": the pending change limit was reached; extra data is ignored.");
                 return;
             }
 
             _puts[key] = text;
+            _putBytes += bytes;
+            if (waiting) return;
         }
 
         _hooks.Post(() =>
         {
             string latest;
             lock (_puts)
+            {
                 if (!_puts.Remove(key, out latest!)) return;
+                _putBytes -= LineFramer.RetainedBytes(name) + LineFramer.RetainedBytes(latest);
+            }
             if (_server.IsCurrent(session)) Apply(name, latest);
         });
+    }
+
+    private void ReleasePuts(BridgeServer.Session session)
+    {
+        lock (_puts)
+        {
+            foreach (var key in _puts.Keys.Where(key => ReferenceEquals(key.Session, session)).ToArray())
+            {
+                _putBytes -= LineFramer.RetainedBytes(key.Name) + LineFramer.RetainedBytes(_puts[key]);
+                _puts.Remove(key);
+            }
+        }
     }
 
     // Menu thread.

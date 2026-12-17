@@ -90,7 +90,7 @@ internal static class ShareCode
                 json.Write(buffer, 0, read);
             }
 
-            if (JsonNode.Parse(json.ToArray()) is not JsonObject parsed) return "That code is damaged.";
+            if (JsonNode.Parse(json.ToArray(), documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject parsed) return "That code is damaged.";
             settings = parsed;
             return null;
         }

@@ -19,4 +19,5 @@ public sealed class BridgeSettings
     [Section("Values")]
     [Slider(0, 1_000_000_000, Label = "Value")] public int Value;
     [Toggle] public bool On;
+    [Text(MaxLength = 8192)] public string SlowReaderText = "";
 }

@@ -41,12 +41,12 @@ internal sealed partial class SoundPlayer
             var clip = Load(path);
             if (clip is null || gain <= 0f || _work is null) return;
             Output.Start(clip.Samples, clip.Channels, clip.Rate, Math.Min(gain, 1f)); // the mixer applies the gain: no copy of the clip
-        });
+        }, path.Length);
     }
 
-    public void Preload(string path) => Post(() => Load(path));
+    public void Preload(string path) => Post(() => Load(path), path.Length);
 
-    public void StopAll() => Post(() => Output.StopAll());
+    public void StopAll() => Post(() => Output.StopAll(), essential: true);
 
     /// <summary>Total samples of the decoded sounds kept (for tests).</summary>
     internal long Cached => Interlocked.Read(ref _cached);
@@ -74,6 +74,7 @@ internal sealed partial class SoundPlayer
             or ArgumentException or NotSupportedException or InvalidOperationException)
         {
             Failed($"Couldn't play {Path.GetFileName(path)}: {error.Message}");
+            if (_failed.Count >= 1024) _failed.Clear();
             _failed[path] = stamp;
             return null;
         }

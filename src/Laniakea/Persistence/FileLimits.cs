@@ -26,19 +26,39 @@ internal static class FileLimits
     /// <exception cref="IOException">It is larger than <paramref name="maxBytes"/> (or can't be read).</exception>
     public static string ReadText(string path, long maxBytes, string what)
     {
-        var length = new FileInfo(path).Length;
-        if (length > maxBytes)
-            throw new IOException($"{Path.GetFileName(path)} is {length / 1024} KB, more than the {maxBytes / 1024} KB a {what} may be");
-        return File.ReadAllText(path);
+        using var stream = OpenBounded(path, maxBytes, what);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     /// <summary>The file's bytes.</summary>
     /// <exception cref="IOException">It is larger than <paramref name="maxBytes"/> (or can't be read).</exception>
     public static byte[] ReadBytes(string path, long maxBytes, string what)
     {
-        var length = new FileInfo(path).Length;
-        if (length > maxBytes)
-            throw new IOException($"{Path.GetFileName(path)} is {length / 1024} KB, more than the {maxBytes / 1024} KB a {what} may be");
-        return File.ReadAllBytes(path);
+        using var stream = OpenBounded(path, Math.Min(maxBytes, Array.MaxLength), what);
+        var bytes = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(bytes);
+        if (stream.ReadByte() != -1)
+            throw new IOException($"{Path.GetFileName(path)} changed size while reading the {what}");
+        return bytes;
+    }
+
+    private static FileStream OpenBounded(string path, long maxBytes, string what)
+    {
+        // Check the open file, not a path that could have been replaced before
+        // the read. The Windows share mode also excludes writers during the read.
+        var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            var length = stream.Length;
+            if (length > maxBytes)
+                throw new IOException($"{Path.GetFileName(path)} is {length / 1024} KB, more than the {maxBytes / 1024} KB a {what} may be");
+            return stream;
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
     }
 }

@@ -16,6 +16,14 @@ internal sealed class LineFramer
 {
     /// <summary>The longest line either side accepts: 1 MB, the same as a share code's JSON.</summary>
     public const int MaxLineBytes = 1 << 20;
+    public const int MaxNameChars = 512;
+
+    // Conservative retained UTF-16 length plus allowance for per-entry bookkeeping.
+    public static long RetainedBytes(string text) => 64L + text.Length * 2L;
+    public static bool ValidName(string? name) => name is not null && name.Length <= MaxNameChars && !string.IsNullOrWhiteSpace(name);
+
+    public static string Preview(string text, int limit = 160) =>
+        text.Length <= limit ? text : text.Substring(0, limit - 3) + "...";
 
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
     private readonly int _max;

@@ -1,8 +1,41 @@
 namespace Laniakea.Persistence;
 
-// The write itself: a temporary file, flushed to the disk, then moved over the real one.
+// Publication and retirement: flush a temporary file, then replace the destination while it is still owned.
 internal sealed partial class BackgroundWriter
 {
+    private readonly object _publishGate = new();
+    private volatile bool _retired;
+    private long _lastPublished; // covered by _publishGate, set only after rename succeeds
+
+    /// <summary>
+    /// Ends this app's write ownership without waiting for a stalled file
+    /// preparation. A rename already committing settles before this returns;
+    /// otherwise an incomplete old write cannot replace a successor's data.
+    /// </summary>
+    internal bool Retire()
+    {
+        lock (_publishGate)
+        lock (_gate)
+        {
+            var abandoned = _jobs.Count > 0 || _inFlight is { } sequence && sequence > _lastPublished;
+            _retired = true;
+            while (_jobs.TryDequeue(out var job)) job.Done?.TrySetResult(false);
+            CompleteFlushes();
+            return abandoned;
+        }
+    }
+
+    private void MoveWhileOwned(string temporary, string path, bool overwrite)
+    {
+        lock (_publishGate)
+        {
+            if (_retired) throw new OperationCanceledException("The settings writer has retired.");
+            File.Move(temporary, path, overwrite);
+            // This worker owns the in-flight slot until it leaves the write.
+            _lastPublished = _inFlight.GetValueOrDefault();
+        }
+    }
+
     /// <summary>
     /// Writes a unique temporary file, flushes it to the disk, then moves it over
     /// <paramref name="path"/>. The flush comes first so a power loss can't leave
@@ -12,15 +45,25 @@ internal sealed partial class BackgroundWriter
 
     /// <param name="beforeMove">The test seam: runs between the flush and the rename (a crash there must leave the old file).</param>
     internal static void WriteFile(string path, string text, Action? beforeMove) =>
-        WriteFile(path, System.Text.Encoding.UTF8.GetBytes(text), overwrite: true, beforeMove);
+        WriteFile(path, text, beforeMove, null);
+
+    private static void WriteFile(string path, string text, Action? beforeMove, Action<string, string, bool>? publish) =>
+        PublishFile(path, System.Text.Encoding.UTF8.GetBytes(text), null, overwrite: true, beforeMove, publish);
 
     internal static void WriteFile(string path, ReadOnlySpan<byte> bytes, bool overwrite, Action? beforeMove = null) =>
         PublishFile(path, bytes, null, overwrite, beforeMove);
 
+    internal static void WriteFile(string path, string text, bool overwrite) =>
+        WriteFile(path, System.Text.Encoding.UTF8.GetBytes(text), overwrite);
+
+    internal static void ReplaceFile(string path, string text) =>
+        WriteFile(path, text, null, static (temporary, target, _) => File.Replace(temporary, target, null));
+
     internal static void CopyFile(string path, Stream source, bool overwrite, Action? beforeMove = null) =>
         PublishFile(path, default, source, overwrite, beforeMove);
 
-    private static void PublishFile(string path, ReadOnlySpan<byte> bytes, Stream? source, bool overwrite, Action? beforeMove)
+    private static void PublishFile(string path, ReadOnlySpan<byte> bytes, Stream? source, bool overwrite, Action? beforeMove,
+        Action<string, string, bool>? publish = null)
     {
         var temporary = TemporaryPath(path);
         try
@@ -35,7 +78,8 @@ internal sealed partial class BackgroundWriter
             }
 
             beforeMove?.Invoke();
-            File.Move(temporary, path, overwrite);
+            if (publish is null) File.Move(temporary, path, overwrite);
+            else publish(temporary, path, overwrite);
         }
         finally
         {

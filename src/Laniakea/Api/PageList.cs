@@ -10,8 +10,11 @@ public sealed class PageList
 {
     private readonly Model.MenuModel _model;
     private readonly Action<Action> _onMenuThread;
-    private readonly HashSet<string> _adding = new(StringComparer.OrdinalIgnoreCase); // queued, not yet on the menu
-    private readonly Dictionary<string, int> _removing = new(StringComparer.OrdinalIgnoreCase); // queued removals per name
+    private readonly object _gate = new();
+    private readonly Queue<Edit> _pending = new();
+    private readonly Dictionary<string, (bool Exists, int Count)> _projected = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record Edit(string Name, Model.Page? Page, int Index = 0);
 
     internal PageList(Model.MenuModel model, Action<Action> onMenuThread)
     {
@@ -52,50 +55,60 @@ public sealed class PageList
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(draw);
-        // Two quick Adds of one name from different threads must not both pass:
-        // the check also sees the pages that are queued but not added yet.
-        lock (_adding)
-        {
-            // A page whose removal is already queued (Remove then Add, in that order) counts as gone.
-            var onMenu = _model.Pages.Any(page => page.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
-                && (page.Custom is null || !_removing.ContainsKey(name)));
-            if (_adding.Contains(name) || onMenu)
-                throw new ArgumentException($"There is already a page called \"{name}\".", nameof(name));
-            _adding.Add(name);
-        }
-
         var page = new Model.Page(name, group, icon, []) { Custom = draw, IconName = iconName };
-        _onMenuThread(() =>
+        lock (_gate)
         {
-            try
-            {
-                _model.AddPage(page, index);
-            }
-            finally
-            {
-                lock (_adding) _adding.Remove(name);
-            }
-        });
+            if (_projected.TryGetValue(name, out var projected) ? projected.Exists : Find(name) is not null)
+                throw new ArgumentException($"There is already a page called \"{name}\".", nameof(name));
+            Enqueue(new Edit(name, page, index));
+        }
+        // May run inline and take the lifecycle LateGate. Do not hold our gate.
+        _onMenuThread(ApplyNext);
     }
 
     /// <summary>Removes a page made with <see cref="Add"/>. Pages from attributes stay.</summary>
     public void Remove(string name)
     {
-        lock (_adding) _removing[name] = _removing.GetValueOrDefault(name) + 1;
-        _onMenuThread(() =>
+        ArgumentNullException.ThrowIfNull(name);
+        lock (_gate)
         {
-            lock (_adding)
+            if (!(_projected.TryGetValue(name, out var projected) ? projected.Exists : Find(name)?.Custom is not null))
+                return;
+            Enqueue(new Edit(name, null));
+        }
+        _onMenuThread(ApplyNext);
+    }
+
+    private Model.Page? Find(string name) =>
+        _model.Pages.FirstOrDefault(page => page.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    // Projected presence and FIFO order change in the same critical section.
+    private void Enqueue(Edit edit)
+    {
+        var count = _projected.GetValueOrDefault(edit.Name).Count;
+        _pending.Enqueue(edit);
+        _projected[edit.Name] = (edit.Page is not null, count + 1);
+    }
+
+    // One edit per dispatch: preserve ordering with other menu work and
+    // allow the frame's callback budget to apply between these edits too.
+    private void ApplyNext()
+    {
+        lock (_gate)
+        {
+            if (!_pending.TryDequeue(out var edit)) return;
+            try
             {
-                try
-                {
-                    _model.RemovePage(name);
-                }
-                finally
-                {
-                    if (--_removing[name] == 0) _removing.Remove(name);
-                }
+                if (edit.Page is { } page) _model.AddPage(page, edit.Index);
+                else _model.RemovePage(edit.Name);
             }
-        });
+            finally
+            {
+                var (exists, count) = _projected[edit.Name];
+                if (count == 1) _projected.Remove(edit.Name);
+                else _projected[edit.Name] = (exists, count - 1);
+            }
+        }
     }
 
     /// <summary>The names of every page, in sidebar order.</summary>

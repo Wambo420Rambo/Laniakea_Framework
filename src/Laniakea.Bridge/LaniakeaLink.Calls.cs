@@ -73,7 +73,7 @@ public sealed partial class LaniakeaLink
     public void Set(string name, object? value)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
-        if (_readySession is not { } session) return;
+        if (_readySession is not { } session || !CheckName(name, "Set")) return;
         Send(session, Wire.Line(Wire.Put, name, Values.Format(value)), "Set", name);
     }
 
@@ -83,7 +83,8 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public void Publish(string name, object? value)
     {
-        if (_readySession is { } session) Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "Publish", name);
+        if (_readySession is { } session && CheckName(name, "Publish"))
+            Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "Publish", name, name);
     }
 
     /// <summary>Shows a notification in the menu. Dropped while not connected, and when the text is over 1 MB.</summary>
@@ -92,9 +93,16 @@ public sealed partial class LaniakeaLink
         if (_readySession is { } session) Send(session, Wire.Line(Wire.Note, kind.ToString(), text), "Note", null);
     }
 
+    private bool CheckName(string name, string call)
+    {
+        if (LineFramer.ValidName(name)) return true;
+        Warn("invalid-name:" + call, call + ": a bridge setting name is empty or too long.");
+        return false;
+    }
+
     // One line for the menu, unless it is longer than the menu takes. The warning's
     // texts are built only when there is something to warn about.
-    private void Send(Session session, string line, string call, string? name)
+    private void Send(Session session, string line, string call, string? name, string? latestKey = null)
     {
         if (LineFramer.TooLong(line) is var bytes and > 0)
         {
@@ -105,7 +113,7 @@ public sealed partial class LaniakeaLink
 
         lock (_gate)
         {
-            if (!ReferenceEquals(_readySession, session) || session.Outgoing.TryAdd(line)) return;
+            if (!ReferenceEquals(_readySession, session) || session.Outgoing.TryAdd(line, latestKey)) return;
         }
 
         QueueFull();

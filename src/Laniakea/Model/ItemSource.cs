@@ -13,8 +13,8 @@ internal static class ItemSource
         var field = Shapes.Find(type, name, m => m.Kind == MemberKind.Field);
         if (field is not null && wanted.IsAssignableFrom(field.ValueType))
             return () => (IEnumerable<string>?)field.GetValue(field.IsStatic ? null : owner) ?? [];
-        var method = Shapes.Find(type, name, m => m.Kind == MemberKind.Method && m.Parameters.Count == 0);
-        if (method is not null && wanted.IsAssignableFrom(method.ValueType))
+        var method = Shapes.Find(type, name, m => m.CanCall && m.Parameters.Count == 0 && wanted.IsAssignableFrom(m.ValueType));
+        if (method is not null)
             return () => (IEnumerable<string>?)method.Call(method.IsStatic ? null : owner) ?? [];
         throw new NotSupportedException(
             $"ItemsFrom = \"{name}\", but {type.Name} has no property, field or method {name} that gives strings (IEnumerable<string>)");

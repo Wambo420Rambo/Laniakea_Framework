@@ -35,6 +35,7 @@ internal sealed partial class MenuRuntime
     private readonly TextCache<(int, int, int, int)> _watermarkText = new(Watermark.Details);
     private readonly FrameTimer _times = new();
     private readonly Panels.PanelHost _panels;
+    private readonly Func<bool> _drawingStopped;
     private bool _editedUnknown;
     private bool _editedValues;
     private bool _wasVisible;
@@ -68,6 +69,7 @@ internal sealed partial class MenuRuntime
         };
         Menu = new MenuWindow(setup.Model, options, _interaction, file, _skin, () => backend.DpiScale);
         _panels = new Panels.PanelHost(file.Panels, file.Values, _skin, _interaction, _pages);
+        _drawingStopped = () => _shutdown;
         _wasVisible = Menu.Visible;
         _menuKey = new KeyWatcher(options.MenuKey);
         _panicKey = new KeyWatcher(options.PanicKey);

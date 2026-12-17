@@ -28,7 +28,7 @@ internal sealed class RowView(Interaction interaction)
         var enabled = model.Enabled;
         var labelPainter = enabled ? p : p.Faded(ControlContext.DisabledOpacity);
         var slot = row;
-        if (!model.Control.Wide)
+        if (!model.Control.LayoutWide(model.Label))
         {
             slot = ControlSlot(row);
             DrawLabel(labelPainter, new Rect(row.X, row.Y, slot.X - LabelGap - row.X, t.RowHeight), model, visible);

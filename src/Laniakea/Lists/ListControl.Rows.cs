@@ -5,11 +5,11 @@ namespace Laniakea.Lists;
 // Drawing one item's own rows with the normal row renderer.
 internal sealed partial class ListControl<T>
 {
-    IReadOnlyList<ListEntry> IListItemSource.ForSearch(Model.MemberBinding member)
+    IReadOnlyList<ListEntry> IListItemSource.ForSearch(Model.Row owner)
     {
-        var items = member.Get<List<T>>();
+        var items = owner.Member!.Get<List<T>>();
         // A search must not repair or mutate the user's collection.
-        if (!TrySyncForSearch(items)) return [];
+        if (!TrySyncForSearch(items, owner.Id)) return [];
         return _entries;
     }
 
@@ -30,7 +30,7 @@ internal sealed partial class ListControl<T>
             {
                 if (!row.Visible) continue;
                 if (row == target) offset = y;
-                y += row.Control.Height(theme) + theme.RowGap;
+                y += row.Control.LayoutHeight(theme, row.Label) + theme.RowGap;
             }
             y += 4f;
         }
@@ -51,7 +51,7 @@ internal sealed partial class ListControl<T>
         {
             var row = entry.Rows[k];
             if (!row.Visible) continue;
-            var height = row.Control.Height(theme);
+            var height = row.Control.LayoutHeight(theme, row.Label);
             var area = new Rect(bounds.X + theme.ListIndent, y, bounds.W - theme.ListIndent, height);
             if (row == _highlight && Environment.TickCount64 < _until)
                 context.Painter.Fill(area, Painter.WithAlpha(theme.Accent, 0.18f), theme.FrameRadius);

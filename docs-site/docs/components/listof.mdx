@@ -73,11 +73,17 @@ public sealed class Waypoint
 - Read an item like any list: `settings.Points[0].X`; the editor changes the
   same objects.
 - Attribute-only: there is no code-page version.
+- **Unreleased:** Reusing the same item instance in two positions shares its
+  editable data, but each position has its own row state. Use distinct items
+  if you rely on one `OnChange` or `Changed` notification per object, or on
+  exact undo/redo when a callback also changes other settings.
 
 ## Errors at start-up
 
 - An item class without a parameterless constructor: "needs an item class with a parameterless constructor, but … has none".
 - A member that is not a `List<T>` of the item class.
+- **Unreleased:** A recursive editable list schema, or more than 16 nested
+  editable list levels, is rejected during `Create`.
 
 ## See also
 

@@ -26,11 +26,27 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// <summary>Cap on the distinct names the menu tracks from one game, mirroring the game side's <c>MaxQueuedCallbacks</c>.</summary>
     internal const int MaxTracked = 10_000;
 
-    // Warn (or track) once per key, but never past the cap: a game sending endless distinct names can't grow memory forever.
-    private bool WarnOnce(string key) => _warned.Count < MaxTracked && _warned.TryAdd(key, true);
+    private const int WarningByteLimit = 2 * 1024 * 1024;
+    private const int PublishedByteLimit = 8 * 1024 * 1024;
+    private readonly object _warningGate = new();
+    private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
+    private long _warnedBytes;
+    private long _publishedBytes; // pipe reader only
+    private bool _saidPublishLimit;
+
+    private bool WarnOnce(string key)
+    {
+        key = LineFramer.Preview(key, LineFramer.MaxNameChars + 64);
+        var bytes = LineFramer.RetainedBytes(key);
+        lock (_warningGate)
+        {
+            if (_warned.Count >= MaxTracked || _warnedBytes + bytes > WarningByteLimit || !_warned.Add(key)) return false;
+            _warnedBytes += bytes;
+            return true;
+        }
+    }
 
     private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, bool> _warned = new(StringComparer.Ordinal);
     private long _connectedAt;
     private readonly BridgeServer _server;
     private readonly BridgeHooks _hooks;
@@ -117,7 +133,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     public string? Value(string name)
     {
         if (_values.TryGetValue(name, out var value)) return value;
-        if (Connected && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
+        if (Connected && LineFramer.ValidName(name) && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
             _hooks.Log.Warn($"Bridge \"{Name}\": Value(\"{name}\"): the game hasn't published a value with that name.{Names.Hint(name, _values.Keys)}");
         return null;
     }
@@ -141,9 +157,11 @@ public sealed partial class LaniakeaBridge : IDisposable
         return _session is { } session && Send(session, line) == BridgeServer.SendResult.Queued;
     }
 
-    private BridgeServer.SendResult Send(BridgeServer.Session session, string line)
+    private BridgeServer.SendResult Send(BridgeServer.Session session, string line) => Send(session, line, out _);
+
+    private BridgeServer.SendResult Send(BridgeServer.Session session, string line, out int oversizedBytes)
     {
-        var result = _server.Send(session, line);
+        var result = _server.Send(session, line, out oversizedBytes);
         if (result == BridgeServer.SendResult.Queued)
         {
             Traffic("→", line);
@@ -154,7 +172,7 @@ public sealed partial class LaniakeaBridge : IDisposable
 
     private void Traffic(string arrow, string line)
     {
-        if (LogTraffic && line != Wire.Beat) _hooks.Log.Info($"Bridge \"{Name}\" {arrow} {string.Join(" ", Wire.Split(line))}");
+        if (LogTraffic && line != Wire.Beat) _hooks.Log.Info($"Bridge \"{Name}\" {arrow} {LineFramer.Preview(string.Join(" ", Wire.Split(line)), 1024)}");
     }
 
     // Menu thread: a setting changed, a button was pressed, the menu opened or closed.

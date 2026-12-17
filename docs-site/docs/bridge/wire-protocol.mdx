@@ -81,9 +81,14 @@ supported value type in both directions; `Wire.cs`, `Names.cs` and
 | `Vector2` / `Vector3` / `Vector4` | Components joined by commas, each round-trip (`R`) | `1,0.5,0,1` |
 | Colour (`[Color]`) | A `Vector4`: red, green, blue, alpha, each 0–1 | `0.85,0.15,0.15,1` |
 | `Bind` (`[Keybind]`) | `Key:Mode`; mode is `Hold`, `Toggle`, `Always` or `Off`. Read with `LinkBind.TryParse` | `Mouse4:Hold` |
-| List or array | JSON. Strings and enum names quoted, numbers invariant, `NaN`/infinity as `null` | `["a","b"]`, `[1,2,3]` |
+| List or array | JSON. Strings and enum names are quoted; numbers use invariant culture. | `["a","b"]`, `[1,2,3]` |
 | An object inside a list | A JSON object of its public fields and properties | `[{"Name":"A","Fov":30}]` |
 | `null` | An empty field | `set Target ` |
+
+**Unreleased:** Both sides encode non-finite floats inside collections as
+JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`. In 1.4.0, the game-side
+writer used `null` and the game-side reader did not decode the menu's quoted
+values as floats. Use finite collection values with 1.4.0 game clients.
 
 A value the other side can't read as the setting's type is refused (`put`) or
 ignored and the fallback kept (`Get`). On the game side, objects nested deeper
@@ -134,6 +139,11 @@ sequenceDiagram
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
 | Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+
+**Unreleased:** Both send queues also limit estimated retained data to
+8 MiB, and the callback queue has a 4 MiB limit. Waiting `Publish` updates to
+the same name keep only the latest sample; this does not add a per-value
+receipt or change the wire format. See [Security](../features/security.md).
 
 ## Conformance cases
 

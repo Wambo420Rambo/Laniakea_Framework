@@ -77,6 +77,7 @@ internal sealed class HeadlessHost<TSettings> : IDisposable where TSettings : cl
         ImGui.NewFrame();
         Frame.Draw();
         ImGui.Render();
+        Frame.CompleteFrame(); // no GPU submission; the headless host discards the draw data
     }
 
     /// <summary>Warms up, then measures the thread's CPU time, allocations and GC counts over <paramref name="frames"/> frames.</summary>

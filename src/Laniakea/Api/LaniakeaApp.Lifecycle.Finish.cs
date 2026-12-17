@@ -53,6 +53,20 @@ public sealed partial class LaniakeaApp<TSettings>
         }
 
         Setup.Context.Sound.Close(); // retire this player; wait at most a second for its worker
+        string? retiredSave;
+        lock (_life.LateGate)
+        {
+            // Complete any late save that won the gate. Retire this writer
+            // before releasing the process/title claims to its successor.
+            retiredSave = _file.Retire() ?? _file.Problem;
+        }
+
+        // Log handlers are user code; don't run them under LateGate.
+        if (retiredSave is not null && retiredSave != failure)
+        {
+            Log.Error(retiredSave);
+            Log.Flush(TimeSpan.FromSeconds(2));
+        }
         Setup.Context.ReleaseCurrent();
         _life.Close();
     }

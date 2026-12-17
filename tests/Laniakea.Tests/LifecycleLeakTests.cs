@@ -255,16 +255,8 @@ public sealed class LifecycleLeakTests : IDisposable
     {
         TestCategories.RequireDesktop();
         var title = $"laniakea-leak-{Guid.NewGuid():N}";
-        try
-        {
-            RealLife(title); // warm-up: DX11, the driver's threads, fonts
-            RealLife(title);
-        }
-        catch (Exception error) when (error is InvalidOperationException or COMException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        RealLife(title); // warm-up: DX11, the driver's threads, fonts
+        RealLife(title);
 
         var before = CountWithGui();
         const int lives = 5;

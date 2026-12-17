@@ -128,6 +128,7 @@ public sealed partial class LaniakeaApp<TSettings>
         {
             var before = Setup.Changes.Version;
             change();
+            if (_life.IsClosed) return;
             if (Setup.Changes.Version != before) _file.MarkChanged(Environment.TickCount64);
             else _file.EnsureInitialSave(Environment.TickCount64);
         }
@@ -141,9 +142,9 @@ public sealed partial class LaniakeaApp<TSettings>
             // Begin may have claimed the menu while this caller waited.
             if (_life.TryQueue(Apply)) return;
             Apply();
-            // Closing an unstarted app does not authorize a save of settings
-            // that never loaded their persisted baseline.
-            if (_life.Drained && _startupBaselineLoaded) _file.Flush();
+            // Accepted work may still save during OnClose. After definitive
+            // close it is local only: a new app can now own the same file.
+            if (_life.Drained && !_life.IsClosed && _startupBaselineLoaded) _file.Flush();
         }
     }
 

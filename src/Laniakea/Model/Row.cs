@@ -6,7 +6,7 @@ namespace Laniakea.Model;
 /// </summary>
 internal sealed class Row
 {
-    private readonly string _baseId;
+    private string _baseId;
 
     public Row(string label, MemberBinding? member, Control control, string id)
     {
@@ -31,7 +31,14 @@ internal sealed class Row
         }
     }
 
-    /// <summary>Unique within its menu; also the ImGui id and the settings file key.</summary>
+    // Changed only during model construction, before controls receive an ID.
+    internal void DisambiguateId(string id)
+    {
+        _baseId = id;
+        IdPrefix = "";
+    }
+
+    /// <summary>Unique UI identity within its menu. Independent of the member path and saved name.</summary>
     public string Id { get; private set; }
 
     /// <summary>The ImGui ids of the row's control and hotkey chip, made once (not every frame).</summary>

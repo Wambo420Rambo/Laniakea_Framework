@@ -54,6 +54,9 @@ jobs:
         shell: pwsh
         run: |
           $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText
+          if ($version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$') {
+            throw 'Invalid package version in Directory.Build.props.'
+          }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
             throw "Tag $env:GITHUB_REF_NAME does not match <LaniakeaVersion>$version</LaniakeaVersion> in Directory.Build.props. Make releases with release.ps1."
           }
@@ -87,14 +90,12 @@ jobs:
           }
           Get-ChildItem packages
 
-      - name: Verify the exact release packages, template and Bridge pair
-        shell: pwsh
-        run: ./tests/package-smoke.ps1 -PackageFeed ./packages
-
       - name: Release zip (local Laniakea package feed)
         shell: pwsh
+        env:
+          LANIAKEA_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $version = '${{ steps.version.outputs.version }}'
+          $version = $env:LANIAKEA_VERSION
           $out = "release/Laniakea-$version"
           New-Item -ItemType Directory -Force "$out/packages" | Out-Null
           Copy-Item packages/*.nupkg "$out/packages"
@@ -105,6 +106,12 @@ jobs:
           [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $out), "$PWD/release/Laniakea-$version.zip")
           $hash = (Get-FileHash "release/Laniakea-$version.zip" -Algorithm SHA256).Hash
           "$hash  Laniakea-$version.zip" | Set-Content "release/Laniakea-$version.zip.sha256"
+
+      - name: Verify the extracted release zip and packaged Bridge pair
+        shell: pwsh
+        env:
+          LANIAKEA_VERSION: ${{ steps.version.outputs.version }}
+        run: ./tests/package-smoke.ps1 -ReleaseZip "release/Laniakea-$env:LANIAKEA_VERSION.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

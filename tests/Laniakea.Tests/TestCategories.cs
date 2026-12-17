@@ -41,15 +41,17 @@ internal static class TestCategories
     public const string DesktopSwitch = "LANIAKEA_DESKTOP_TESTS";
 
     /// <summary>
-    /// Skips the calling test unless a real interactive desktop is available and
-    /// <see cref="DesktopSwitch"/> is <c>1</c>. These tests move the real mouse and
-    /// foreground window, so anything else on the machine can break them.
-    /// They only run when asked for, on an idle desktop.
+    /// Skips the calling test unless <see cref="DesktopSwitch"/> is <c>1</c>.
+    /// When qualification is requested, an unsuitable host fails explicitly.
+    /// These tests move the real mouse and foreground window; use an idle desktop.
     /// </summary>
-    public static void RequireDesktop() =>
-        Assert.SkipUnless(OperatingSystem.IsWindows() && Environment.UserInteractive
-            && Environment.GetEnvironmentVariable(DesktopSwitch) == "1",
+    public static void RequireDesktop()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(DesktopSwitch) == "1",
             $"Needs an idle interactive Windows desktop; set {DesktopSwitch}=1 to run it.");
+        Assert.True(OperatingSystem.IsWindows() && Environment.UserInteractive,
+            "Desktop qualification requires an idle interactive Windows session; use the headless suite otherwise.");
+    }
 
     /// <summary>Skips the calling test unless DX11 is available; WARP counts.</summary>
     public static void RequireDx11() =>

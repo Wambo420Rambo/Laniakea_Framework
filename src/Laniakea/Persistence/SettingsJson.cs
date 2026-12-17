@@ -17,12 +17,17 @@ internal static class SettingsJson
     }
 
     /// <summary>Puts every entry that fits back; returns how many did. Missing or unreadable entries keep their value.</summary>
-    public static int Read(IEnumerable<Row> rows, JsonObject saved)
+    public static int Read(IEnumerable<Row> rows, JsonObject saved, ChangeTracker? configHistory = null)
     {
         var loaded = 0;
         foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted))
-            if (Find(saved, row.Member!, "", out var json) && row.Control.Load(row.Member!, json))
-                loaded++;
+        {
+            if (!Find(saved, row.Member!, "", out var json)) continue;
+            var before = json is not null ? configHistory?.CaptureListBeforeConfig(row) : null;
+            if (!row.Control.Load(row.Member!, json)) continue;
+            configHistory?.UseListBeforeConfig(row, before);
+            loaded++;
+        }
         foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is { Persisted: true }))
             if (Find(saved, row.Member!, Hotkey.JsonName(""), out var json)
                 && json?.GetValueKind() == System.Text.Json.JsonValueKind.String

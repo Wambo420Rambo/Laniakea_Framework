@@ -4,7 +4,7 @@ internal sealed partial class ListControl<T>
 {
     // Check list order and nulls in the same pass on steady search frames.
     // If even one entry is null, only the normal drawing path may repair it.
-    private bool TrySyncForSearch(List<T>? list)
+    private bool TrySyncForSearch(List<T>? list, string ownerId)
     {
         var count = list?.Count ?? 0;
         var same = count == _entries.Count;
@@ -14,12 +14,12 @@ internal sealed partial class ListControl<T>
             if (item is null) return false;
             if (same && !ReferenceEquals(_entries[i].Item, item)) same = false;
         }
-        if (!same) Sync(list);
+        if (!same) Sync(list, ownerId);
         return true;
     }
 
     // Matches the entries to the list; builds rows only for new items. Returns true if a null item was replaced.
-    private bool Sync(List<T>? list)
+    private bool Sync(List<T>? list, string ownerId)
     {
         var count = list?.Count ?? 0;
         var same = count == _entries.Count;
@@ -27,20 +27,25 @@ internal sealed partial class ListControl<T>
         if (same) return false;
 
         var replaced = false;
-        var kept = new Dictionary<object, ListEntry>(ReferenceEqualityComparer.Instance);
+        // One object may appear at several positions. Reuse an old entry at
+        // most once so each occurrence retains its own ImGui and search identity.
+        var previous = new Dictionary<object, Queue<ListEntry>>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in _entries)
+        {
+            if (!previous.TryGetValue(entry.Item, out var matches)) previous[entry.Item] = matches = new();
+            matches.Enqueue(entry);
+        }
         _entries.Clear();
         for (var i = 0; i < count; i++)
         {
             if (list![i] is null) { list[i] = New(); replaced = true; }
             var item = (object)list[i]!;
-            if (!_byItem.TryGetValue(item, out var entry)) entry = new ListEntry(item, _serial++, _titleFrom) { Open = _openNew };
+            var entry = previous.TryGetValue(item, out var matches) && matches.TryDequeue(out var old)
+                ? old : new ListEntry(item, ownerId, _serial++, _titleFrom) { Open = _openNew };
             entry.Fallback = $"Item {i + 1}";
-            kept[item] = entry;
             _entries.Add(entry);
         }
 
-        _byItem.Clear();
-        foreach (var (item, entry) in kept) _byItem[item] = entry;
         _itemRows.Clear();
         foreach (var entry in _entries)
             foreach (var row in entry.Rows)

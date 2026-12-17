@@ -96,7 +96,7 @@ Every control attribute derives from `ControlAttribute` and has these:
 | `ShowIf` | `string?` | Name of a `bool` member. Row hidden while it is false; `"!" + nameof(X)` inverts. |
 | `EnableIf` | `string?` | Like `ShowIf`, but the row stays visible, dimmed and locked. |
 | `OptionsOf` | `string?` | Moves the row under another row's options cog (⚙). |
-| `OnChange` | `string?` | Method called when the value changes: `M()` or `M(T newValue)`. Runs on the menu thread. |
+| `OnChange` | `string?` | Method called when the value changes: `M()` or `M(T newValue)`. Use a non-generic method and an ordinary value parameter, not `ref`, `in` or `out`. See [Threads](../features/menu-app.mdx#threads). |
 
 </div>
 
@@ -131,7 +131,7 @@ text the menu would throw at start-up. Turn warnings into errors with
 | Id | Checks |
 |---|---|
 | `LUI001` | `ShowIf`/`EnableIf` (row and `[Section]`) name a public `bool` field or property of the same class, optionally with `!` in front. |
-| `LUI002` | `OnChange` names a method of the same class that takes no parameters or the new value. |
+| `LUI002` | `OnChange` names a supported callback: a non-generic method that accepts no parameters or the new value by value. |
 | `LUI003` | `OptionsOf` names another row (a member with a control attribute) of the same class. |
 | `LUI004` | `ItemsFrom` names a property, field or parameterless method of the same class that returns `IEnumerable<string>`. |
 | `LUI005` | `TitleFrom` names a public `string` field or property of the list's item class. |

@@ -15,13 +15,16 @@ internal static class Program
             return 0;
         }
 
+        var root = CommandLine.FindRepositoryRoot();
         var report = new BenchmarkReport
         {
-            Environment = EnvironmentInfo.Capture(),
+            Environment = EnvironmentInfo.Capture(root),
             GeneratedAt = DateTimeOffset.Now,
             IncludesDesktop = options.Desktop,
             DesktopSeconds = options.Seconds,
             SoakSeconds = options.NoBridge ? 0 : options.SoakSeconds,
+            Quick = options.Quick,
+            IncludesBridge = !options.NoBridge,
         };
 
         if (options.Desktop)
@@ -59,7 +62,6 @@ internal static class Program
         var markdown = ReportWriter.Full(report);
         Console.WriteLine(markdown);
 
-        var root = CommandLine.FindRepositoryRoot();
         if (options.Out is { Length: > 0 } output)
         {
             var path = Path.GetFullPath(output, root ?? Directory.GetCurrentDirectory());

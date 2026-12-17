@@ -41,6 +41,8 @@ internal sealed class BenchmarkReport
     public required EnvironmentInfo Environment { get; init; }
     public required DateTimeOffset GeneratedAt { get; init; }
     public bool IncludesDesktop { get; set; }
+    public bool IncludesBridge { get; set; }
+    public bool Quick { get; set; }
     public int DesktopSeconds { get; set; } = 10;
     public int SoakSeconds { get; set; }
     public List<ScenarioResult> Scenarios { get; } = [];
@@ -162,6 +164,7 @@ internal static class ReportWriter
         var text = new StringBuilder();
         text.AppendLine("### Measured performance");
         text.AppendLine();
+        text.AppendLine($"Measured {report.GeneratedAt:yyyy-MM-dd HH:mm:ss zzz} at `{report.Environment.Source}`.");
         text.AppendLine("These are measurements from `tools/Laniakea.Benchmarks`, not targets. They depend on");
         text.AppendLine("the machine, the resolution and the GPU; run the tool on yours to compare.");
         text.AppendLine();
@@ -171,7 +174,8 @@ internal static class ReportWriter
             text.AppendLine($"| {Escape(highlight.Area)} | {Escape(highlight.Metric)} | {Escape(highlight.Result)} |");
         text.AppendLine();
         text.AppendLine("Process CPU, RAM and thread counts cover the whole process (runtime, DX11 and the");
-        text.AppendLine("driver included). UI loop ticks are capped by the display's refresh rate.");
+        text.AppendLine("driver included). Overlay ticks are subject to the display and the configured `MaxFrameRate`");
+        text.AppendLine("(120 by default); headless frame timings do not include presentation.");
         if (report.IncludesDesktop)
         {
             text.AppendLine("Desktop rows use a real DX11 overlay; frame rows are headless at 1920 × 1080 with a");
@@ -187,7 +191,7 @@ internal static class ReportWriter
         text.AppendLine("The 1,000-row menu draws one page (100 rows) at a time, as a real menu does; the model holds all 1,000.");
         text.AppendLine("Allocation rows show the worst page and the 20-changes-per-frame load next to the quiet numbers;");
         text.AppendLine("the custom samples (Astra, Wayfinder) allocate in their own drawing code, not in Laniakea UI's.");
-        if (report.SoakSeconds == 0)
+        if (report.IncludesBridge && report.SoakSeconds == 0)
             text.AppendLine("No long bridge run in this report; `--soak 600` adds the memory over a ten-minute session.");
         text.AppendLine();
         text.AppendLine("<details>");
@@ -205,7 +209,8 @@ internal static class ReportWriter
     private static string Command(BenchmarkReport report) =>
         "dotnet run -c Release --project tools/Laniakea.Benchmarks --" +
         (report.IncludesDesktop ? $" --desktop --seconds {report.DesktopSeconds}" : "") +
-        (report.SoakSeconds > 0 ? $" --soak {report.SoakSeconds}" : "") +
+        (report.Quick ? " --quick" : "") +
+        (!report.IncludesBridge ? " --no-bridge" : report.SoakSeconds > 0 ? $" --soak {report.SoakSeconds}" : "") +
         " --out PERFORMANCE.md --write-readme";
 
     private static void Conditions(StringBuilder text, EnvironmentInfo environment)
@@ -220,6 +225,7 @@ internal static class ReportWriter
         text.AppendLine($"| OS | {Escape(environment.Os)} |");
         text.AppendLine($"| Runtime | {Escape(environment.Framework)}, {environment.Architecture}, {environment.LogicalProcessors} logical cores |");
         text.AppendLine($"| Build | {Escape(environment.Build)} |");
+        text.AppendLine($"| Source | {Escape(environment.Source)} |");
     }
 
     /// <summary>Replaces the generated block in the README, keeping everything around it byte for byte.</summary>

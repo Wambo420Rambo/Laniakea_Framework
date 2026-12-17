@@ -18,7 +18,7 @@ comment are marked as gaps instead of being silently omitted.
 
 | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---:|---:|---:|---:|---:|---:|
-| 106 | 106 | 987 | 930 | 57 | 0 |
+| 106 | 106 | 988 | 931 | 57 | 0 |
 
 ## Types
 
@@ -1359,7 +1359,11 @@ from Windows directly, so the menu key works while the menu is hidden.
 
 #### `public abstract void Close()`
 
-Ends the program's overlay: the user pressed Unload or the panic key, or your code called Stop.
+Signals the overlay to stop, for example after Unload, the panic key, or Stop.
+
+This can be called within the host's frame. Do not destroy the host's ImGui
+context, renderer or draw resources here before its current draw data has
+been submitted or discarded.
 
 #### `public abstract nint CreateTexture(ReadOnlySpan<byte> rgba, int width, int height)`
 
@@ -1369,7 +1373,9 @@ rows top to bottom. Returns the ImGui texture id to draw it with.
 
 #### `public abstract void DestroyTexture(nint texture)`
 
-Frees a texture from `CreateTexture`. Called a frame after its last use.
+Frees a texture from `CreateTexture` after its draw data has
+been consumed or discarded. During attached shutdown
+`CompleteFrame` can supply that safe point.
 
 #### `public float DpiScale { get; }`
 
@@ -2110,8 +2116,9 @@ Loads the saved settings and raises `Loaded`; then call
 between ImGui's `NewFrame` and `Render`. Laniakea UI calls
 `Close` when the user unloads, presses the
 panic key or your code calls `Stop`; `Closed`
-completes after the final save attempt. Like `Start`, only
-one Laniakea UI menu may run per process.
+completes after the final save attempt. Use `CompleteFrame`
+after your backend submits or discards draw data so an in-frame close can free its pictures.
+Like `Start`, only one Laniakea UI menu may run per process.
 
 - `InvalidOperationException`: Already started, another menu runs in this process, or the same title runs elsewhere.
 
@@ -2164,11 +2171,12 @@ menu.Confirm("Delete config?", "\"Legit\" will be gone for good.", () => Delete(
 #### `public void Dispose()`
 
 Stops the menu and waits for it to close and save. On the menu's own
-thread (a handler, or your render thread with `Attach`) it
-closes at once instead, since no later frame may come to do it.
-Before startup, disposal closes the app without starting it or saving settings.
-For an attached menu, dispose on the thread that called `Attach`
-before destroying its renderer. From another thread, use `Stop`
+thread this requests shutdown without waiting. Before startup, disposal
+closes the app without starting it or saving settings.
+With `Attach`, dispose on the host render thread after submitting
+or discarding outstanding draw data, before destroying the renderer. If
+called from inside Draw, finish the frame with `CompleteFrame`
+to complete a deferred close. From another thread, use `Stop`
 and keep the host drawing until `Closed` completes.
 
 - `InvalidOperationException`: An attached menu is still running
@@ -2591,12 +2599,21 @@ The menu running inside your own ImGui program, from
 
 ```csharp
 var frame = menu.Attach(myBackend);   // on your render thread, before the first frame
-// each frame, after ImGui.NewFrame():
+// After ImGui.NewFrame():
 frame.Draw();
+// After your backend has consumed ImGui's draw data:
+frame.CompleteFrame();
 
 ```
 
 ### Members
+
+#### `public void CompleteFrame()`
+
+Call on the host render thread once it has submitted or discarded this frame's draw data.
+An in-frame close may leave pictures referenced by that data; this call completes the
+close and safely releases them. If omitted, `Draw` in a later ImGui frame
+assumes the previous data has already been consumed and completes the close before drawing.
 
 #### `public void Draw()`
 
@@ -4651,7 +4668,7 @@ The value now in your settings object.
 
 #### `public object? OldValue { get; init; }`
 
-A copy of the value before the change.
+A copy of the value before the change, or null if its custom codec couldn't reconstruct it.
 
 #### `public Laniakea.ChangeReason Reason { get; init; }`
 

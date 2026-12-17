@@ -4,8 +4,12 @@ namespace Laniakea.Audio;
 internal sealed partial class SoundPlayer
 {
     private const int CloseWaitMilliseconds = 1000;
+    internal const int PendingJobLimit = 256;
+    private const int PendingJobByteLimit = 1024 * 1024;
     private readonly object _gate = new();
-    private volatile Queue<Action>? _work = new(); // null when this app's player has closed
+    private volatile Queue<(Action Run, long Bytes)>? _work = new(); // null when this app's player has closed
+    private long _workBytes;
+    private int _droppedWork;
     private Thread? _thread;
 
     /// <summary>
@@ -19,6 +23,8 @@ internal sealed partial class SoundPlayer
         lock (_gate)
         {
             _work = null;
+            _workBytes = 0;
+            _droppedWork = 0;
             thread = _thread;
             Monitor.Pulse(_gate);
         }
@@ -43,12 +49,25 @@ internal sealed partial class SoundPlayer
         return Post(() => done.TrySetResult()) && done.Task.Wait(wait);
     }
 
-    private bool Post(Action action)
+    private bool Post(Action action, int savedChars = 0, bool essential = false)
     {
+        var bytes = 96L + savedChars * 2L;
         lock (_gate)
         {
             if (_work is not { } queue) return false;
-            queue.Enqueue(action);
+            while (essential && queue.Count != 0 &&
+                (queue.Count >= PendingJobLimit || _workBytes + bytes > PendingJobByteLimit))
+            {
+                _workBytes -= queue.Dequeue().Bytes;
+                _droppedWork++;
+            }
+            if (queue.Count >= PendingJobLimit || _workBytes + bytes > PendingJobByteLimit)
+            {
+                _droppedWork++;
+                return false;
+            }
+            queue.Enqueue((action, bytes));
+            _workBytes += bytes;
             if (_thread is null)
             {
                 _thread = new Thread(Loop) { IsBackground = true, Name = "sound" };
@@ -69,14 +88,22 @@ internal sealed partial class SoundPlayer
                 // While a device is open its buffers need filling every few ms;
                 // otherwise sleep until another request arrives.
                 var wait = Output.Busy ? 15 : Timeout.Infinite;
-                Action? action;
+                Action? action = null;
+                int dropped;
                 lock (_gate)
                 {
                     if (_work?.Count == 0) Monitor.Wait(_gate, wait);
                     if (_work is not { } queue) break;
-                    queue.TryDequeue(out action);
+                    if (queue.TryDequeue(out var job))
+                    {
+                        action = job.Run;
+                        _workBytes -= job.Bytes;
+                    }
+                    dropped = _droppedWork;
+                    _droppedWork = 0;
                 }
 
+                if (dropped > 0) Failed($"Audio skipped {dropped} pending requests while its worker was behind.");
                 if (action is not null)
                 {
                     try

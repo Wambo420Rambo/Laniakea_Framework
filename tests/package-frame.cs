@@ -17,14 +17,19 @@ internal sealed class PackageFrame : ILaniakeaBackend
             io.DeltaTime = 1f / 60;
             var backend = new PackageFrame();
             var frame = menu.Attach(backend);
+            var drew = false;
             for (var i = 0; i < 3; i++)
             {
                 backend.ApplyFonts();
                 ImGui.NewFrame();
                 frame.Draw();
                 ImGui.Render();
+                drew = ImGui.GetDrawData().TotalVtxCount > 0;
+#if LANIAKEA_HAS_COMPLETE_FRAME
+                frame.CompleteFrame(); // This test discards the draw data after inspecting it.
+#endif
             }
-            return menu.Error is null && ImGui.GetDrawData().TotalVtxCount > 0 ? 0 : 1;
+            return menu.Error is null && drew ? 0 : 1;
         }
         catch (Exception error)
         {

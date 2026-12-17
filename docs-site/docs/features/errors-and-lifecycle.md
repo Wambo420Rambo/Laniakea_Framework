@@ -33,20 +33,27 @@ flowchart LR
 | Closing starts | The user pressed Unload or the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
 | `Closing` | Raised once. A `Set` here, or one already queued, is applied and included in the final save attempt. |
 | Final save | The app attempts the pending save, then flushes the log (up to 2 s). |
-| `OnClose` | Your last code. Runs after the save attempt, on the render thread (with `Attach`: the thread that drew the last frame). |
+| `OnClose` | Your last code. Runs after the save attempt, on the render thread (with `Attach`: the thread that attached the menu). |
 | Closed | The app requests audio shutdown and completes `Closed`. `Run` returns `0`, or `1` after an error. |
 
-A `Set` that arrives after the final save waits for it, then is applied and
-saved on its own thread. Another app in the same process can start once
-`Closed` completes. If the log reports that the final save is still pending,
-the background write may finish later; don't immediately reopen the same
-settings path.
+In 1.4.0, a `Set` that arrives after the final save waits for it, then is
+applied and saved on its own thread. If the log says the final write is still
+pending, don't immediately reopen the same settings path.
+
+**Unreleased:** Another app in the same process can take over once `Closed`
+completes. The old menu no longer writes after that point. A save still queued
+or preparing at shutdown is canceled and reported; reapply unsaved edits
+once storage is writable. If the atomic file replacement is already underway,
+closing waits for it. A late `Set` can still update the old in-memory object,
+but cannot save after the old menu has retired its writer.
 
 **Unreleased:** Late changes to `Translate`, `NotificationCorner`, `Theme` or
 `Pages` also wait for the final save. That save checks for `Saved<T>` edits
 that didn't reach a frame before closing. Closing discards queued audio and
 waits up to one second for sound cleanup; if a device or file call is still
-blocked, cleanup continues on the audio thread.
+blocked, cleanup continues on the audio thread. With `Attach`, an in-frame
+close can wait for the host to [submit or discard its draw data](../architecture/rendering.md#your-own-imgui-program)
+before closing the backend and completing `Closed`.
 
 An exception in one event listener is reported and later
 listeners still run. A failing button listener suppresses the local button

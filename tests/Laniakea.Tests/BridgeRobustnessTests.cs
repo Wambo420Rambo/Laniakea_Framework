@@ -454,9 +454,9 @@ public sealed class BridgeRobustnessTests : IDisposable
     {
         var posted = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         var longText = new string('x', 64 * 1024);
-        var settings = Enumerable.Range(0, 8).Select(i => ($"Setting{i}", (object?)longText));
+        var settings = Enumerable.Range(0, 8).Select(i => new BridgeSetting($"Setting{i}", longText));
         using var bridge = new LaniakeaBridge(_name, new BridgeHooks(
-            posted.Enqueue, () => settings, () => true, _ => { }, () => false,
+            posted.Enqueue, first => settings.Skip(first), () => true, _ => { }, () => false,
             new LaniakeaLog(10, null), (_, _) => null))
         {
             QueueSize = 1,

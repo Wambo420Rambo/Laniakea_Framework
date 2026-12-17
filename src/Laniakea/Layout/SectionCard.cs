@@ -30,7 +30,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
     {
         if (section.Collapsed && CanFold(section)) return t.CardPaddingX * 2f + t.RowHeight;
         var height = HeaderHeight(section) + t.CardPaddingBottom;
-        foreach (var row in ShownRows(section)) height += row.Control.Height(t) + t.RowGap;
+        foreach (var row in ShownRows(section)) height += row.Control.LayoutHeight(t, row.Label) + t.RowGap;
         return height;
     }
 
@@ -40,7 +40,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
         foreach (var row in ShownRows(section))
         {
             if (row == target) return top;
-            top += row.Control.Height(t) + t.RowGap;
+            top += row.Control.LayoutHeight(t, row.Label) + t.RowGap;
         }
         return 0;
     }
@@ -83,7 +83,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
         var y = card.Y + HeaderHeight(section);
         foreach (var row in ShownRows(section))
         {
-            var height = row.Control.Height(t);
+            var height = row.Control.LayoutHeight(t, row.Label);
             var indent = row.Depth * RowView.OptionIndent;
             var rowArea = new Rect(card.X + t.CardPaddingX + indent, y, card.W - t.CardPaddingX * 2f - indent, height);
             if (row.Depth > 0)
@@ -102,7 +102,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
     private static bool WideFirst(Section section)
     {
         for (var i = 0; i < section.Rows.Count; i++)
-            if (FirstShown(section.Rows[i]) is { } row) return row.Control.Wide && row.Control.FillsCard;
+            if (FirstShown(section.Rows[i]) is { } row) return row.Control.LayoutWide(row.Label) && row.Control.LayoutFillsCard(row.Label);
         return false;
     }
 

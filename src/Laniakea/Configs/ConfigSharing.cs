@@ -43,7 +43,7 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         if (trimmed.Length > ShareCode.MaxCodeLength) return "That config is too long (over 64 KB).";
         try
         {
-            if (JsonNode.Parse(trimmed) is not JsonObject document) return "That isn't a config.";
+            if (JsonNode.Parse(trimmed, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject document) return "That isn't a config.";
             return Migration.ReadConfigSettings(document, Version, Migrate, out settings);
         }
         catch (JsonException)
@@ -114,7 +114,9 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         foreach (var edit in edits)
         {
             if (!edit.ChangesValue) continue;
+            var before = edit.IsKey ? null : changes?.CaptureListBeforeConfig(edit.Row);
             edit.Commit();
+            changes?.UseListBeforeConfig(edit.Row, before);
             count++;
         }
 

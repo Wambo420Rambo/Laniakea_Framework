@@ -93,6 +93,9 @@ menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour))
 - With the Theme page it is the *Default* entry: a user who picked another
   theme or accent keeps it. The accent follows the app theme until the user
   picks one; the Theme page saves the accent that is showing.
+- **Unreleased:** A change to `menu.Theme` rebases presets and the last-read
+  theme definitions without waiting for the files. If a theme file is temporarily
+  unreadable, the previous theme set remains available and reads are retried.
 
 The [Astra sample](../getting-started/sample-astra.mdx#theme-and-preview) has
 a whole page of such settings.
@@ -114,6 +117,7 @@ names its parent and only what differs:
 - Sizes are numbers; a style record such as `"Toggle"` is an object of its fields.
 - A bad value keeps the parent's; unknown names are skipped. Each problem is
   reported with its line, in a notification naming the file.
+- **Unreleased:** A file with duplicate JSON keys is invalid and is not applied.
 - A size of zero or less rejects the whole file; the current theme stays.
 - A file over 256 KB is reported and skipped.
 - The Theme page's **Edit colours** opens an editor that saves such a file.

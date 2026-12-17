@@ -62,27 +62,6 @@ internal sealed partial class ChangeTracker
         return Record(reason, all);
     }
 
-    // One edit can cause several passes, including changes to the same row.
-    // Keep the first old value of each field and of each separate hotkey.
-    private IReadOnlyList<SettingChange> Record(ChangeReason reason, IReadOnlyList<SettingChange> changes)
-    {
-        if (changes.Count > 0 && reason is ChangeReason.User or ChangeReason.Reset or ChangeReason.Config)
-        {
-            var entries = new List<(Row, SettingChange)>(changes.Count);
-            HashSet<(Row, bool)>? recorded = changes.Count > 1 ? [] : null;
-            for (var i = 0; i < changes.Count; i++)
-            {
-                var change = changes[i];
-                var row = change.Row ?? change.HotkeyRow!;
-                if (recorded is not null && !recorded.Add((row, change.HotkeyRow is not null))) continue;
-                entries.Add((row, change));
-            }
-            History.Record(entries, Environment.TickCount64, merge: reason == ChangeReason.User);
-        }
-
-        return changes;
-    }
-
     private List<SettingChange> CheckPass(ChangeReason reason, IReadOnlyCollection<Row>? only,
         Settle? reported, bool valuesOnly, out bool hadOnChange)
     {
@@ -139,7 +118,7 @@ internal sealed partial class ChangeTracker
 
         if (baseline is not null)
             foreach (var (row, slot) in baseline)
-                if (slot.Refresh(out var before, out _)) row.Control.Restore(row.Member!, before);
+                if (slot.Refresh(out var before, out _)) Restore(row, (object?)slot.OldSnapshot ?? before);
         if (replay)
             foreach (var (_, change, _) in changes) Notify(change);
 
@@ -163,15 +142,21 @@ internal sealed partial class ChangeTracker
     private void CollectValue(Row row, ChangeReason reason, Settle? reported,
         ref List<(Row Row, SettingChange Change, bool Hotkey)>? changes)
     {
-        if (!_slots[row].Refresh(out var before, out var now)) return;
+        var slot = _slots[row];
+        if (!slot.Refresh(out var before, out var now)) return;
         if (_createCopy is not null)
         {
             if (_roots.Contains(row)) _dirty.Add(row);
             else foreach (var root in _roots)
                 if (root.Control is Lists.IListItemSource) _dirty.Add(root);
         }
-        if (reported is not null && !Report(reported, (row, false), now)) return;
-        (changes ??= []).Add((row, new SettingChange(row.Member!.Name, before, now, reason) { Row = row }, false));
+        if (reported is not null && !Report(reported, (row, false), now, slot.CurrentSnapshot)) return;
+        (changes ??= []).Add((row, new SettingChange(row.Member!.Name, before, now, reason)
+            {
+                Row = row,
+                OldSnapshot = slot.OldSnapshot,
+                OldMembership = reason is ChangeReason.User or ChangeReason.Undo or ChangeReason.Redo ? slot.OldMembership : null
+            }, false));
     }
 
     // A rebind is a synthetic "<member>.hotkey" change: it raises Changed and

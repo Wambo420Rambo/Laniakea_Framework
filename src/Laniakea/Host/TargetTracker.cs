@@ -11,7 +11,10 @@ internal interface IWindowSource
     /// </summary>
     IntPtr Find(string? name, int processId, string? windowClass);
 
-    /// <summary>The window's client area in screen pixels; false once the window is gone.</summary>
+    /// <summary>
+    /// The window's client area in screen pixels; false once the window is gone.
+    /// Set <paramref name="minimized"/> while a live window is minimized or hidden.
+    /// </summary>
     bool TryGetClientArea(IntPtr window, out Rect area, out bool minimized);
 
     /// <summary>The window in front (the one getting the keyboard), or zero.</summary>

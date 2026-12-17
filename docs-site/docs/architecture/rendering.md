@@ -158,8 +158,11 @@ frame.Draw();
 ```
 
 Your program owns the window, size and input. Laniakea UI asks you to stop through
-`ILaniakeaBackend.Close()`; `menu.Closed` completes after the final save attempt
+`ILaniakeaBackend.Close()`. Treat it as a stop signal, not permission to
+synchronously destroy host renderer resources still used by that frame.
+`menu.Closed` completes after the final save attempt
 and the [shutdown steps](../features/errors-and-lifecycle.md#from-create-to-closed).
+The ImGui context, including its INI configuration, belongs to the host.
 Return your window's monitor scaling from `ILaniakeaBackend.DpiScale` (it has a
 default of `1`) so the menu grows on a monitor set above 100 %. With
 `Attach`, an error that closes the menu shows no message box unless
@@ -202,6 +205,7 @@ sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
         var io = ImGuiNET.ImGui.GetIO();
         io.Fonts.Clear();
         io.NativePtr->FontDefault = null;
+        // Re-add your host fonts too if clearing this shared atlas removes them.
         addFonts();
         renderer.RebuildFontAtlas();
     }
@@ -210,7 +214,11 @@ sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
     public float DpiScale => window.Dpi / 96f;
 
     // Unload, the panic key or menu.Stop(): end your loop.
-    public void Close() => window.RequestClose();
+    public void Close()
+    {
+        _pendingFonts = null;
+        window.RequestClose();
+    }
 }
 ```
 
@@ -227,6 +235,7 @@ while (!window.ShouldClose && frame.IsRunning)
     frame.Draw();                  // Laniakea UI's menu, panels, notifications and OnDraw
     ImGuiNET.ImGui.Render();
     renderer.Present();
+    // On builds with CompleteFrame(), call frame.CompleteFrame() here.
 }
 
 menu.Dispose();                    // on this thread: closes Laniakea UI and attempts the final save
@@ -238,11 +247,16 @@ Every `ILaniakeaBackend` method runs on the thread that calls `menu.Attach` and
 `ImGui.NewFrame()`, as the sample does. The pointer reset requires
 `AllowUnsafeBlocks`.
 
-To close from that thread, call `menu.Dispose()` before destroying the renderer.
-It closes synchronously, even after the host stops drawing. Disposing a running
-attached menu on another thread throws rather than waiting for a frame that
-might never come. From a worker thread, call `menu.Stop()` and keep the host
-drawing until `menu.Closed` completes.
+To close on the attach thread, submit or discard pending draw data before
+calling `menu.Dispose()`, and dispose before destroying the renderer.
+Disposing a running attached menu on another thread throws. From a worker
+thread, call `menu.Stop()` and keep the host rendering until it closes.
+
+**Unreleased:** Call `frame.CompleteFrame()` on the attach thread after the
+host submits or discards ImGui's draw data. A close requested inside `Draw`
+may defer texture teardown until that point. A `Draw` in a later ImGui frame
+can also complete a deferred close, but do not rely on another frame if the
+host is stopping.
 
 `ExcludeFromCapture`, `ShowInTaskbar` and `FlipModelSwapChain` belong to Laniakea UI's own overlay window
 and do nothing with `Attach`: the window is yours.

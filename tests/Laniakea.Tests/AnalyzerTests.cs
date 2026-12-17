@@ -197,6 +197,17 @@ public class AnalyzerTests
         }.Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal).ToArray());
     }
 
+    [Theory]
+    [InlineData("void Hook(ref bool value) { }")]
+    [InlineData("void Hook(in bool value) { }")]
+    [InlineData("void Hook(out bool value) { value = false; }")]
+    [InlineData("void Hook<T>() { }")]
+    public async Task OnChange_warns_for_callbacks_the_menu_cannot_invoke(string callback)
+    {
+        var found = await Ids("public class S { [Toggle(OnChange = nameof(Hook))] public bool On; " + callback + " }");
+        Assert.StartsWith("LUI002:", Assert.Single(found));
+    }
+
     [Fact]
     public async Task A_custom_attribute_without_the_callers_file_and_line_is_reported()
     {

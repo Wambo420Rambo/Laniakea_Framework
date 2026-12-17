@@ -45,10 +45,10 @@ internal sealed partial class PanelHost
         pages.CloseEditor = () => panels.Remove(Theming.ThemeEditor.PanelName);
     }
 
-    public void Draw(bool menuOpen)
+    public void Draw(bool menuOpen, Func<bool>? drawingStopped = null)
     {
         var all = panels.All;
-        for (var i = 0; i < all.Length; i++) DrawPanel(all[i], menuOpen);
+        for (var i = 0; i < all.Length && drawingStopped?.Invoke() != true; i++) DrawPanel(all[i], menuOpen);
     }
 
     private void DrawPanel(Panel panel, bool menuOpen)

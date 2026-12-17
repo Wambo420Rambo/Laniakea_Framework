@@ -44,6 +44,7 @@ public sealed partial class LaniakeaLink
                 {
                     _warned.Clear();
                     _missing.Clear();
+                    _warnedBytes = _missingBytes = 0;
                     count = _values.Count;
                     _readySession = session;
                 }
@@ -63,13 +64,14 @@ public sealed partial class LaniakeaLink
             case Wire.Press:
                 // A compatible menu may queue a press while sending its initial settings.
                 // Discard it rather than running it early or dropping the connection.
-                if (phase != StartupPhase.Ready) break;
+                if (phase != StartupPhase.Ready || !LineFramer.ValidName(fields.At(1))) break;
                 ButtonSubscription[] actions;
                 lock (_gate) actions = _buttons.TryGetValue(fields.At(1), out var list) ? list.ToArray() : Array.Empty<ButtonSubscription>();
                 if (actions.Length == 0) Unhandled(fields.At(1));
                 foreach (var action in actions) QueuePress(action.Run);
                 break;
             case Wire.Menu:
+                if (fields.At(1) is not (Wire.Open or Wire.Closed)) break;
                 var open = fields.At(1) == Wire.Open;
                 var changed = open != _menuOpen;
                 _menuOpen = open;
@@ -77,10 +79,10 @@ public sealed partial class LaniakeaLink
                 break;
             case Wire.Refused:
                 var (refused, reason) = (fields.At(1), fields.At(2));
-                Warn("no:" + refused, $"Set(\"{refused}\"): the menu refused it: {reason}.");
+                if (LineFramer.ValidName(refused)) Warn("no:" + refused, $"Set(\"{refused}\"): the menu refused it: {LineFramer.Preview(reason)}.");
                 break;
             case Wire.Error:
-                _problem = fields.At(1);
+                _problem = LineFramer.Preview(fields.At(1), 1024);
                 Warn("refused:" + _problem, "The menu refused the connection: " + _problem);
                 return false;
         }

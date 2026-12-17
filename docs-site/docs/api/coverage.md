@@ -15,7 +15,7 @@ Generated from the XML documentation in the built assemblies by
 
 | Assembly | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---|---:|---:|---:|---:|---:|---:|
-| Laniakea | 106 | 106 | 987 | 930 | 57 | 0 |
+| Laniakea | 106 | 106 | 988 | 931 | 57 | 0 |
 | Laniakea.Bridge | 5 | 5 | 40 | 40 | 0 | 0 |
 
 Direct XML docs measures entry presence, not quality or behavioral coverage. Inherited-only entries

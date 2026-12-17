@@ -72,25 +72,56 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         _ => false,
     };
 
-    public bool Exists(string name) => File.Exists(PathOf(Clean(name)));
+    // A name from the list is a filename without its extension, not input for
+    // a new name. Rewriting it could select a different existing file.
+    internal static bool IsExistingName(string? name) =>
+        !string.IsNullOrEmpty(name) && name is not ("." or "..") &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        !name.Contains('/') && !name.Contains('\\') && !name.Contains(':') &&
+        !IsDeviceName(name.Split('.', 2)[0].TrimEnd());
 
-    /// <summary>Writes the current settings as <paramref name="name"/>. Null on success, else the problem.</summary>
+    public bool Exists(string name) => IsExistingName(name) && File.Exists(PathOf(name));
+
+    /// <summary>Saves as a new config only. Null on success, else the problem.</summary>
     public string? Save(string name)
     {
         name = Clean(name);
         if (name.Length == 0) return "Type a name first.";
+        return SaveFile(PathOf(name), existing: false);
+    }
+
+    /// <summary>Overwrites the selected config without normalizing its existing filename.</summary>
+    internal string? SaveExisting(string name) => IsExistingName(name)
+        ? SaveFile(PathOf(name), existing: true) : "That isn't a config filename.";
+
+    private string? SaveFile(string path, bool existing)
+    {
         try
         {
             Directory.CreateDirectory(Folder);
-            if (File.Exists(PathOf(name)))
+            if (existing)
             {
-                var old = FileLimits.ReadText(PathOf(name), FileLimits.ConfigBytes, "config");
-                if (Migration.NewerSchema(JsonNode.Parse(old) as JsonObject, Version) is { } problem) return problem;
+                var old = FileLimits.ReadText(path, FileLimits.ConfigBytes, "config");
+                var json = JsonNode.Parse(old, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false });
+                if (Migration.NewerSchema(json as JsonObject, Version) is { } problem) return problem;
             }
-            // A unique temp file, flushed to disk, then renamed: atomic and durable, like the settings file.
-            Persistence.BackgroundWriter.WriteFile(PathOf(name), FileLimits.CheckedText(Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }), FileLimits.ConfigBytes, "config"));
+            else if (File.Exists(path)) return AlreadyExists(path);
+
+            // Make the destination's existence requirement part of the actual
+            // atomic operation. It can change while preparing the document.
+            var text = FileLimits.CheckedText(Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }), FileLimits.ConfigBytes, "config");
+            if (existing) BackgroundWriter.ReplaceFile(path, text);
+            else BackgroundWriter.WriteFile(path, text, overwrite: false);
             Refresh();
             return null;
+        }
+        catch (FileNotFoundException) when (existing)
+        {
+            return "That config no longer exists.";
+        }
+        catch (IOException) when (!existing && File.Exists(path))
+        {
+            return AlreadyExists(path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -98,12 +129,16 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         }
     }
 
+    private static string AlreadyExists(string path) =>
+        $"A config named \"{Path.GetFileNameWithoutExtension(path)}\" already exists. Choose it or use another name.";
+
     /// <summary>Puts the config's settings into the menu. Null on success, else the problem.</summary>
     public string? Load(string name)
     {
+        if (!IsExistingName(name)) return "That isn't a config filename.";
         try
         {
-            return Apply(Persistence.FileLimits.ReadText(PathOf(Clean(name)), Persistence.FileLimits.ConfigBytes, "config"));
+            return Apply(FileLimits.ReadText(PathOf(name), FileLimits.ConfigBytes, "config"));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -113,9 +148,12 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
 
     public string? Delete(string name)
     {
+        if (!IsExistingName(name)) return "That isn't a config filename.";
         try
         {
-            File.Delete(PathOf(Clean(name)));
+            var path = PathOf(name);
+            if (!File.Exists(path)) return "That config no longer exists.";
+            File.Delete(path);
             Refresh();
             return null;
         }
@@ -133,9 +171,9 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject document) return "That isn't a config.";
+            if (JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject document) return "That isn't a config.";
             if (Migration.ReadConfigSettings(document, Version, Migrate, out var settings) is { } problem) return problem;
-            var read = SettingsJson.Read(rows(), settings);
+            var read = SettingsJson.Read(rows(), settings, changes);
             changes?.CheckAndSettle(ChangeReason.Config);
             return read > 0 ? null : "Nothing in it matches these settings.";
         }

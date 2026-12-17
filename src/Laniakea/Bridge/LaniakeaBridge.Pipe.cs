@@ -25,9 +25,13 @@ public sealed partial class LaniakeaBridge
         if (!_server.IsCurrent(session)) return;
         _session = session;
         Volatile.Write(ref _lastRejectedProtocol, -1);
-        _warned.Clear();
+        lock (_warningGate)
+        {
+            _warned.Clear();
+            _warnedBytes = 0;
+        }
         Interlocked.Exchange(ref _resync, 0);
-        _resyncSent = 0;
+        (_resyncCursor, _resyncSent) = (0, 0);
         _readyPending = true;
         _connectionAnnounced = false;
         Interlocked.Exchange(ref _lostPresses, 0);
@@ -36,9 +40,10 @@ public sealed partial class LaniakeaBridge
         // Hello, then every setting, then ready: the game's features turn on with a complete set.
         Send(Wire.Line(Wire.Hello, session.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var count = 0;
-        foreach (var (name, value) in _hooks.Settings())
+        foreach (var setting in _hooks.SettingsFrom(0))
         {
-            SendSetting(name, value);
+            if (!setting.Available) continue;
+            SendSetting(setting.Name, setting.Value);
             count++;
         }
 
@@ -51,6 +56,9 @@ public sealed partial class LaniakeaBridge
     internal void OnDisconnected(BridgeServer.Session session)
     {
         _values.Clear();
+        _publishedBytes = 0;
+        _saidPublishLimit = false;
+        ReleasePuts(session);
         _hooks.Post(() =>
         {
             if (!ReferenceEquals(_session, session)) return;
@@ -91,31 +99,18 @@ public sealed partial class LaniakeaBridge
     internal void Heard(BridgeServer.Session session, List<string> fields)
     {
         Interlocked.Exchange(ref _lastHeard, Environment.TickCount64);
-        if (LogTraffic && fields.At(0) != Wire.Beat) _hooks.Log.Info($"Bridge \"{Name}\" ← {string.Join(" ", fields)}");
+        if (LogTraffic && fields.At(0) != Wire.Beat) _hooks.Log.Info($"Bridge \"{Name}\" ← {LineFramer.Preview(string.Join(" ", fields), 1024)}");
         switch (fields.At(0))
         {
             case Wire.Publish:
-                var published = fields.At(1);
-                if (!_values.ContainsKey(published) && _values.Count >= MaxTracked)
-                {
-                    // A game that publishes without end must not grow the menu's memory forever.
-                    if (WarnOnce("cap:values"))
-                        _hooks.Log.Warn($"Bridge \"{Name}\": over {MaxTracked} published names; new ones are ignored.");
-                    break;
-                }
-                if (_values.TryAdd(published, fields.At(2)))
-                    _hooks.Log.Info($"Bridge \"{Name}\": the game publishes \"{published}\".");
-                else
-                    _values[published] = fields.At(2);
+                ReceivePublished(fields.At(1), fields.At(2));
                 break;
             case Wire.Note:
-                var kind = Enum.TryParse<NoticeKind>(fields.At(1), true, out var parsed) ? parsed : NoticeKind.Info;
-                var text = fields.At(2);
+                var kind = Enum.TryParse<NoticeKind>(fields.At(1), true, out var parsed) && Enum.IsDefined(parsed)
+                    ? parsed : NoticeKind.Info;
+                var text = LineFramer.Preview(fields.At(2), 1024);
                 _hooks.Log.Write(kind == NoticeKind.Error ? LogLevel.Error : LogLevel.Info, $"Bridge \"{Name}\": game note: {text}");
-                if (NoteShown()) _hooks.Post(() =>
-                {
-                    if (_server.IsCurrent(session)) Notifications.Show(text, kind);
-                });
+                if (NoteShown()) PostNote(session, text, kind);
                 break;
             case Wire.Put:
                 Put(session, fields.At(1), fields.At(2));
@@ -123,27 +118,61 @@ public sealed partial class LaniakeaBridge
             case Wire.Beat:
                 break;
             default:
-                if (WarnOnce("line:" + fields.At(0)))
-                    _hooks.Log.Warn($"Bridge \"{Name}\": the game sent \"{fields.At(0)}\", which this menu doesn't know. Is one side's bridge older?");
+                var unknown = LineFramer.Preview(fields.At(0));
+                if (WarnOnce("line:" + unknown))
+                    _hooks.Log.Warn($"Bridge \"{Name}\": the game sent \"{unknown}\", which this menu doesn't know. Is one side's bridge older?");
                 break;
         }
+    }
+
+    // Only the active pipe reader mutates this cache. Value<T> reads concurrently.
+    private void ReceivePublished(string name, string value)
+    {
+        if (!LineFramer.ValidName(name)) return;
+        var known = _values.TryGetValue(name, out var previous);
+        var bytes = LineFramer.RetainedBytes(value) + (known
+            ? -LineFramer.RetainedBytes(previous!) : LineFramer.RetainedBytes(name));
+        if ((!known && _values.Count >= MaxTracked) || _publishedBytes + bytes > PublishedByteLimit)
+        {
+            if (!_saidPublishLimit)
+            {
+                _saidPublishLimit = true;
+                _hooks.Log.Warn($"Bridge \"{Name}\": its published values exceeded the name or memory limit; extra data is ignored.");
+            }
+            return;
+        }
+        _values[name] = value;
+        _publishedBytes += bytes;
+        if (!known) _hooks.Log.Info($"Bridge \"{Name}\": the game publishes \"{name}\".");
+    }
+
+    private int _postedNotes;
+
+    private void PostNote(BridgeServer.Session session, string text, NoticeKind kind)
+    {
+        if (Interlocked.Increment(ref _postedNotes) > 32)
+        {
+            Interlocked.Decrement(ref _postedNotes);
+            return;
+        }
+        _hooks.Post(() =>
+        {
+            try { if (_server.IsCurrent(session)) Notifications.Show(text, kind); }
+            finally { Interlocked.Decrement(ref _postedNotes); }
+        });
     }
 
     // One "set" line. A value longer than the game accepts (LineFramer.MaxLineBytes)
     // would make the game drop the connection, reconnect and get it again,
     // forever: it isn't sent, and that is said once per setting.
-    private void SendSetting(string name, object? value)
+    private BridgeServer.SendResult SendSetting(string name, object? value)
     {
+        if (_session is not { } session) return BridgeServer.SendResult.Unavailable;
         var line = Wire.Line(Wire.Set, name, Text(value));
-        var bytes = LineFramer.TooLong(line);
-        if (bytes == 0)
-        {
-            Send(line);
-            return;
-        }
-
-        if (WarnOnce("too-long:" + name))
+        var result = Send(session, line, out var bytes);
+        if (result == BridgeServer.SendResult.TooLong && WarnOnce("too-long:" + name))
             _hooks.Log.Warn($"Bridge \"{Name}\": the setting \"{name}\" is {bytes / 1024} KB as text, more than the bridge's " +
                 $"{LineFramer.MaxLineBytes / 1024} KB line limit, so the game doesn't get it (it keeps the last value it had, or its fallback).");
+        return result;
     }
 }

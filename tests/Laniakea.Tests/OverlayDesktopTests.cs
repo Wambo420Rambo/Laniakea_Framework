@@ -60,20 +60,11 @@ public sealed class OverlayDesktopTests
         TestCategories.RequireDesktop();
         using var probe = new OverlayWindow("laniakea-probe");
         probe.Show();
-        if (!DesktopProbe.Focus(probe.Handle))
-            Assert.Skip("This desktop won't let the test put the probe window in front.");
+        Assert.True(DesktopProbe.Focus(probe.Handle), "Desktop preflight could not focus the probe window.");
 
         var title = Title("hidden");
         using var app = LaniakeaMenu.Create(new Sample(), Options(title, startHidden: true));
-        try
-        {
-            app.Start();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        app.Start();
 
         var overlay = WaitForOverlay(title);
         Assert.NotEqual(IntPtr.Zero, overlay);
@@ -91,20 +82,11 @@ public sealed class OverlayDesktopTests
         TestCategories.RequireDesktop();
         using var probe = new OverlayWindow("laniakea-probe");
         probe.Show();
-        if (!DesktopProbe.Focus(probe.Handle))
-            Assert.Skip("This desktop won't let the test put the probe window in front.");
+        Assert.True(DesktopProbe.Focus(probe.Handle), "Desktop preflight could not focus the probe window.");
 
         var title = Title("focus");
         using var app = LaniakeaMenu.Create(new Sample(), Options(title, startHidden: true));
-        try
-        {
-            app.Start();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        app.Start();
 
         var overlay = WaitForOverlay(title);
         Assert.NotEqual(IntPtr.Zero, overlay);
@@ -354,15 +336,7 @@ public sealed class OverlayDesktopTests
             TargetWindowClass = target.ClassName,
         };
         using var app = LaniakeaMenu.Create(new Sample(), options);
-        try
-        {
-            app.Start();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        app.Start();
 
         var overlay = WaitForOverlay(title);
         Assert.NotEqual(IntPtr.Zero, overlay);
@@ -397,15 +371,7 @@ public sealed class OverlayDesktopTests
             AutoSave = true, SettingsFile = Path.Combine(Path.GetTempPath(), $"laniakea-panic-{Guid.NewGuid():N}.json"),
         };
         using var app = LaniakeaMenu.Create(settings, options);
-        try
-        {
-            app.Start();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        app.Start();
 
         Assert.NotEqual(IntPtr.Zero, WaitForOverlay(title));
         app.Set(s => s.On = true);
@@ -420,7 +386,7 @@ public sealed class OverlayDesktopTests
     }
 
     [Fact]
-    public void Unload_closes_and_saves_like_the_menu_button()
+    public void Stop_closes_the_real_overlay_and_saves_its_last_settings()
     {
         TestCategories.RequireDesktop();
         var title = Title("unload");
@@ -435,15 +401,7 @@ public sealed class OverlayDesktopTests
             AutoSave = true, SettingsFile = Path.Combine(Path.GetTempPath(), $"laniakea-unload-{Guid.NewGuid():N}.json"),
         };
         using var app = LaniakeaMenu.Create(new Sample(), options);
-        try
-        {
-            app.Start();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-            Assert.Skip($"The overlay couldn't start here: {error.Message}");
-            return;
-        }
+        app.Start();
 
         Assert.NotEqual(IntPtr.Zero, WaitForOverlay(title));
         app.Set(s => s.On = true);

@@ -27,6 +27,7 @@ internal sealed class GeneratedValue<TOwner, TValue>(string name, MemberKind kin
     public override bool CanRead => get is not null;
     public override bool CanWrite => set is not null;
     public override bool IsInitOnly => (flags & ShapeMember.ReadOnly) != 0;
+    public override bool IsVirtualProperty => (flags & ShapeMember.VirtualProperty) != 0;
     public override bool PublicGet => kind == MemberKind.Field ? IsPublic : (flags & ShapeMember.PublicGet) != 0;
     public override bool PublicSet => kind == MemberKind.Field ? IsPublic : (flags & ShapeMember.PublicSet) != 0;
     public override IReadOnlyList<Type> Parameters => [];
@@ -54,12 +55,13 @@ internal sealed class GeneratedValue<TOwner, TValue>(string name, MemberKind kin
         var property = JsonMetadataServices.CreatePropertyInfo(options, new JsonPropertyInfoValues<TValue>
         {
             IsProperty = kind == MemberKind.Property,
+            IsVirtual = IsVirtualProperty,
             IsPublic = true,
             DeclaringType = typeof(TOwner),
             PropertyName = name,
             JsonPropertyName = jsonName,
             IgnoreCondition = ignore,
-            Getter = get is null ? null : target => get((TOwner)target),
+            Getter = !PublicGet || get is null ? null : target => get((TOwner)target),
             Setter = write && set is not null ? (target, value) => set((TOwner)target, value!) : null,
         });
         property.IsRequired = (flags & ShapeMember.Required) != 0; // C# required: System.Text.Json insists on it too
@@ -90,6 +92,8 @@ internal sealed class GeneratedMethod<TOwner>(string name, int flags, Attribute[
     public override Func<object, T> Getter<T>() => throw new InvalidOperationException($"{name} is a method.");
     public override Action<object, T> Setter<T>() => throw new InvalidOperationException($"{name} is a method.");
 
+    public override bool CanCall => call is not null;
+
     public override object? Call(object? target, object? argument = null) =>
-        (call ?? throw new InvalidOperationException($"{name} takes {parameters.Length} parameters."))((TOwner)target!, argument);
+        (call ?? throw new InvalidOperationException($"{name} has no supported callable signature."))((TOwner)target!, argument);
 }

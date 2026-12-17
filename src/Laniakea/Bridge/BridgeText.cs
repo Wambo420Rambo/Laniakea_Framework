@@ -21,6 +21,7 @@ internal static class BridgeText
         string text => text,
         bool flag => flag ? "true" : "false",
         Enum named => named.ToString(),
+        DateTime date => date.ToString("O", CultureInfo.InvariantCulture),
         Vector2 v => Join(v.X, v.Y),
         Vector3 v => Join(v.X, v.Y, v.Z),
         Vector4 v => Join(v.X, v.Y, v.Z, v.W),
@@ -81,7 +82,7 @@ internal static class BridgeText
             TypeCode.Single => float.TryParse(text, Real, c, out var v) ? v : null,
             TypeCode.Double => double.TryParse(text, Real, c, out var v) ? v : null,
             TypeCode.Decimal => decimal.TryParse(text, NumberStyles.Number, c, out var v) ? v : null,
-            TypeCode.DateTime => DateTime.TryParse(text, c, DateTimeStyles.None, out var v) ? v : null,
+            TypeCode.DateTime => DateTime.TryParse(text, c, DateTimeStyles.RoundtripKind, out var v) ? v : null,
             _ => null,
         };
     }

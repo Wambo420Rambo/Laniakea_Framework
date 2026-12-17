@@ -26,7 +26,7 @@ protected by anti-cheat can get your account banned.
 | Current user only | On Windows the pipe's access list allows only the Windows user who runs the menu. Other users on the machine can't open it. |
 | No network | Network logons are denied, so the pipe can't be opened from another machine. |
 | First instance | The menu creates the pipe as the first instance of its name. If another program already holds the bridge's pipe name (the default is `Laniakea.Bridge.<name>`), the menu doesn't share it. |
-| Real process id | The game says its process id in `hello`. The menu asks Windows which process really connected, refuses a mismatch (`"A program said it is process X but is process Y, so it was refused."`) and always follows the real process. |
+| Real process id | The game says its process id in `hello`. The menu asks Windows which process really connected, refuses a mismatch (`"A program said it is process X but is process Y, so it was refused."`) and follows the OS-reported process when available. |
 | Off Windows | The pipe uses .NET's `CurrentUserOnly` option. |
 
 A program running as the same Windows user can still connect: the bridge
@@ -50,8 +50,13 @@ is opt-in and must be passed to both sides.
 | Picture | 16 MB, local files only | A network path (`\\server\…`, `//…`) or URL (`…://…`) is refused. |
 | A game's change request (`link.Set`) | Only settings the game can read, and not while the menu shows them locked (`EnableIf`) | Refused with a reason; `bridge.AllowGameChanges = false` refuses all. |
 
-**Unreleased:** The game side also applies the distinct-name limits.
-A setting it rejects at the limit doesn't trigger `Changed`.
+**Unreleased:** The game also checks that the Windows pipe owner is its own
+account and does not permit the server to impersonate it. This is not a
+separate identity boundary for programs running as that same account. Each
+send queue also caps estimated retained data at 8 MiB; the callback queue
+caps retained data at 4 MiB. Received setting values and telemetry each have
+an 8 MiB budget on their respective sides. A setting that is rejected at a
+limit doesn't trigger `Changed`.
 
 The values are copied from `FileLimits.cs`, `LineFramer.cs`, `ShareCode.cs`
 and the bridge code. Random and broken input
