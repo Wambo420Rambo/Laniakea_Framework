@@ -17,7 +17,11 @@ internal sealed partial class ChangeTracker
     private long _version;
     private volatile object? _snapshot;
     private volatile bool _snapshotStale = true;
-    private volatile bool _snapshotWanted;
+    // An unobserved copy can be updated in place until the first reader claims it.
+    private readonly object _snapshotGate = new();
+    private readonly HashSet<Row> _dirty = [];
+    private readonly HashSet<Row> _roots;
+    private bool _observed;
 
     /// <param name="rows">The developer's rows; buttons, labels and separators have no value slot.</param>
     /// <param name="createCopy">Makes a new settings object for <see cref="Snapshot"/>, or null if the class can't.</param>
@@ -25,6 +29,7 @@ internal sealed partial class ChangeTracker
     {
         _createCopy = createCopy;
         foreach (var row in rows) Track(row);
+        _roots = [.. _slots.Keys];
     }
 
     /// <summary>Starts watching a row made later (a list item's rows).</summary>
@@ -51,6 +56,9 @@ internal sealed partial class ChangeTracker
     /// <summary>Goes up by one for every setting that changes.</summary>
     public long Version => Interlocked.Read(ref _version);
 
+    private long _publishedVersion;
+    public long PublishedVersion => Interlocked.Read(ref _publishedVersion);
+
     public bool CanSnapshot => _createCopy is not null;
 
     /// <summary>
@@ -65,27 +73,40 @@ internal sealed partial class ChangeTracker
             throw new InvalidOperationException(
                 "The settings class has no public parameterless constructor, so Laniakea UI can't copy it. Add one to use Snapshot().");
 
-        if (_snapshot is { } copy)
+        lock (_snapshotGate)
         {
-            if (_snapshotStale) _snapshotWanted = true;
-            return copy;
+            _observed = true;
+            if (_snapshot is null)
+            {
+                _snapshot = Copy();
+                _snapshotStale = false;
+                _dirty.Clear();
+            }
+            return _snapshot;
         }
-
-        RefreshSnapshot(force: true);
-        return _snapshot!;
     }
 
-    /// <summary>
-    /// Remakes the snapshot if it is stale and someone asked for it since (or
-    /// <paramref name="force"/>). Call only where nothing else edits the settings:
-    /// on the render thread, or before the menu starts.
-    /// </summary>
+    // A copy already handed to a reader stays immutable. Between reads only
+    // update dirty rows in our private copy. Publish at each frame boundary.
     public void RefreshSnapshot(bool force = false)
     {
-        if (_createCopy is null || !_snapshotStale || (!force && !_snapshotWanted)) return;
+        if (_createCopy is null) return;
+        if (!_snapshotStale)
+        {
+            if (PublishedVersion != Version) Interlocked.Exchange(ref _publishedVersion, Version); // rebind
+            return;
+        }
+        lock (_snapshotGate)
+        {
+            if (_snapshot is null || _observed)
+                _snapshot = Copy();
+            else
+                foreach (var row in _dirty) CopyRow(row, _snapshot);
+            _observed = false;
+            Interlocked.Exchange(ref _publishedVersion, Version);
+        }
+        _dirty.Clear();
         _snapshotStale = false;
-        _snapshotWanted = false;
-        _snapshot = Copy();
     }
 
     /// <summary>The last changes, for Ctrl+Z. Loading the file and undoing aren't recorded.</summary>
@@ -120,7 +141,12 @@ internal sealed partial class ChangeTracker
     private IReadOnlyList<SettingChange> Put(UndoHistory.Entry entry, ChangeReason reason)
     {
         for (var i = entry.Rows.Length - 1; i >= 0; i--)
-            entry.Rows[i].Control.Restore(entry.Rows[i].Member!, entry.Before[i]);
+        {
+            var row = entry.Rows[i];
+            if (entry.Before[i] is UndoHistory.KeyEdit edit) row.Hotkey!.Key = edit.Key;
+            else row.Control.Restore(row.Member!, entry.Before[i]);
+        }
+
         return Check(reason, entry.Rows);
     }
 
@@ -143,8 +169,18 @@ internal sealed partial class ChangeTracker
     private object Copy()
     {
         var copy = _createCopy!();
-        foreach (var row in _slots.Keys)
-            row.Control.Load(row.Member!.For(copy), row.Control.Save(row.Member));
+        foreach (var row in _roots) CopyRow(row, copy);
         return copy;
+    }
+
+    private void CopyRow(Row row, object copy)
+    {
+        if (_slots[row].CopyScalar(copy)) return;
+        var member = row.Member!;
+        var target = member.For(copy);
+        if (member.Get() is null)
+            target.Set(null);
+        else
+            row.Control.Load(target, row.Control.Save(member));
     }
 }

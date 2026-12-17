@@ -110,21 +110,46 @@ internal static class BridgeScenarios
             "the worst single change: Set waits for the next headless frame, and a GC pause or the OS scheduler lands here");
 
         var menuMessages = quick ? 5000 : 20_000;
+        const int burstBase = 100_000; // disjoint from warm-up and latency submissions
+        var observed = new bool[menuMessages];
+        var observedCount = 0;
+        link.Changed += Observe;
+        void Observe(string key, string text)
+        {
+            if (key != "Value" || !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) return;
+            var slot = value - (burstBase + 1);
+            if ((uint)slot >= (uint)observed.Length || observed[slot]) return;
+            observed[slot] = true;
+            observedCount++;
+        }
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
         var allocatedStart = GC.GetTotalAllocatedBytes(precise: false);
         var clock = Stopwatch.StartNew();
-        for (var i = 1; i <= menuMessages; i++) value.Set(i);
-        host.Draw(); // one frame applies every queued Set and hands the lines to the send thread
-        var apply = clock.Elapsed.TotalMilliseconds;
-        WaitUntil(() => link.Get("Value", -1) == menuMessages, host);
+        for (var i = 1; i <= menuMessages; i++) value.Set(burstBase + i);
+        host.Draw(); // the first frame starts draining queued changes
+        var firstFrame = clock.Elapsed.TotalMilliseconds;
+        WaitUntil(() =>
+        {
+            link.Poll();
+            return link.Get("Value", -1) == burstBase + menuMessages;
+        }, host);
         var menuSeconds = clock.Elapsed.TotalSeconds;
         var menuBytes = GC.GetTotalAllocatedBytes(precise: false) - allocatedStart;
-        scenario.Add("Menu to game throughput", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s",
-            $"{menuMessages} settings in {ReportWriter.Number(menuSeconds * 1000, 1)} ms; one frame applied them in {ReportWriter.Number(apply, 1)} ms");
-        scenario.Add("Menu to game cost", ReportWriter.Number(menuBytes / (double)menuMessages) + " B/msg",
-            "the Set queue plus one frame, not only the pipe");
+        scenario.Add("Menu to game offered rate", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s",
+            $"{menuMessages} submitted; first draw finished {ReportWriter.Number(firstFrame, 1)} ms after submission started. Rate ends at final value, not verified per-message delivery.");
+        scenario.Add("Menu to game cost per submitted change", ReportWriter.Number(menuBytes / (double)menuMessages) + " B/msg",
+            "whole-process allocations through the final value, divided by submissions");
+
+        WaitUntil(() =>
+        {
+            link.Poll();
+            return observed[^1];
+        }, host);
+        link.Changed -= Observe;
+        scenario.Add("Menu to game observed callbacks", $"{observedCount:N0} / {menuMessages:N0}",
+            "distinct submitted IDs seen by the game Changed callback through the final ID; missing IDs are not necessarily dropped on the wire");
 
         var gameMessages = quick ? 5000 : 20_000;
         var publishClock = Stopwatch.StartNew();
@@ -142,14 +167,14 @@ internal static class BridgeScenarios
         }
 
         var publishSeconds = publishClock.Elapsed.TotalSeconds;
-        scenario.Add("Game to menu throughput", ReportWriter.Rate(gameMessages / publishSeconds) + " msg/s",
-            $"{gameMessages} lines in {batch}-line batches; the link's outgoing queue holds 1,024, so a tight burst would drop lines");
+        scenario.Add("Game to menu offered rate", ReportWriter.Rate(gameMessages / publishSeconds) + " msg/s",
+            $"{gameMessages} submissions in {batch}-line batches; only each final value is verified");
 
         report.Highlight("Bridge", "Latency P50", ReportWriter.Number(Percentile(latencies, 0.50), 3) + " ms");
         report.Highlight("Bridge", "Latency P95", ReportWriter.Number(Percentile(latencies, 0.95), 3) + " ms");
         report.Highlight("Bridge", "Latency P99", ReportWriter.Number(Percentile(latencies, 0.99), 3) + " ms");
         report.Highlight("Bridge", "Latency max", ReportWriter.Number(latencies[^1], 3) + " ms");
-        report.Highlight("Bridge", "Throughput (menu→game)", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s");
+        report.Highlight("Bridge", "Offered rate (menu→game)", ReportWriter.Rate(menuMessages / menuSeconds) + " msg/s");
     }
 
     /// <summary>
@@ -209,7 +234,7 @@ internal static class BridgeScenarios
         var slope = Slope(heapSamples); // bytes per second, of the heap between collections
 
         scenario.Add("Long run", $"{seconds} s, {frames} frames",
-            $"{menuMessages.ToString("N0", CultureInfo.InvariantCulture)} changes menu→game and {gameMessages.ToString("N0", CultureInfo.InvariantCulture)} values game→menu at 60 frames/s");
+            $"{menuMessages.ToString("N0", CultureInfo.InvariantCulture)} changes offered menu→game and {gameMessages.ToString("N0", CultureInfo.InvariantCulture)} values offered game→menu at a target of 60 frames/s");
         scenario.Add("Long run: managed heap after full GC", $"{ReportWriter.Bytes(heapStart)} → {ReportWriter.Bytes(heapEnd)}",
             $"{(heapEnd >= heapStart ? "+" : "−")}{ReportWriter.Bytes(Math.Abs(heapEnd - heapStart))} over the run");
         scenario.Add("Long run: working set", $"{ReportWriter.Bytes(workingSetStart)} → {ReportWriter.Bytes(workingSetEnd)}",

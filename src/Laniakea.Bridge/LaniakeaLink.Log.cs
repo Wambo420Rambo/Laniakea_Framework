@@ -30,7 +30,7 @@ public sealed partial class LaniakeaLink
     /// </summary>
     public bool LogTraffic { get; set; }
 
-    private void Say(string text) => Queue(() => Log?.Invoke(text));
+    private void Say(string text) => Queue(() => Deliver(Log, text));
 
     private void Warn(string key, string text)
     {
@@ -51,8 +51,9 @@ public sealed partial class LaniakeaLink
         string[] known;
         lock (_gate)
         {
+            if (_readySession is null) return null;
             if (_values.TryGetValue(name, out var value)) return value;
-            if (!_connected || _warned.Contains("get:" + name)) return null;
+            if (_warned.Contains("get:" + name)) return null;
             known = _values.Keys.ToArray();
         }
 

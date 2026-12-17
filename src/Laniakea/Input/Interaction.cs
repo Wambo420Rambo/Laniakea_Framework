@@ -79,6 +79,8 @@ internal sealed class Interaction(Key menuKey, Key panicKey, Host.LaniakeaContex
     /// <summary>Raised when a <c>Ui</c> value widget changed: a value changed, but no tracked object was edited in place.</summary>
     public event Action? ValuesChanged;
 
+    internal bool CanResetRows { get; set; } = true;
+
     public bool IsReserved(Key key) => key != Key.None && (key == menuKey || key == panicKey);
 
     public void OpenPopup(string owner, int frame)

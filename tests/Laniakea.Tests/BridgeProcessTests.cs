@@ -45,8 +45,9 @@ public sealed class BridgeProcessTests : IDisposable
     [Fact]
     public void A_real_process_connects_over_the_pipe_and_its_callbacks_run()
     {
+        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
         var dll = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "../../../../../samples/Laniakea.Bridge.Sample/bin/Debug/net10.0/Laniakea.Bridge.Sample.dll"));
+            $"../../../../../samples/Laniakea.Bridge.Sample/bin/{configuration}/net10.0/Laniakea.Bridge.Sample.dll"));
         if (!File.Exists(dll)) Assert.Skip("Build samples/Laniakea.Bridge.Sample first.");
 
         using var process = Process.Start(new ProcessStartInfo("dotnet", $"\"{dll}\"")

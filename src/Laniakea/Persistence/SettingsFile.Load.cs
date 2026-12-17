@@ -15,7 +15,16 @@ internal sealed partial class SettingsFile
 
         try
         {
-            var document = Upgrade(JsonNode.Parse(FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file")) as JsonObject);
+            if (JsonNode.Parse(FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file")) is not JsonObject input)
+                throw new JsonException("The settings file must contain a JSON object.");
+            if (Migration.NewerSchema(input, Version) is { } problem)
+            {
+                _readOnly = true;
+                LoadProblem = _problem = problem;
+                return 0;
+            }
+
+            var document = Upgrade(input);
             var loaded = 0;
             foreach (var store in Stores)
                 if (document?[store] is JsonObject saved)
@@ -24,6 +33,7 @@ internal sealed partial class SettingsFile
             WindowSize = ReadWindowSize(window);
             WindowPosition = ReadWindowPosition(window);
             if (document?["values"] is JsonObject values) Values.Read(values);
+            _hasFile = true;
             changes?.Check(ChangeReason.Load);
             return loaded;
         }
@@ -54,6 +64,7 @@ internal sealed partial class SettingsFile
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            _readOnly = true; // Never replace a file we failed to back up.
             LoadProblem += $" It couldn't be moved aside either ({error.Message}).";
         }
     }

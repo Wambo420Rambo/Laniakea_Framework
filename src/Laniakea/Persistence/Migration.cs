@@ -10,6 +10,30 @@ namespace Laniakea.Persistence;
 /// </summary>
 internal static class Migration
 {
+    public static string? NewerSchema(JsonObject? document, int supported)
+    {
+        if (document?["version"] is JsonValue value && value.TryGetValue<int>(out var version) && version > supported)
+            return $"This file uses version {version}. Version {supported} cannot safely update it. Use a newer app.";
+        return null;
+    }
+
+    // Named config files and pasted JSON use the same schema rules. Compact codes do not have a document version.
+    internal static string? ReadConfigSettings(JsonObject document, int version, Func<JsonObject, int, JsonObject>? migrate,
+        out JsonObject settings)
+    {
+        settings = [];
+        // A custom migration can reshape a whole older document. Require an
+        // explicit supported legacy version before handing it a foreign shape;
+        // versionless/pasted JSON still needs the normal settings envelope.
+        var reshapingLegacy = migrate is not null && document["version"] is JsonValue value &&
+            value.TryGetValue<int>(out var from) && from > 0 && from < version;
+        if (NewerSchema(document, version) is { } problem) return problem;
+        if (document["settings"] is not JsonObject && !reshapingLegacy) return "That isn't a config.";
+        if (Upgrade(document, version, migrate)?["settings"] is not JsonObject upgraded) return "That isn't a config.";
+        settings = upgraded;
+        return null;
+    }
+
     /// <summary>
     /// The document in the current shape. An exception from
     /// <paramref name="migrate"/> comes back as a <see cref="JsonException"/>,

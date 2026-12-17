@@ -35,11 +35,11 @@ internal interface IOverlayLoopHost
     /// <summary>Handles every waiting Windows message.</summary>
     void PumpMessages();
 
-    /// <summary>Remakes the device after it was lost, if it was.</summary>
-    void RecoverDevice();
+    /// <summary>Remakes the device after loss, or returns false while it still needs rebuilding.</summary>
+    bool RecoverDevice();
 
-    /// <summary>Applies the fonts a previous frame asked for.</summary>
-    void ApplyFonts();
+    /// <summary>Applies pending fonts, or returns false if their upload needs device recovery.</summary>
+    bool ApplyFonts();
 
     /// <summary>Places the window on the target. False while there is nothing to draw.</summary>
     bool Follow();
@@ -87,9 +87,13 @@ internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock)
         {
             host.PumpMessages();
             if (host.Closing) break;
-            host.RecoverDevice();
-            host.ApplyFonts();
-            var showing = host.Follow(); // before the frame, so ImGui already has the new size
+            var showing = host.Follow(); // may synchronously resize the swap chain
+            if (!host.RecoverDevice() || !host.ApplyFonts()) // recover failures raised during Follow before any frame
+            {
+                lastFrameEmpty = false;
+                host.Idle();
+                continue;
+            }
 
             var delta = Math.Max((float)clock.Seconds, 1e-5f);
             clock.Restart();

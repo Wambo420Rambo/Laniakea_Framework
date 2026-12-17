@@ -73,10 +73,10 @@ internal sealed partial class MenuPages
     public bool ShareKeys;
 
     [Button("Paste code", Label = "Import", Description = "Reads a code from the clipboard and shows what it would change first.")]
-    public void Import() => ReadConfigCode();
+    public void Import() => ReadConfigCode(Clipboard.GetText());
 
-    [Label(Label = "Will change", ShowIf = nameof(ImportPending))]
-    public string ImportSummary => _importSummary;
+    [ImportPreview(Label = "Will change", ShowIf = nameof(ImportPending))]
+    public string[] ImportSummary => _importSummary;
 
     [Button("Apply", Label = "Use this code", ShowIf = nameof(ImportPending))]
     public void ApplyImport() => ApplyConfigCode();

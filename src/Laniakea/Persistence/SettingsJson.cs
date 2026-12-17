@@ -11,7 +11,7 @@ internal static class SettingsJson
         var json = new JsonObject();
         foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted))
             json[row.Member!.SavedName] = row.Control.Save(row.Member);
-        foreach (var row in rows.Where(r => hotkeys && r.Hotkey is not null && r.Member is not null))
+        foreach (var row in rows.Where(r => hotkeys && r.Hotkey is not null && r.Member is { Persisted: true }))
             json[Hotkey.JsonName(row.Member!.SavedName)] = row.Hotkey!.Key.ToString();
         return json;
     }
@@ -23,16 +23,19 @@ internal static class SettingsJson
         foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted))
             if (Find(saved, row.Member!, "", out var json) && row.Control.Load(row.Member!, json))
                 loaded++;
-        foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is not null))
+        foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is { Persisted: true }))
             if (Find(saved, row.Member!, Hotkey.JsonName(""), out var json)
                 && json?.GetValueKind() == System.Text.Json.JsonValueKind.String
-                && Enum.TryParse<Key>(json.GetValue<string>(), out var key) && Enum.IsDefined(key))
+                && Enum.TryParse<Key>(json.GetValue<string>(), out var key) && Enum.IsDefined(key) && row.Hotkey!.Accepts(key))
+            {
                 row.Hotkey!.Key = key;
+                loaded++;
+            }
         return loaded;
     }
 
     // Under the saved name, else under the member's own name (a file from before [SavedAs] was added).
-    private static bool Find(JsonObject saved, MemberBinding member, string suffix, out JsonNode? json) =>
+    internal static bool Find(JsonObject saved, MemberBinding member, string suffix, out JsonNode? json) =>
         saved.TryGetPropertyValue(member.SavedName + suffix, out json)
         || (member.SavedName != member.Name && saved.TryGetPropertyValue(member.Name + suffix, out json));
 }

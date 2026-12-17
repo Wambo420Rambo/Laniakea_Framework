@@ -22,13 +22,15 @@ internal sealed partial class LaniakeaContext
         get
         {
             if (_current is { } current) return current;
-            Interlocked.CompareExchange(ref _current, new LaniakeaContext(), null);
-            return _current!;
+            var created = new LaniakeaContext();
+            return Interlocked.CompareExchange(ref _current, created, null) ?? created;
         }
     }
 
     /// <summary>Makes this the context the static helpers use.</summary>
     public void MakeCurrent() => _current = this;
+
+    internal void ReleaseCurrent() => Interlocked.CompareExchange(ref _current, null, this);
 
     // The one running app of this process. The current context above, ImGui's
     // own context and the static helpers are process-wide, so two running
@@ -77,6 +79,20 @@ internal sealed partial class LaniakeaContext
 
         return new LaniakeaContext { _claimed = true };
     }
+
+    private volatile bool _keyboardNavigationRequested;
+
+    internal bool KeyboardNavigationRequested
+    {
+        get => _keyboardNavigationRequested;
+        set => _keyboardNavigationRequested = value;
+    }
+
+    // Only the rendering thread reads the effective policy. The overlay captures
+    // it before dispatching input; attached hosts capture it before drawing.
+    internal bool KeyboardNavigation { get; private set; }
+
+    internal bool CaptureKeyboardNavigation() => KeyboardNavigation = _keyboardNavigationRequested;
 
     public Textures.State Textures { get; } = new();
 
@@ -135,15 +151,30 @@ internal sealed partial class LaniakeaContext
     public volatile bool BindsPaused;
 
     /// <summary>
-    /// False while keys must not reach the app: a <c>Target</c> is set,
-    /// <c>KeysOnlyWhenTargetFocused</c> is on, and neither the game nor the
-    /// menu is in front. Hold binds read it. Read from any thread.
+    /// False while a native picture picker suspends keys, or the configured
+    /// target focus gate disallows them. Hold binds read it from any thread.
     /// </summary>
     public volatile bool KeysAllowed = true;
 
     /// <summary>Reads a key's state for binds: the global key state (Windows). Tests put a fake keyboard here.</summary>
     public Func<Key, bool> IsKeyDown = Input.Keyboard.IsDown;
 
+    // Render-thread only. The first GetAsyncKeyState read consumes a short tap;
+    // all consumers in this frame must observe that same sampled value.
+    private readonly byte[] _frameKeys = new byte[256];
+
+    internal void BeginKeyFrame() => Array.Clear(_frameKeys);
+
+    internal bool FrameKeyDown(Key key)
+    {
+        var index = (int)key;
+        if ((uint)index >= _frameKeys.Length) return IsKeyDown(key);
+        ref var state = ref _frameKeys[index];
+        if (state == 0) state = IsKeyDown(key) ? (byte)2 : (byte)1;
+        return state == 2;
+    }
+
     /// <summary>The app's <c>ButtonPressed</c>, raised before a button's method runs.</summary>
     public Action<ButtonPress>? ButtonPressed;
+    internal LaniakeaBridge? Bridge { get; set; }
 }

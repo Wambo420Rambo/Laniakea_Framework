@@ -34,6 +34,7 @@ right shows what your settings object holds.
 ## The two pieces
 
 ```csharp title="Stepper.cs"
+using System;
 using System.Runtime.CompilerServices;
 using Laniakea;
 using Laniakea.Rendering;
@@ -163,17 +164,36 @@ directly and build the control yourself. Throw `NotSupportedException` with a
 short reason to reject a member; Laniakea UI adds the member name.
 
 ```csharp
-public sealed class StepperAttribute(int max, [CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+using System;
+using System.Runtime.CompilerServices;
+using Laniakea;
+using Laniakea.Rendering;
+
+public sealed class BoundedStepperAttribute(int max, [CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
     : ControlAttribute(line, file)
 {
     public override Control CreateControl(Type valueType)
     {
         RequireType(valueType, typeof(int));
         if (max < 1) throw new NotSupportedException("max must be at least 1");
-        return new StepperControl(max);
+        return new BoundedStepperControl(max);
     }
 }
+
+public sealed class BoundedStepperControl(int max) : Control<int>
+{
+    public override void Draw(ControlContext context, ref int value)
+    {
+        if (context.Clicked(context.Bounds, out _) && value < max) value++;
+        context.Painter.Text(TextStyle.Body, context.Bounds, value.ToString(), context.Theme.Ink, Align.Center);
+    }
+
+    public override void Sanitize(ref int value) => value = Math.Clamp(value, 0, max);
+}
 ```
+
+Use `[BoundedStepper(12)]` on an `int` setting. It counts up to 12 and clamps
+values loaded from saved settings or set from code to `0..12`.
 
 ## Errors
 

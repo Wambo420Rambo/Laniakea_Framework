@@ -19,13 +19,18 @@ internal sealed class ScrollArea(Skin skin)
     public void ScrollTo(float offset) => Offset = offset;
 
     /// <summary>Applies the mouse wheel and keeps the offset in range. Call once per frame before drawing.</summary>
-    public void Update(Rect viewport, float contentHeight, bool enabled)
+    public void Update(Rect viewport, float contentHeight, bool enabled, bool pageKeys = false)
     {
         var max = MathF.Max(0f, contentHeight - viewport.H);
         var wheel = ImGui.GetIO().MouseWheel;
         if (enabled && wheel != 0f && ImGui.IsWindowHovered() && viewport.Contains(ImGui.GetIO().MousePos))
             Offset -= wheel * t.ScrollStep;
 
+        if (enabled && pageKeys && Host.LaniakeaContext.Current.KeyboardNavigation && !ImGui.GetIO().WantTextInput)
+        {
+            if (ImGui.IsKeyPressed(ImGuiKey.PageUp)) Offset -= viewport.H * 0.9f;
+            if (ImGui.IsKeyPressed(ImGuiKey.PageDown)) Offset += viewport.H * 0.9f;
+        }
         Offset = MathF.Round(Math.Clamp(Offset, 0f, max));
     }
 

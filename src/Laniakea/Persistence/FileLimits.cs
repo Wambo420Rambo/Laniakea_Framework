@@ -13,6 +13,15 @@ internal static class FileLimits
     /// <summary>A sound file (WAV or OGG). Decoded it is several times larger, so this stays well under the sound cache.</summary>
     public const long SoundBytes = 16L * 1024 * 1024;
 
+    // The writer uses UTF-8 without a BOM. Never replace a readable file with
+    // text the corresponding reader would refuse on the next launch.
+    public static string CheckedText(string text, long limit, string kind)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > limit)
+            throw new IOException($"The {kind} exceeds {limit / 1024} KB. The previous file was kept.");
+        return text;
+    }
+
     /// <summary>The file's text.</summary>
     /// <exception cref="IOException">It is larger than <paramref name="maxBytes"/> (or can't be read).</exception>
     public static string ReadText(string path, long maxBytes, string what)

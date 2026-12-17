@@ -27,8 +27,8 @@ internal interface IWindowSource
 /// <summary>
 /// Finds and follows <see cref="LaniakeaOptions.Target"/>: where its client area
 /// is, whether it is minimized, and whether it (or Laniakea UI) is in front.
-/// Windows is asked where the target is a few times a second; who is in front
-/// is checked every frame.
+/// An existing window's position and focus are checked every frame.
+/// Searching for a missing target is throttled.
 /// </summary>
 internal sealed class TargetTracker
 {
@@ -40,7 +40,7 @@ internal sealed class TargetTracker
     private readonly int _pollMilliseconds;
     private readonly bool _keysOnlyInFront;
     private readonly int _ownProcess = Environment.ProcessId;
-    private long _lastPoll = long.MinValue;
+    private long _lastLookup = long.MinValue;
 
     /// <param name="processId">A process to follow instead of the options' target (a bridged game).</param>
     public TargetTracker(LaniakeaOptions options, IWindowSource source, int processId = 0)
@@ -95,13 +95,18 @@ internal sealed class TargetTracker
     /// <summary>Raised when the target's window goes away (the game closed).</summary>
     public event Action? Lost;
 
-    /// <summary>Once a frame: who is in front, and (every few frames) where the target is.</summary>
+    /// <summary>Refreshes an existing window before positioning the overlay.</summary>
     public void Update(long now)
     {
-        if (now - _lastPoll >= _pollMilliseconds || _lastPoll == long.MinValue)
+        if (Found)
         {
-            _lastPoll = now;
-            Poll();
+            // Moving and resizing are independent of target discovery. The usual
+            // case is one cheap read of a known HWND, not a window enumeration.
+            if (!Read(Window)) Lookup(now);
+        }
+        else if (_lastLookup == long.MinValue || now - _lastLookup >= _pollMilliseconds)
+        {
+            Lookup(now);
         }
 
         var front = _source.Foreground();
@@ -117,13 +122,13 @@ internal sealed class TargetTracker
             _source.Activate(Window);
     }
 
-    private void Poll()
+    private void Lookup(long now)
     {
+        _lastLookup = now;
         var wasFound = Found;
-        if (Found && Read(Window)) return;
 
-        // Gone, or not found yet. A game that recreates its window (a new
-        // resolution) is found again in the same poll, with no Lost/Appeared.
+        // A game that recreates its window (e.g. on resolution change) is
+        // found again in the same update, with no Lost/Appeared.
         var window = _fixedWindow != IntPtr.Zero ? _fixedWindow : _source.Find(_name, _processId, _windowClass);
         if (window != IntPtr.Zero && Read(window))
         {

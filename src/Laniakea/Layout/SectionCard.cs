@@ -34,6 +34,17 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
         return height;
     }
 
+    internal float RowOffset(Section section, Row? target)
+    {
+        var top = HeaderHeight(section);
+        foreach (var row in ShownRows(section))
+        {
+            if (row == target) return top;
+            top += row.Control.Height(t) + t.RowGap;
+        }
+        return 0;
+    }
+
     // The rows the card shows, in the reused list.
     private List<Row> ShownRows(Section section)
     {
@@ -134,7 +145,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
             textX += size + t.ItemInset;
         }
 
-        p.Text(TextStyle.Caption, new Rect(textX, strip.Y, strip.Right - textX, strip.H),
-            section.HeadingText, hovered ? t.Ink : t.Ink2);
+        p.Literal(TextStyle.Caption, new Rect(textX, strip.Y, strip.Right - textX, strip.H),
+            interaction.Context.Heading(section.Title, section.HeadingText), hovered ? t.Ink : t.Ink2);
     }
 }

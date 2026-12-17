@@ -18,6 +18,9 @@ internal sealed partial class OverlayWindow : IDisposable
     private int _clickableStyle;
     private bool _clickable = true;
     private bool _shown;
+    private bool _nativeDialogOpen;
+    private uint PlacementFlags => SWP_NOACTIVATE | (_nativeDialogOpen ? SWP_NOZORDER : 0u);
+    internal bool NativeDialogOpen => _nativeDialogOpen;
     private Rect _placed;
 
     /// <param name="taskbar">True: a taskbar button and an Alt+Tab entry (<see cref="LaniakeaOptions.ShowInTaskbar"/>); false: a tool window with neither.</param>
@@ -90,7 +93,7 @@ internal sealed partial class OverlayWindow : IDisposable
         if (activate) CaptureForeground();
         ShowWindow(Handle, activate ? SW_SHOW : SW_SHOWNOACTIVATE);
         _shown = true;
-        _clickableStyle = GetWindowLong(Handle, GWL_EXSTYLE);
+        _clickableStyle = GetWindowLong(Handle, GWL_EXSTYLE) & ~WS_EX_TOPMOST;
         DwmExtendFrameIntoClientArea(Handle, new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 });
         _clickable = true;
         SetClickable(false);
@@ -106,7 +109,7 @@ internal sealed partial class OverlayWindow : IDisposable
         if (area != _placed)
         {
             _placed = area;
-            SetWindowPos(Handle, HWND_TOPMOST, (int)area.X, (int)area.Y, (int)area.W, (int)area.H, SWP_NOACTIVATE);
+            SetWindowPos(Handle, HWND_TOPMOST, (int)area.X, (int)area.Y, (int)area.W, (int)area.H, PlacementFlags);
         }
 
         if (_shown) return;
@@ -123,12 +126,30 @@ internal sealed partial class OverlayWindow : IDisposable
         _shown = false;
     }
 
+    /// <summary>Keep the overlay visible behind the picker, without intercepting its input.</summary>
+    internal void SetNativeDialogOpen(bool open)
+    {
+        if (open == _nativeDialogOpen || Handle == IntPtr.Zero) return;
+        _nativeDialogOpen = open;
+        if (open)
+        {
+            Input?.SuspendForDialog();
+            SetClickable(false);
+        }
+
+        // Do not activate either on demotion or restoration. The dialog owns
+        // foreground while open; afterward the user can choose what to focus.
+        SetWindowPos(Handle, open ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     /// <summary>Takes clicks (the menu wants the mouse) or lets them through to whatever is below.</summary>
     public void SetClickable(bool clickable)
     {
+        clickable &= !_nativeDialogOpen;
         if (clickable == _clickable || Handle == IntPtr.Zero) return;
         if (clickable) CaptureForeground(); // the next click may activate this window
-        _ = SetWindowLong(Handle, GWL_EXSTYLE, StyleFor(_clickableStyle, clickable));
+        var topmost = GetWindowLong(Handle, GWL_EXSTYLE) & WS_EX_TOPMOST;
+        _ = SetWindowLong(Handle, GWL_EXSTYLE, StyleFor(_clickableStyle | topmost, clickable));
         _clickable = clickable;
     }
 

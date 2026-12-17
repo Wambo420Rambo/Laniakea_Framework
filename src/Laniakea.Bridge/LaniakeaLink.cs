@@ -75,18 +75,20 @@ public sealed partial class LaniakeaLink : IDisposable
 
     private readonly string _pipe;
     private readonly string _name;
-    private int _lastBeat;
     private readonly object _gate = new object();
     private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<Action>> _buttons = new Dictionary<string, List<Action>>(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<ButtonSubscription>> _buttons = new Dictionary<string, List<ButtonSubscription>>(StringComparer.Ordinal);
     private const int OutgoingLimit = 1024;
-    private readonly BlockingCollection<string> _outgoing = new BlockingCollection<string>(OutgoingLimit);
+    // The writer and its producers can only reach the queue of the session they captured.
+    private sealed class Session
+    {
+        public readonly BlockingCollection<string> Outgoing = new BlockingCollection<string>(OutgoingLimit);
+    }
     private int _droppedCallbacks;
     private readonly CancellationTokenSource _stop = new CancellationTokenSource();
     private readonly Thread _thread;
-    private volatile bool _connected;
+    private volatile Session? _readySession;
     private volatile bool _menuOpen;
-    private volatile int _menuProtocol = Wire.Protocol;
     private volatile string? _problem;
     private volatile NamedPipeClientStream? _current;
 
@@ -117,14 +119,14 @@ public sealed partial class LaniakeaLink : IDisposable
     }
 
     /// <summary>True while the menu is connected.</summary>
-    public bool Connected => _connected;
+    public bool Connected => _readySession is not null;
 
     /// <summary>True while the menu is showing.</summary>
-    public bool MenuOpen => _menuOpen;
+    public bool MenuOpen => Connected && _menuOpen;
 
     /// <summary>
-    /// Why the connection was refused, or null: the menu refused it, or this
-    /// link refused a menu that speaks a different bridge protocol.
+    /// Why the connection was refused, in plain language, or null if no refusal
+    /// was reported. <see cref="Log"/> may include technical details.
     /// </summary>
     public string? Problem => _problem;
 
@@ -133,7 +135,8 @@ public sealed partial class LaniakeaLink : IDisposable
 
     /// <summary>
     /// Raised in <see cref="Poll"/> when the menu goes away (closed, panic key, crashed).
-    /// Turn every feature off and restore the game here. <see cref="Get{T}"/> already returns fallbacks.
+    /// Restore the game here. The callback reports the loss in order, even if a new menu
+    /// connects before you poll; check Connected for the current state. Get returns its fallback while disconnected or when the setting is missing or cannot convert.
     /// </summary>
     public event Action? MenuLost;
 

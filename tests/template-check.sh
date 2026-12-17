@@ -1,7 +1,7 @@
 #!/bin/bash
 # The template guard rail: pack Laniakea and the template, install the template
-# into a private hive, create a project from it and build it against the
-# freshly packed Laniakea. Run from the repo root: bash tests/template-check.sh
+# into a private hive, generate both modes and build them against the freshly
+# packed Laniakea. Run from the repo root: bash tests/template-check.sh
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -10,8 +10,8 @@ feed="$work/feed"
 dotnet pack "$root/src/Laniakea" -c Release -o "$feed" -p:EnableWindowsTargeting=true -nologo -v q
 dotnet pack "$root/templates/Laniakea.Templates" -c Release -o "$feed" -nologo -v q
 dotnet new install "$feed"/Laniakea.Templates.*.nupkg --debug:custom-hive "$work/hive" > /dev/null
-dotnet new laniakea -n MyMenu -o "$work/MyMenu" --debug:custom-hive "$work/hive" > /dev/null
-cat > "$work/MyMenu/nuget.config" <<XML
+# The config in the common parent applies to both generated projects.
+cat > "$work/NuGet.Config" <<XML
 <configuration>
   <packageSources>
     <clear />
@@ -20,5 +20,22 @@ cat > "$work/MyMenu/nuget.config" <<XML
   </packageSources>
 </configuration>
 XML
-dotnet build "$work/MyMenu" -nologo -v q -p:EnableWindowsTargeting=true -p:TreatWarningsAsErrors=true
-echo "Template check passed: dotnet new laniakea builds."
+build_template() {
+  local name="$1"
+  shift
+  dotnet new laniakea -n "$name" -o "$work/$name" --debug:custom-hive "$work/hive" "$@" > /dev/null
+  grep -Fq 'menu.Loaded += () => menu.KeyboardNavigation = settings.KeyboardNavigation;' "$work/$name/Program.cs"
+  grep -Fq 'menu.Watch(s => s.KeyboardNavigation, on => menu.KeyboardNavigation = on)' "$work/$name/Program.cs"
+  grep -Fq '[Toggle(Label = "Keyboard navigation"), NotShared]' "$work/$name/Settings.cs"
+  dotnet build "$work/$name" -nologo -v q -p:EnableWindowsTargeting=true -p:TreatWarningsAsErrors=true
+}
+
+build_template MyMenu
+build_template MyTranslatedMenu --languageSwitch
+# Prove the spelling actually selected the optional code rather than two default builds.
+if grep -Fq 'using var languageWatch' "$work/MyMenu/Program.cs"; then
+  echo "The default template unexpectedly generated the optional language switch." >&2
+  exit 1
+fi
+grep -Fq 'using var languageWatch' "$work/MyTranslatedMenu/Program.cs"
+echo "Template check passed: both dotnet new laniakea modes build."

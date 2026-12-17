@@ -27,9 +27,6 @@ internal static partial class Fonts
         public Glyphs Glyphs;
         public FontFiles? Files;
 
-        // The range lists handed to ImGui, kept for as long as the app runs (ImGui keeps the pointers).
-        public IntPtr MainRanges;
-        public Glyphs MainRangesFor = (Glyphs)(-1);
         public bool Reported;
     }
 
@@ -102,6 +99,8 @@ internal static partial class Fonts
         s.Body = io.Fonts.AddFontDefault();
         s.Title = s.Body;
         s.Caption = s.Body;
+        s.BodyLarge = default;
+        s.CaptionLarge = default;
         io.Fonts.GetTexDataAsRGBA32(out IntPtr _, out int _, out int _);
         io.Fonts.SetTexID(new IntPtr(1));
         s.Scale = 1f;

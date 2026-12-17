@@ -24,7 +24,11 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 | Card titles | "filters" finds every row of the *Filters* card. |
 | `Description` texts | From 3 characters on, below label matches. |
 
-- Matches ignore case. Ties keep menu order. Up to 8 results show.
+- Matches ignore case. Ties keep menu order. In 1.3.0 only the first eight results are accessible.
+- In 1.4.0, search follows the active language, including translated
+  descriptions. Scroll with the wheel or arrow keys to reach later matches.
+  Selecting a result expands its parent options and list entry. Dynamic
+  `ListOf` rows become searchable when the list builds them.
 - Rows and cards hidden by `ShowIf` are left out.
 - **Up**/**Down** pick a result, **Enter** jumps to it (page, tab and card),
   **Esc** clears the box.
@@ -43,8 +47,8 @@ be undone again.
 | Goes into the history | Doesn't |
 |---|---|
 | Your edits in the menu (`ChangeReason.User`) | Loading the settings file |
-| A reset, of one row or of everything (`Reset`) | Configs and share codes |
-| | `menu.Set` and `Setting.Set` from code |
+| A reset, of one row or of everything (`Reset`) | Startup autoload |
+| Named config loads and accepted imports (1.4.0) | `menu.Set` and `Setting.Set` from code |
 | | Changes from the game (`link.Set`) |
 
 - The history keeps the last **32** entries.
@@ -53,7 +57,8 @@ be undone again.
 - A reset is always its own entry, so Ctrl+Z after a reset brings back just
   what the reset changed.
 - A change an `OnChange` method makes in reaction is part of the same entry
-  when the user (or a reset) caused it.
+  in 1.4.0. The same step restores the original values and hotkeys.
+  Version 1.3.0 leaves imports out of history. Ctrl+Z there can undo an earlier edit.
 - Undone values go through the usual path: `Changed` fires with
   `ChangeReason.Undo`, and the file is saved. Redone values fire with
   `ChangeReason.Redo`.
@@ -61,6 +66,24 @@ be undone again.
   config, as in any editor. `menu.Set` and changes from the game keep it, so a
   game loop that sets a value every frame doesn't break redo.
 - `MenuParts.Undo` turns both keys on or off.
+
+## Keyboard and controller in 1.4.0
+
+General keyboard navigation is off by default, so game input doesn't navigate the
+overlay. Set `KeyboardNavigation = true` in `LaniakeaOptions` to start opted in,
+or set `menu.KeyboardNavigation` at runtime to apply the choice on the next
+frame. The runtime flag isn't saved automatically. To offer an in-app
+switch, save a boolean in your app settings (if you want it remembered) and
+apply both its initial value and changes to `menu.KeyboardNavigation`. With the
+standalone overlay open, use Tab or the arrow keys to move focus, Space to
+activate a focused button and Page Up or Page Down to scroll a page.
+On a focused slider track use the numeric keypad plus and minus keys.
+An XInput controller can move focus with the D-pad, activate with A, cancel
+a popup with B and adjust a focused slider with the shoulder buttons.
+Text entry, Ctrl+K and search-result arrows, key capture and configured shortcuts
+still work when general keyboard navigation is off. With `Attach`, the option
+controls Laniakea UI's own navigation shortcuts; the host owns ImGui's navigation
+flags and supplies input events.
 
 ## Reset
 

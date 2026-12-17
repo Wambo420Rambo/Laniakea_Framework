@@ -101,14 +101,10 @@ public sealed class LaniakeaLog
             }
         }
 
-        try
+        foreach (var listener in Delegate.EnumerateInvocationList(Written))
         {
-            Written?.Invoke(entry);
-        }
-        catch (Exception)
-        {
-            // A handler that throws must not break the code that wrote the line
-            // (reporting it here would only write another line to the same handler).
+            try { listener(entry); }
+            catch (Exception) { /* Reporting here would call the same listener again. */ }
         }
     }
 

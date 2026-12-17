@@ -69,6 +69,21 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
+    public void Wrong_json_root_is_preserved_before_the_next_save()
+    {
+        const string original = "[1,2,3]\n";
+        File.WriteAllText(_path, original);
+        var file = FileFor(new Sample());
+
+        Assert.Equal(0, file.Load());
+        Assert.NotNull(file.LoadProblem);
+        Assert.Equal(BadPath, file.BrokenCopy);
+        Assert.Equal(original, File.ReadAllText(BadPath));
+        Assert.True(file.Save());
+        Assert.Equal(original, File.ReadAllText(BadPath));
+    }
+
+    [Fact]
     public void Saved_settings_load_back_into_a_new_object()
     {
         var before = new Sample { Enabled = false, AimKey = new Bind(Key.F), Fov = 90, TargetMode = Mode.Crosshair, Tint = new(0, 0.5f, 1, 0.25f) };

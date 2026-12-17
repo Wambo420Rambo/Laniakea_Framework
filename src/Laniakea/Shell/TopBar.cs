@@ -108,15 +108,16 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
     private void DrawBreadcrumb(Painter p, Rect line, Page page)
     {
         var x = line.X;
-        if (page.GroupText is { } text)
+        if (page.GroupText is { } group)
         {
-            p.Text(TextStyle.Caption, line with { X = x, W = line.Right - x }, text, t.Ink3);
-            x += Painter.Measure(TextStyle.Caption, text).X + 6f;
+            var text = Host.LaniakeaContext.Current.Heading(page.Group!, group);
+            p.Literal(TextStyle.Caption, line with { X = x, W = line.Right - x }, text, t.Ink3);
+            x += Painter.MeasureLiteral(TextStyle.Caption, text).X + 6f;
             p.Text(TextStyle.Caption, line with { X = x, W = 10f }, "/", t.Line2);
             x += 14f;
         }
 
-        p.Text(TextStyle.Caption, line with { X = x, W = line.Right - x }, page.NameText, t.Ink3);
+        p.Literal(TextStyle.Caption, line with { X = x, W = line.Right - x }, Host.LaniakeaContext.Current.Heading(page.Name, page.NameText), t.Ink3);
     }
 
     // The X stays clickable while a popup is open (the reference allows it too).

@@ -54,6 +54,217 @@ public sealed class LifecycleTests : IDisposable
         OnClose = onClose,
     };
 
+    [Fact]
+    public void Dispose_in_Loaded_queues_close_without_waiting_for_a_thread_that_has_not_started()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frames = 0;
+        app.Frame += () => frames++;
+        app.Loaded += app.Dispose;
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        Assert.True(app.Closed.IsCompleted);
+        Assert.NotSame(app.Setup.Context, LaniakeaContext.Current);
+        Assert.Equal(0, frames);
+        Assert.Throws<ObjectDisposedException>(() => app.OpenBridge("after"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dispose_before_start_is_terminal_with_or_without_a_bridge(bool openFirst)
+    {
+        var app = LaniakeaMenu.Create(new Sample(), Options());
+        var bridge = openFirst ? app.OpenBridge($"disposed-{Guid.NewGuid():N}") : null;
+        app.Dispose();
+        app.Dispose();
+
+        Assert.True(app.Closed.IsCompleted);
+        Assert.False(app.IsRunning);
+        Assert.Null(app.Bridge);
+        if (bridge is not null) Assert.False(bridge.IsAlive);
+        Assert.Throws<ObjectDisposedException>(() => app.OpenBridge("after"));
+        Assert.Throws<InvalidOperationException>(app.Start);
+        Assert.Throws<InvalidOperationException>(() => app.Attach(new FakeBackend()));
+        Assert.False(File.Exists(Path.Combine(_folder, "s.json")));
+    }
+
+    [Fact]
+    public void Attached_startup_rejects_disposal_from_a_nonowner_thread()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var entered = new ManualResetEventSlim();
+        Exception? error = null;
+        var worker = new Thread(() =>
+        {
+            entered.Set();
+            error = Record.Exception(() => app.Dispose());
+        }) { IsBackground = true };
+        var completedDuringLoad = false;
+        app.Loaded += () =>
+        {
+            worker.Start();
+            if (entered.Wait(TimeSpan.FromSeconds(5)))
+                completedDuringLoad = worker.Join(TimeSpan.FromSeconds(1));
+        };
+
+        app.Attach(new FakeBackend());
+        // Always release the red implementation's worker on the owner thread.
+        app.Dispose();
+        Assert.True(worker.Join(TimeSpan.FromSeconds(5)));
+        entered.Dispose();
+        Assert.True(completedDuringLoad, "An off-owner Dispose waited for a host frame before Attach returned.");
+        Assert.IsType<InvalidOperationException>(error);
+    }
+
+    [Fact]
+    public void Attached_backend_still_closes_when_resource_release_throws()
+    {
+        var backend = new FakeBackend();
+        var finished = 0;
+        var shutdown = new ClosingBackend(backend,
+            () => throw new InvalidOperationException("texture disposal failed"),
+            () => finished++);
+
+        Assert.Throws<InvalidOperationException>(shutdown.Close);
+        shutdown.Close();
+        Assert.Equal(1, backend.Closes);
+        Assert.Equal(1, finished);
+    }
+
+    private sealed class RollbackBackend(bool failFonts = false) : ILaniakeaBackend
+    {
+        public readonly List<IntPtr> Destroyed = [];
+        public int Closed;
+        public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) => new(5);
+        public void DestroyTexture(IntPtr texture)
+        {
+            Destroyed.Add(texture);
+            if (Destroyed.Count == 1) throw new InvalidOperationException("first texture");
+        }
+        public bool RebuildFonts(Action addFonts) =>
+            failFonts ? throw new InvalidOperationException("original font startup") : true;
+        public void Close() => Closed++;
+    }
+
+    [Fact]
+    public void Texture_teardown_attempts_every_handle_and_detaches_after_a_destroy_error()
+    {
+        var context = new LaniakeaContext();
+        context.MakeCurrent();
+        var backend = new RollbackBackend();
+        try
+        {
+            Textures.Attach(backend);
+            context.Textures.ToRemove.Add(new IntPtr(3));
+            context.Textures.Loaded["resident"] = new(new IntPtr(4), Vector2.One, null);
+            context.Textures.CachedBytes = 4;
+            Assert.Equal("first texture", Assert.Throws<InvalidOperationException>(Textures.ReleaseAll).Message);
+            Assert.Equal([new IntPtr(3), new IntPtr(4)], backend.Destroyed);
+            Assert.Null(context.Textures.Backend);
+            Assert.Empty(context.Textures.ToRemove);
+            Assert.Empty(context.Textures.Loaded);
+            Assert.Equal(0, context.Textures.CachedBytes);
+            Textures.ReleaseAll();
+        }
+        finally { context.ReleaseCurrent(); }
+    }
+
+    [Fact]
+    public void Failed_attach_rolls_back_owned_textures_without_closing_the_hosts_backend()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var backend = new RollbackBackend(failFonts: true);
+        var path = Path.Combine(_folder, "startup.png");
+        using (var picture = new Image<Rgba32>(1, 1)) picture.SaveAsPng(path);
+        void LoadPicture()
+        {
+            Textures.Attach(backend);
+            Textures.TryGet(path, out _, out _);
+        }
+        app.Loaded += LoadPicture;
+
+        var failure = Assert.Throws<InvalidOperationException>(() => app.Attach(backend));
+        Assert.Equal("original font startup", failure.Message);
+        Assert.Equal([new IntPtr(5)], backend.Destroyed);
+        Assert.Empty(app.Setup.Context.Textures.Loaded);
+        Assert.Null(app.Setup.Context.Textures.Backend);
+        Assert.False(app.IsRunning);
+        Assert.Equal(0, backend.Closed);
+        app.Loaded -= LoadPicture;
+        var retry = new FakeBackend();
+        Assert.True(app.Attach(retry).IsRunning);
+        app.Dispose();
+        Assert.Equal(1, retry.Closes);
+    }
+
+    public sealed class ReusedKeys
+    {
+        [Page("First")][Toggle(Hotkey = Key.F5)] public bool First;
+        [Page("Other")][Toggle(Hotkey = Key.F5)] public bool Second;
+        [Keybind] public Bind Other = new(Key.F6);
+    }
+
+    [Fact]
+    public void Shortcut_overview_finds_both_sides_of_conflicts_across_pages_and_clears_after_rebinding()
+    {
+        using var app = LaniakeaMenu.Create(new ReusedKeys(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        Frame(frame);
+        var menu = app.Runtime!;
+        Assert.Equal(2, menu.Shortcuts.Count(x => x.Conflict));
+        app.Setup.Model.AllRows.Single(r => r.Member?.Name == "Second").Hotkey!.Key = Key.F7;
+        Frame(frame);
+        Assert.DoesNotContain(menu.Shortcuts, x => x.Conflict);
+        Assert.Contains(menu.Shortcuts, x => x.Text.Contains("F7"));
+    }
+
+    [Fact]
+    public void Version_is_published_with_the_snapshot_even_when_read_inside_a_callback()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var before = app.Version;
+        var seen = (-1L, 0f);
+        app.Changed += _ => seen = (app.Version, app.Snapshot().Fov);
+        app.Set(s => s.Fov, 55);
+        Frame(frame);
+        Assert.Equal((before, 90f), seen);
+        Assert.Equal((before + 1, 55f), (app.Version, app.Snapshot().Fov));
+    }
+
+    [Fact]
+    public void Earlier_exceptions_do_not_silence_frame_button_or_visibility_events()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var delivered = new List<string>();
+        static void Fail() => throw new InvalidOperationException("Bad listener");
+        app.Frame += Fail;
+        app.Frame += () => delivered.Add("frame");
+        app.Hidden += Fail;
+        app.Hidden += () => delivered.Add("hidden");
+        app.ButtonPressed += _ => Fail();
+        app.ButtonPressed += p => delivered.Add(p.Name);
+        app.Setup.Context.ButtonPressed!(new ButtonPress("Run", "Run"));
+        app.Visible = false;
+        Frame(frame);
+        Assert.Equal(["Run", "frame", "hidden"], delivered);
+    }
+
+    [Fact]
+    public void Recreating_a_menu_reuses_stable_font_range_storage()
+    {
+        var first = new Fonts.State { Glyphs = Glyphs.Cyrillic };
+        var other = new Fonts.State { Glyphs = Glyphs.Cyrillic | Glyphs.Japanese };
+        Assert.Equal(Fonts.MainRanges(first), Fonts.MainRanges(other));
+        Assert.NotEqual(Fonts.MainRanges(first), Fonts.MainRanges(new Fonts.State()));
+    }
+
     private static void Frame(LaniakeaFrame frame)
     {
         ImGui.NewFrame();
@@ -98,6 +309,28 @@ public sealed class LifecycleTests : IDisposable
         Assert.Equal([handle], backend.Destroyed);
         Assert.False(Textures.TryGet(picture, out _, out _)); // nothing left pointing at the closed backend
         Assert.False(frame.IsRunning);
+    }
+
+    [Fact]
+    public void Churning_picture_paths_is_bounded_and_eviction_waits_for_the_frame_to_end()
+    {
+        var picture = Path.Combine(_folder, "sample.png");
+        using (var image = new Image<Rgba32>(4, 4)) image.SaveAsPng(picture);
+        var backend = new FakeBackend();
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        app.Attach(backend);
+        Assert.True(Textures.TryGet(picture, out var first, out _));
+        Textures.BeginFrame();
+        for (var i = 0; i < Textures.MaxEntries; i++)
+            Assert.False(Textures.TryGet(Path.Combine(_folder, i + ".png"), out _, out _));
+        Assert.Empty(backend.Destroyed);
+        Textures.BeginFrame();
+        Assert.Equal(Textures.MaxEntries, app.Setup.Context.Textures.Loaded.Count);
+        Assert.Equal(0, app.Setup.Context.Textures.CachedBytes);
+        Assert.Equal([first], backend.Destroyed);
+        Assert.True(Textures.TryGet(picture, out var next, out _));
+        Assert.NotEqual(first, next);
+        Assert.Equal(64, app.Setup.Context.Textures.CachedBytes);
     }
 
     [Fact]

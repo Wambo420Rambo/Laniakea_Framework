@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using ImGuiNET;
 using Laniakea.Rendering;
@@ -105,6 +106,35 @@ public sealed class CodePageTests : IDisposable
         Assert.True(on);
         Assert.Equal(3f, speed);
         Assert.Equal((2, 1, Mode.Slow, Key.F, "hello"), (count, pick, mode, key, name));
+    }
+
+    [Fact]
+    public void Removing_a_drawn_custom_page_releases_its_callback_while_the_menu_stays_open()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var callbackTarget = DrawThenRemoveCustomPage(app, frame);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(callbackTarget.IsAlive);
+        GC.KeepAlive(app);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference DrawThenRemoveCustomPage(LaniakeaApp<Sample> app, LaniakeaFrame frame)
+    {
+        var title = new object();
+        app.Pages.Add("Temporary", ui => ui.Text(title.ToString()!));
+        Frame(frame); // The render thread applies queued additions between frames.
+        app.ShowPage("Temporary");
+        Frame(frame);
+        app.Pages.Remove("Temporary");
+        Frame(frame);
+        Assert.DoesNotContain("Temporary", app.Pages.Names);
+        return new WeakReference(title);
     }
 
     [Fact]

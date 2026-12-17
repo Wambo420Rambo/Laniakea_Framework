@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "docusaurus start",
+    "prebuild": "node --test tests/showcase-contract.test.mjs",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear"
@@ -21,7 +22,7 @@
     "react-dom": "^19.0.0"
   },
   "engines": {
-    "node": ">=20.0"
+    "node": ">=22.0"
   },
   "browserslist": {
     "production": [

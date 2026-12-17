@@ -28,10 +28,14 @@ internal static class ShapeEmitter
             var ours = SymbolEqualityComparer.Default.Equals(declaring.ContainingAssembly, laniakea.Compilation.Assembly);
             foreach (var member in declaring.GetMembers())
             {
-                if (member.IsImplicitlyDeclared || (!ours && member.DeclaredAccessibility != Accessibility.Public)) continue;
+                if (member.IsImplicitlyDeclared) continue;
                 if (member.GetAttributes().Any(a => a.AttributeClass?.Name == "CompilerGeneratedAttribute")) continue;
-                var attributes = AttributeCode.All(laniakea, member);
                 var hasLaniakea = member.GetAttributes().Any(a => ShapeContext.IsLaniakeaAttribute(a.AttributeClass));
+                // Metadata includes protected members. Include callbacks and annotated members
+                // the menu uses, but not unrelated implementation details of dependency types.
+                if (!ours && member.DeclaredAccessibility != Accessibility.Public
+                    && !hasLaniakea && !referenced.Contains(member.Name)) continue;
+                var attributes = AttributeCode.All(laniakea, member);
                 if (attributes is null) return null;
                 var code = member switch
                 {
@@ -51,6 +55,8 @@ internal static class ShapeEmitter
                 }
 
                 members.Add(code);
+                if (member is IPropertySymbol selectedProperty)
+                    members.AddRange(SelectorAliases.Emit(laniakea, type, chain, selectedProperty));
                 if ((data && json) || (hasLaniakea && member is IFieldSymbol or IPropertySymbol))
                     found.Add(member is IFieldSymbol f ? f.Type : ((IPropertySymbol)member).Type);
             }
@@ -68,18 +74,24 @@ internal static class ShapeEmitter
         return text.ToString();
     }
 
-    // Every identifier inside the string arguments of Laniakea UI attributes in the chain (OnChange = "Ping", ShowIf = "!Hidden"...).
+    // Only attributes that refer to members of this settings hierarchy. Labels and page titles do not.
     private static HashSet<string> Referenced(List<INamedTypeSymbol> chain)
     {
         var names = new HashSet<string>();
         foreach (var attribute in chain.SelectMany(t => t.GetMembers()).SelectMany(m => m.GetAttributes()))
         {
             if (!ShapeContext.IsLaniakeaAttribute(attribute.AttributeClass)) continue;
-            var texts = attribute.ConstructorArguments.Concat(attribute.NamedArguments.Select(n => n.Value))
-                .Where(v => v.Kind == TypedConstantKind.Primitive && v.Value is string).Select(v => (string)v.Value!);
-            foreach (var text in texts)
-                foreach (var word in System.Text.RegularExpressions.Regex.Split(text, @"[^\w]+"))
-                    if (word.Length > 0) names.Add(word);
+            foreach (var argument in attribute.NamedArguments)
+            {
+                if (argument.Value is not { Kind: TypedConstantKind.Primitive, Value: string text }) continue;
+                var name = argument.Key switch
+                {
+                    "ShowIf" or "EnableIf" => text.Trim().TrimStart('!').Trim(),
+                    "OnChange" or "OptionsOf" or "ItemsFrom" => text.Trim(),
+                    _ => "",
+                };
+                if (name.Length > 0) names.Add(name);
+            }
         }
 
         return names;

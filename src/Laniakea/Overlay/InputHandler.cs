@@ -6,9 +6,24 @@ using static Laniakea.Overlay.Native;
 namespace Laniakea.Overlay;
 
 /// <summary>Turns the overlay window's messages into ImGui input, and ImGui's cursor into the Windows cursor.</summary>
-internal sealed class InputHandler(IntPtr window)
+internal sealed class InputHandler(IntPtr window, bool keyboardNavigation = false)
 {
     private ImGuiMouseCursor _lastCursor = ImGuiMouseCursor.COUNT;
+    private bool _keyboardNavigation = keyboardNavigation;
+    private readonly MouseCapture _mouse = new(window, GetCapture, handle => SetCapture(handle), () => ReleaseCapture());
+
+    // Release a key that may already be held before filtering subsequent Tab
+    // messages. Otherwise ImGui can keep repeating a Tab whose up event we drop.
+    internal void SetKeyboardNavigation(bool enabled, ImGuiIOPtr io)
+    {
+        if (_keyboardNavigation && !enabled) io.AddKeyEvent(ImGuiKey.Tab, false);
+        _keyboardNavigation = enabled;
+    }
+
+    // ImGui 1.91 creates Tab focus requests even with NavEnableKeyboard off.
+    // Leave all other keys available to editing, search and explicit shortcuts.
+    internal static bool ForwardKey(ImGuiKey key, bool keyboardNavigation) =>
+        key != ImGuiKey.None && (key != ImGuiKey.Tab || keyboardNavigation);
 
     /// <summary>Once a frame, before NewFrame. Returns whether ImGui wants the mouse (the window should take clicks).</summary>
     public bool Update()
@@ -24,14 +39,15 @@ internal sealed class InputHandler(IntPtr window)
             ApplyCursor(io, cursor);
         }
 
-        // A click that started over the menu and ended outside it never reaches us: let go so the window can't stay stuck.
-        if (!io.WantCaptureMouse && ImGui.IsAnyMouseDown())
-        {
-            for (var button = 0; button < 5; button++)
-                io.AddMouseButtonEvent(button, false);
-        }
+        _mouse.Reconcile(IsMouseButtonDown, io.AddMouseButtonEvent, GetForegroundWindow() == window);
+        return _mouse.Active || io.WantCaptureMouse;
+    }
 
-        return io.WantCaptureMouse;
+    internal void SuspendForDialog()
+    {
+        var io = ImGui.GetIO();
+        _mouse.Cancel(io.AddMouseButtonEvent);
+        io.AddFocusEvent(false);
     }
 
     /// <summary>True if the message was handled and Windows' default handling should be skipped.</summary>
@@ -44,18 +60,25 @@ internal sealed class InputHandler(IntPtr window)
             case WM_SETFOCUS:
             case WM_KILLFOCUS:
                 io.AddFocusEvent(message == WM_SETFOCUS);
+                if (message == WM_KILLFOCUS) _mouse.Cancel(io.AddMouseButtonEvent);
+                break;
+            case WM_CANCELMODE:
+                _mouse.Cancel(io.AddMouseButtonEvent);
+                break;
+            case WM_CAPTURECHANGED:
+                _mouse.Lost(io.AddMouseButtonEvent);
                 break;
             case WM_LBUTTONDOWN or WM_LBUTTONDBLCLK or WM_LBUTTONUP:
-                io.AddMouseButtonEvent(0, message != WM_LBUTTONUP);
+                _mouse.Button(0, message != WM_LBUTTONUP, io.AddMouseButtonEvent);
                 break;
             case WM_RBUTTONDOWN or WM_RBUTTONDBLCLK or WM_RBUTTONUP:
-                io.AddMouseButtonEvent(1, message != WM_RBUTTONUP);
+                _mouse.Button(1, message != WM_RBUTTONUP, io.AddMouseButtonEvent);
                 break;
             case WM_MBUTTONDOWN or WM_MBUTTONDBLCLK or WM_MBUTTONUP:
-                io.AddMouseButtonEvent(2, message != WM_MBUTTONUP);
+                _mouse.Button(2, message != WM_MBUTTONUP, io.AddMouseButtonEvent);
                 break;
             case WM_XBUTTONDOWN or WM_XBUTTONDBLCLK or WM_XBUTTONUP:
-                io.AddMouseButtonEvent(High((nint)wParam) == 1 ? 3 : 4, message != WM_XBUTTONUP);
+                _mouse.Button(High((nint)wParam) == 1 ? 3 : 4, message != WM_XBUTTONUP, io.AddMouseButtonEvent);
                 break;
             case WM_MOUSEWHEEL:
                 io.AddMouseWheelEvent(0f, High((nint)wParam) / 120f);
@@ -66,7 +89,7 @@ internal sealed class InputHandler(IntPtr window)
             case WM_KEYDOWN or WM_SYSKEYDOWN or WM_KEYUP or WM_SYSKEYUP:
                 var down = message is WM_KEYDOWN or WM_SYSKEYDOWN;
                 var key = (ulong)wParam < 256 ? KeyMap.Of((int)wParam) : ImGuiKey.None;
-                if (key != ImGuiKey.None)
+                if (ForwardKey(key, _keyboardNavigation))
                 {
                     // Windows only reports Print Screen going up.
                     if (key == ImGuiKey.PrintScreen && !down) io.AddKeyEvent(key, true);
@@ -88,6 +111,22 @@ internal sealed class InputHandler(IntPtr window)
         }
 
         return false;
+    }
+
+    private static bool IsMouseButtonDown(int button)
+    {
+        // GetAsyncKeyState reports physical left/right; window messages use the
+        // logical buttons. Respect the user's swapped-primary-button setting.
+        var swapped = button <= 1 && GetSystemMetrics(SM_SWAPBUTTON) != 0;
+        var key = button switch
+        {
+            0 => swapped ? 0x02 : 0x01,
+            1 => swapped ? 0x01 : 0x02,
+            2 => 0x04,
+            3 => 0x05,
+            _ => 0x06,
+        };
+        return (GetAsyncKeyState(key) & 0x8000) != 0;
     }
 
     private static bool ApplyCursor(ImGuiIOPtr io, ImGuiMouseCursor cursor)

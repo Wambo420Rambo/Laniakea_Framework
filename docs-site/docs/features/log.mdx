@@ -50,7 +50,7 @@ Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
 | Option | Default | Meaning |
 |---|---|---|
 | `LogPage` | `false` | Adds a Log page under "Settings". |
-| `LogFile` | `null` | A file every line is appended to. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
+| `LogFile` | `null` | A file lines are queued for writing to. Writes are best effort. At 10 MiB the next append rotates it to a single `.1` backup. A relative path goes next to the exe, or under `%LOCALAPPDATA%\<LocalAppDataFolder>\` when the exe's folder can't be written (with `DataDirectory`, under that root instead) (see [where the files go](./saving.mdx#where-the-files-go)). |
 | `LogSize` | `500` | Lines kept in memory, clamped to 10–100,000. |
 
 ## What Laniakea UI writes
@@ -69,6 +69,36 @@ Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
 - Crashes still go to `error.log`, placed like the settings file: next
   to the exe, or in the per-user folder when that folder can't be
   written. If that fails too, the per-user folder's `error.log` is used.
+
+## Shortcuts and bridge status in 1.4.0
+
+On the Log page, **Shortcuts** lists menu, panic, row, bind and config
+keys. Conflicting entries use the warning colour. Rebind the affected
+rows or config to separate them. `ShowIf` controls visibility and
+`EnableIf` disables the row hotkey. Without a target window the shortcut
+keys are global. The panic key also works outside a target window.
+
+If a bridge is open, check the footer or the Log page for the connection
+state. **Shared settings** lists names and types sent during the initial
+handshake without displaying or logging their values. Diagnostics show the
+connection state, time since the last incoming message, and how many button
+actions the menu dropped. The count survives reconnects. For a mismatch, the log says: “The game plugin and menu don't match. Install
+both from the same mod release.”
+Use **Copy technical diagnostics** for support without sharing the Bridge name,
+setting names or values, log messages, or filesystem paths. The export can include
+an internal wire identifier, which is not shown in the normal connection status.
+**Copy all** is a
+separate action and can include game or plugin messages; review before sharing.
+
+If the overlay never opens, start with the mod-loader log (for BepInEx,
+`BepInEx/LogOutput.log`). For the sample menu, also check
+`laniakea-menu.log` beside the overlay, or its per-user data folder if the
+overlay folder is read-only. Check that the plugin loaded and the companion
+menu started before enabling raw traffic tracing. Keep traffic tracing off
+unless you need to inspect messages locally; it can include setting values.
+The bridge resends settings after overflow. A button press has no automatic
+retry or execution receipt. A plugin can publish an explicit result after
+its handler runs.
 
 ## See also
 

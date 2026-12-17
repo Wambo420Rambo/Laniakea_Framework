@@ -35,6 +35,11 @@ internal sealed class ShapeFile(string hint, string code) : IEquatable<ShapeFile
         return Build(laniakea, "LaniakeaShape.", type, [(type, false)], token);
     }
 
+    // A nameable class can still require a member with no non-reflective accessor.
+    public static bool CanGenerateRoot(ShapeContext context, INamedTypeSymbol type) =>
+        context.IsSettingsClass(type) && ShapeEmitter.Registration(context, type, new ShapeTypes(context),
+            new MemberWriter(context, new StringBuilder()), data: false) is not null;
+
     private static bool HasAttributedMember(TypeDeclarationSyntax type) =>
         type.Members.Any(member => member.AttributeLists.Count > 0)
         || type.ParameterList?.Parameters.Any(parameter => parameter.AttributeLists.Count > 0) == true;

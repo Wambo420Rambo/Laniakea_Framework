@@ -37,7 +37,7 @@ public sealed partial record Theme
     /// <summary>Secondary text and idle icons.</summary>
     public Vector4 Ink2 { get; init; } = Rgb(0x9A9AA8);
     /// <summary>Muted text: headings, hints.</summary>
-    public Vector4 Ink3 { get; init; } = Rgb(0x6C6C7A);
+    public Vector4 Ink3 { get; init; } = Rgb(0x808090);
 
     /// <summary>Colour: accent.</summary>
     public Vector4 Accent { get; init; } = Rgb(0x7C6BFF);

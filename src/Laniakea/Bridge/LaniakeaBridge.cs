@@ -34,7 +34,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     private long _connectedAt;
     private readonly BridgeServer _server;
     private readonly BridgeHooks _hooks;
-    private volatile bool _connected;
+    private volatile BridgeServer.Session? _session;
 
     internal LaniakeaBridge(string name, BridgeHooks hooks, string? pipePrefix = null)
     {
@@ -47,7 +47,9 @@ public sealed partial class LaniakeaBridge : IDisposable
     public string Name { get; }
 
     /// <summary>True while a game is connected (from its hello until it leaves).</summary>
-    public bool Connected => _connected;
+    public bool Connected => _session is { } session && _server.IsCurrent(session);
+
+    internal string[] SharedSettings { get; init; } = [];
 
     /// <summary>
     /// True (the default): when the game leaves (it quit or crashed) and
@@ -70,10 +72,13 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// </summary>
     public bool LogTraffic { get; set; }
 
-    /// <summary>Raised on the menu thread when a game connects (it has every setting by then).</summary>
+    /// <summary>
+    /// Raised on the menu thread once the initial settings and the ready marker
+    /// are queued in order. This does not acknowledge receipt by the game.
+    /// </summary>
     public event Action? GameConnected;
 
-    /// <summary>Raised on the menu thread when the game leaves.</summary>
+    /// <summary>Raised on the menu thread when a game that completed menu-side startup leaves.</summary>
     public event Action? GameDisconnected;
 
     /// <summary>How long the game has to say its hello when it connects (the test seam).</summary>
@@ -112,7 +117,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     public string? Value(string name)
     {
         if (_values.TryGetValue(name, out var value)) return value;
-        if (_connected && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
+        if (Connected && Environment.TickCount64 - Interlocked.Read(ref _connectedAt) >= 3000 && WarnOnce("value:" + name))
             _hooks.Log.Warn($"Bridge \"{Name}\": Value(\"{name}\"): the game hasn't published a value with that name.{Names.Hint(name, _values.Keys)}");
         return null;
     }
@@ -128,17 +133,23 @@ public sealed partial class LaniakeaBridge : IDisposable
     /// <summary>Closes the pipe; the game's <c>MenuLost</c> fires. Done for you when the menu closes.</summary>
     public void Dispose() => _server.Dispose();
 
+    internal bool IsAlive => _server.IsAlive;
+
     // Every line to the game goes through here, so LogTraffic sees it.
     private bool Send(string line)
     {
-        if (_server.Send(line))
+        return _session is { } session && Send(session, line) == BridgeServer.SendResult.Queued;
+    }
+
+    private BridgeServer.SendResult Send(BridgeServer.Session session, string line)
+    {
+        var result = _server.Send(session, line);
+        if (result == BridgeServer.SendResult.Queued)
         {
             Traffic("→", line);
-            return true;
         }
-
-        Overflowed();
-        return false;
+        else if (result == BridgeServer.SendResult.Full) Overflowed();
+        return result;
     }
 
     private void Traffic(string arrow, string line)
@@ -149,7 +160,7 @@ public sealed partial class LaniakeaBridge : IDisposable
     // Menu thread: a setting changed, a button was pressed, the menu opened or closed.
     internal void SettingChanged(string name, object? value)
     {
-        if (_connected) SendSetting(name, value);
+        if (Connected) SendSetting(name, value);
     }
 
     // A keybind goes as "Key:Mode", a list as JSON, the rest as Values formats them.
@@ -159,13 +170,8 @@ public sealed partial class LaniakeaBridge : IDisposable
         _ => BridgeText.Format(value),
     };
 
-    internal void Pressed(string name)
-    {
-        if (_connected && !Send(Wire.Line(Wire.Press, name))) Interlocked.Increment(ref _lostPresses);
-    }
-
     internal void MenuToggled(bool open)
     {
-        if (_connected) Send(Wire.Line(Wire.Menu, open ? Wire.Open : Wire.Closed));
+        if (Connected) Send(Wire.Line(Wire.Menu, open ? Wire.Open : Wire.Closed));
     }
 }

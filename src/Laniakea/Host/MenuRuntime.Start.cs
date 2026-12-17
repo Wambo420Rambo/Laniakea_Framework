@@ -5,6 +5,8 @@ namespace Laniakea.Host;
 // The first and last work with the backend.
 internal sealed partial class MenuRuntime
 {
+    private bool _shutdown;
+
     /// <summary>
     /// Frees everything this app made with the backend (its pictures). Called
     /// once when the app closes, on the render thread, while the backend still works.
@@ -12,6 +14,7 @@ internal sealed partial class MenuRuntime
     public void Shutdown()
     {
         Context.MakeCurrent();
+        _shutdown = true;
         Textures.ReleaseAll();
     }
 

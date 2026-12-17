@@ -22,6 +22,11 @@ public sealed class ShapeMember
     internal const int PublicGet = 8;
     internal const int PublicSet = 16;
     internal const int Required = 32;
+    // Other<TOwner> can carry a selector alias for the preceding property.
+    // Reserved in the existing generated wire format so old generated code and
+    // the public factory signatures remain unchanged.
+    internal const int SelectorAlias = 64;
+    internal Type? AliasOwner { get; private init; }
 
     /// <summary>A field or property: <paramref name="get"/> null when it can't be read, <paramref name="set"/> null when it can't be written.</summary>
     public static ShapeMember Value<TOwner, TValue>(string name, bool isField, int flags, Attribute[] attributes,
@@ -38,7 +43,10 @@ public sealed class ShapeMember
 
     /// <summary>A method the menu can't call (more parameters): listed so start-up errors can name it.</summary>
     public static ShapeMember Other<TOwner>(string name, int flags, Attribute[] attributes, Type returnType, Type[] parameters) =>
-        new(new GeneratedMethod<TOwner>(name, flags, attributes, returnType, parameters, null));
+        new(new GeneratedMethod<TOwner>(name, flags, attributes, returnType, parameters, null))
+        {
+            AliasOwner = flags == SelectorAlias ? returnType : null,
+        };
 }
 
 /// <summary>Where generated code registers the members of each settings class.</summary>
@@ -55,7 +63,22 @@ public static class LaniakeaShapes
     {
         ArgumentNullException.ThrowIfNull(members);
         TypeOps.Add<T>();
-        Shapes.Register(typeof(T), flags, create is null ? null : () => create(), () => [.. members().Select(member => member.Member)]);
+        Shapes.Register(typeof(T), flags, create is null ? null : () => create(), () => Materialize(members()));
+    }
+
+    private static SettingsMember[] Materialize(ShapeMember[] descriptors)
+    {
+        List<SettingsMember> members = new(descriptors.Length);
+        foreach (var descriptor in descriptors)
+        {
+            var member = descriptor.Member;
+            if (descriptor.AliasOwner is not { } alias)
+                members.Add(member);
+            else if (members.Count > 0 && members[^1] is { Kind: MemberKind.Property } property
+                && property.Name == member.Name && property.DeclaringType == member.DeclaringType)
+                property.AddSelectorAlias(alias);
+        }
+        return [.. members];
     }
 
     /// <summary>

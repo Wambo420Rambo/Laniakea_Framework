@@ -11,6 +11,15 @@ public sealed partial class LaniakeaOptions
     public MenuParts MenuParts { get; init; } = MenuParts.All;
 
     /// <summary>
+    /// Enables general keyboard navigation of menu controls: Tab, arrows, page scrolling,
+    /// and focused control activation. Off by default. Search, text entry, key capture,
+    /// configured shortcuts and gamepad input are unchanged. This is the start value;
+    /// set <c>menu.KeyboardNavigation</c> while the menu runs. With <c>Attach</c>, this
+    /// controls Laniakea UI's own navigation shortcuts; the host owns ImGui's flags.
+    /// </summary>
+    public bool KeyboardNavigation { get; init; }
+
+    /// <summary>
     /// Draws your own sidebar instead of Laniakea UI's, every frame the menu is open.
     /// The sidebar's background is already drawn, <see cref="Laniakea.Theme.SidebarWidth"/> wide;
     /// the top bar and the pages stay Laniakea UI's. Null (the default): the standard sidebar.

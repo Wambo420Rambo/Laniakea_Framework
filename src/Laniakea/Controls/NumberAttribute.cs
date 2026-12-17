@@ -50,6 +50,7 @@ internal sealed class NumberControl<T>(NumberRange range) : Control<T> where T :
 {
     private string _typed = "";
     private T? _shown;
+    private int _language;
     private bool _typedIsStale; // the box shows text that isn't the value (out of range, not a number yet)
 
     /// <summary>The limits it was made with.</summary>
@@ -67,7 +68,8 @@ internal sealed class NumberControl<T>(NumberRange range) : Control<T> where T :
         if (Step(context, minus, "-", "minus")) value = Clamp(double.CreateChecked(value) - range.Step);
         if (Step(context, plus, "+", "plus")) value = Clamp(double.CreateChecked(value) + range.Step);
 
-        if (!_shown.HasValue || _shown.Value != value) (_typed, _shown) = (Show(value), value);
+        if (!_shown.HasValue || _shown.Value != value || _language != context.App.LanguageVersion)
+            (_typed, _shown, _language) = (Show(value), value, context.App.LanguageVersion);
         if (context.TextField(box, ref _typed, "0", 24, "box"))
         {
             if (TryRead(_typed, out var typed))
@@ -94,6 +96,7 @@ internal sealed class NumberControl<T>(NumberRange range) : Control<T> where T :
     /// <summary>Reads typed text (either culture's decimal point); false while it isn't a number yet.</summary>
     public static bool TryRead(string text, out double value) =>
         double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+        || double.TryParse(text.Trim(), NumberStyles.Float, Host.LaniakeaContext.Current.DisplayCulture, out value)
         || double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value);
 
     private T Clamp(double value)
@@ -105,8 +108,8 @@ internal sealed class NumberControl<T>(NumberRange range) : Control<T> where T :
     }
 
     private string Show(T value) => range.Format is { } format
-        ? double.CreateChecked(value).ToString(format, CultureInfo.InvariantCulture)
-        : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "0";
+        ? double.CreateChecked(value).ToString(format, Host.LaniakeaContext.Current.DisplayCulture)
+        : Convert.ToString(value, Host.LaniakeaContext.Current.DisplayCulture) ?? "0";
 
     private static bool Step(ControlContext context, Rect area, string sign, string part)
     {

@@ -88,12 +88,15 @@ public class TargetTrackerTests
         Assert.Equal(new Rect(100, 50, 1280, 720), tracker.Area);
         Assert.Equal(1, _found);
 
-        _windows.Area = new Rect(2000, 0, 1920, 1080); // dragged to the second monitor
-        tracker.Update(100);
-        Assert.Equal(100, tracker.Area.X); // not asked again yet
-        tracker.Update(250);
-        Assert.Equal(new Rect(2000, 0, 1920, 1080), tracker.Area);
+        // Observe multiple positions within the 250 ms missing-window lookup interval.
+        _windows.Area = new Rect(116, 65, 1280, 720);
+        tracker.Update(16);
+        Assert.Equal(new Rect(116, 65, 1280, 720), tracker.Area);
+        _windows.Area = new Rect(132, 80, 1280, 720);
+        tracker.Update(32);
+        Assert.Equal(new Rect(132, 80, 1280, 720), tracker.Area);
         Assert.Equal(1, _found);
+        Assert.Equal(1, _windows.Finds);
     }
 
     [Fact]
@@ -114,6 +117,9 @@ public class TargetTrackerTests
         Assert.False(tracker.Found);
         Assert.False(tracker.Showing);
         _windows.Running = "Bloodshed";
+        tracker.Update(16);
+        Assert.False(tracker.Found);
+        Assert.Equal(1, _windows.Finds); // no enumeration every frame while missing
         tracker.Update(250);
         Assert.True(tracker.Showing);
         Assert.Equal((1, 0), (_found, _lost));

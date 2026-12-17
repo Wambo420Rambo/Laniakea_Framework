@@ -28,14 +28,21 @@ public sealed record SliderRange(float Min, float Max, float Step, string? Forma
     public bool TryParse(string text, out float value)
     {
         var format = Format ?? DefaultFormat();
-        var cleaned = new string(text.Replace(',', '.').Where(c => char.IsDigit(c) || c is '.' or '-').ToArray());
-        if (!float.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
+        var cleaned = text.Trim();
+        var separator = Host.LaniakeaContext.Current.DisplayCulture.NumberFormat.NumberDecimalSeparator;
+        if (separator != ".") cleaned = cleaned.Replace(separator, ".");
+        var suffix = Suffix.Trim();
+        if (suffix.Length != 0 && cleaned.EndsWith(suffix, StringComparison.Ordinal))
+            cleaned = cleaned[..^suffix.Length].TrimEnd();
+        if (format.Contains('%') && cleaned.EndsWith('%')) cleaned = cleaned[..^1].TrimEnd();
+        if (format.EndsWith('°') && cleaned.EndsWith('°')) cleaned = cleaned[..^1].TrimEnd();
+        if (!float.TryParse(cleaned.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)) return false;
         if (format.Contains('%')) value /= 100f;
         return float.IsFinite(value);
     }
 
     /// <summary>Value text, e.g. "42°", "0.65", "12 ms".</summary>
-    public string Text(float value) => value.ToString(Format ?? DefaultFormat(), CultureInfo.InvariantCulture) + Suffix;
+    public string Text(float value) => value.ToString(Format ?? DefaultFormat(), Host.LaniakeaContext.Current.DisplayCulture) + Suffix;
 
     // As many decimals as the step has: 0.01 -> "0.00", 0.5 -> "0.0", 1 -> "0".
     private string DefaultFormat()
@@ -111,6 +118,12 @@ public static class SliderView
             value = range.Snap(range.Min + ratio * (range.Max - range.Min));
         }
 
+        else if (Interact.Adjustment(context, track) is var direction && direction != 0)
+        {
+            var step = range.Step > 0 ? range.Step : (range.Max - range.Min) / 100f;
+            value = range.Snap(value + direction * step);
+        }
+
         var filled = Math.Clamp((value - range.Min) / (range.Max - range.Min), 0f, 1f);
         var active = hovered || dragging;
 
@@ -141,13 +154,16 @@ public static class SliderView
         if (context.Typing("value"))
         {
             var box = new Rect(valueBox.X - 4f, valueBox.Y + 2f, valueBox.W + 4f, valueBox.H - 4f);
-            if (context.TypeBox(box, out var typed, "value", 16) && range.TryParse(typed, out var parsed))
-                value = range.Snap(parsed);
+            if (context.TypeBox(box, out var typed, "value", 16))
+            {
+                if (range.TryParse(typed, out var parsed)) value = range.Snap(parsed);
+                else Host.Notifications.Show("Invalid number. The previous value was kept.", NoticeKind.Error);
+            }
             return;
         }
 
         var text = cache.Get(value);
-        var width = MathF.Min(valueBox.W, Painter.Measure(TextStyle.Caption, text).X + 6f);
+        var width = MathF.Min(valueBox.W, Painter.MeasureLiteral(TextStyle.Caption, text).X + 6f);
         var hit = new Rect(valueBox.Right - width, valueBox.Y + 3f, width, valueBox.H - 6f);
         if (context.Clicked(hit, out var hovered, "value"))
             context.StartTyping(range.Number(value), "value");
@@ -156,6 +172,6 @@ public static class SliderView
             context.Painter.Fill(new Rect(hit.X - 2f, hit.Y, hit.W + 4f, hit.H), theme.Hover, theme.BadgeRadius);
             ImGuiNET.ImGui.SetMouseCursor(ImGuiNET.ImGuiMouseCursor.TextInput);
         }
-        context.Painter.Text(TextStyle.Caption, valueBox, text, hovered ? theme.Accent2 : theme.Ink, Align.Right);
+        context.Painter.Literal(TextStyle.Caption, valueBox, text, hovered ? theme.Accent2 : theme.Ink, Align.Right);
     }
 }

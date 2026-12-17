@@ -166,4 +166,33 @@ public sealed class AttachTests : IDisposable
         Frame(frame); // does nothing once closed
         Assert.Equal(1, backend.Closes);
     }
+    [Fact]
+    public void Attached_dispose_requires_the_host_thread_and_does_not_need_another_frame()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+        {
+            Title = "attach-dispose-" + Guid.NewGuid().ToString("N"),
+            ConfigsFolder = _folder,
+        });
+        var backend = new FakeBackend();
+        var frame = app.Attach(backend);
+
+        Exception? error = null;
+        var worker = new Thread(() => error = Record.Exception(() => app.Dispose()))
+        {
+            IsBackground = true,
+        };
+        worker.Start();
+        Assert.True(worker.Join(TimeSpan.FromSeconds(5)), "Disposal waited for a host frame that was never drawn.");
+        Assert.IsType<InvalidOperationException>(error);
+        Assert.True(frame.IsRunning);
+        Assert.Equal(0, backend.Closes);
+
+        // No subsequent frame is required once the owner thread disposes.
+        app.Dispose();
+        Assert.True(app.Closed.IsCompleted);
+        Assert.False(frame.IsRunning);
+        Assert.Equal(1, backend.Closes);
+    }
+
 }

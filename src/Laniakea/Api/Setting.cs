@@ -18,10 +18,10 @@ public sealed class Setting<TValue>
     private readonly MemberBinding _member;
     private readonly Action<Action> _onMenuThread;
     private readonly ChangeTracker _changes;
-    private readonly Action<string, Action<object?>, Action<IDisposable>> _watch;
+    private readonly Func<Action<TValue>, IDisposable> _watch;
 
     internal Setting(IReadOnlyList<Row> rows, Action<Action> onMenuThread, ChangeTracker changes,
-        Action<string, Action<object?>, Action<IDisposable>> watch)
+        Func<Action<TValue>, IDisposable> watch)
     {
         _rows = rows;
         _member = rows[0].Member!;
@@ -35,8 +35,8 @@ public sealed class Setting<TValue>
 
     /// <summary>
     /// The current value, read from the settings object. The same thread rules
-    /// as reading the field: a <c>bool</c>, number, enum or <see cref="Key"/> is
-    /// safe from any thread; copy a larger value into a local once per use.
+    /// as reading the field. For composite values, lists or a group of settings,
+    /// read the app's Snapshot instead. Copying a reference does not copy a list.
     /// </summary>
     public TValue Value => _member.Get<TValue>();
 
@@ -58,9 +58,7 @@ public sealed class Setting<TValue>
     public IDisposable Watch(Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        IDisposable? subscription = null;
-        _watch(Name, value => handler((TValue)value!), s => subscription = s);
-        return subscription!;
+        return _watch(handler);
     }
 
     /// <inheritdoc/>

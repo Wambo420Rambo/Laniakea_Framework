@@ -8,6 +8,8 @@ internal interface IListItemSource
 {
     /// <summary>The current item rows, rebuilt only when the list changes.</summary>
     IReadOnlyList<Laniakea.Model.Row> ItemRows { get; }
+    IReadOnlyList<ListEntry> ForSearch(Model.MemberBinding member);
+    float Reveal(Model.Row target, Theme theme);
 }
 
 /// <summary>
@@ -89,6 +91,8 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
             var entry = _entries[i];
             var head = new Rect(bounds.X, y, bounds.W, line - 4f);
             entry.Top = y;
+            if (!entry.Open && (head.Bottom < context.VisibleArea.Y || head.Y > context.VisibleArea.Bottom))
+            { y += line; continue; }
             DrawHead(context, entry, head, i, _dragTarget, out var removed, out var dragTo);
             if (removed) remove = i;
             if (dragTo != i) (move, to) = (i, dragTo);
@@ -137,7 +141,7 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
 
         // Remove: an x at the right end.
         var x = new Rect(head.Right - head.H, head.Y, head.H, head.H);
-        removed = context.Clicked(x, out var xHovered, entry.Remove);
+        removed = context.Released(x, out var xHovered, entry.Remove);
         var xInk = xHovered ? theme.Danger : theme.Ink3;
         var c = x.Center;
         painter.Line(c - new Vector2(4f, 4f), c + new Vector2(4f, 4f), xInk, 1.5f);
@@ -147,7 +151,7 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
         var open = new Rect(grip.Right, head.Y, x.X - grip.Right, head.H);
         if (context.Clicked(open, out var openHovered, entry.Toggle)) entry.Open = !entry.Open;
         var title = entry.Title?.Get<string>() is { Length: > 0 } text ? text : entry.Fallback;
-        painter.Text(TextStyle.Body, new Rect(open.X + 4f, head.Y, open.W - 30f, head.H), title, openHovered ? theme.Ink : theme.Ink2);
+        painter.Literal(TextStyle.Body, new Rect(open.X + 4f, head.Y, open.W - 30f, head.H), title, openHovered ? theme.Ink : theme.Ink2);
         var chevron = new Rect(open.Right - 22f, head.Center.Y - 7f, 14f, 14f);
         painter.Icon(entry.Open ? Icon.ChevronUp : Icon.ChevronDown, chevron, theme.Ink3);
     }
@@ -162,34 +166,5 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
     }
 
 
-    // Matches the entries to the list; builds rows only for new items. Returns true if a null item was replaced.
-    private bool Sync(List<T>? list)
-    {
-        var count = list?.Count ?? 0;
-        var same = count == _entries.Count;
-        for (var i = 0; same && i < count; i++) same = ReferenceEquals(_entries[i].Item, list![i]);
-        if (same) return false;
 
-        var replaced = false;
-        var kept = new Dictionary<object, ListEntry>(ReferenceEqualityComparer.Instance);
-        _entries.Clear();
-        for (var i = 0; i < count; i++)
-        {
-            if (list![i] is null) { list[i] = New(); replaced = true; }
-            var item = (object)list[i]!;
-            if (!_byItem.TryGetValue(item, out var entry)) entry = new ListEntry(item, _serial++, _titleFrom) { Open = _openNew };
-            entry.Fallback = $"Item {i + 1}";
-            kept[item] = entry;
-            _entries.Add(entry);
-        }
-
-        _byItem.Clear();
-        foreach (var (item, entry) in kept) _byItem[item] = entry;
-        _itemRows.Clear();
-        foreach (var entry in _entries)
-            foreach (var row in entry.Rows)
-                _itemRows.Add(row);
-        _openNew = false;
-        return replaced;
-    }
 }

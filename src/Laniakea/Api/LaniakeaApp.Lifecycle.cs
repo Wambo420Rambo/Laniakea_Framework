@@ -18,10 +18,23 @@ public sealed partial class LaniakeaApp<TSettings>
     public void Start()
     {
         Begin();
-        _errors.Attached = false;
-        var thread = new Thread(RunOverlay) { Name = "render", IsBackground = false };
-        _life.Thread = thread;
-        thread.Start();
+        try
+        {
+            _errors.Attached = false;
+            var starting = _life.ObserveStart().Starting!;
+            var thread = new Thread(() =>
+            {
+                if (starting.GetAwaiter().GetResult()) RunOverlay();
+            }) { Name = "render", IsBackground = false };
+            thread.Start();
+            _life.Thread = thread;
+            _life.CompleteStartup();
+        }
+        catch
+        {
+            Abandon();
+            throw;
+        }
     }
 
     /// <summary>
@@ -31,18 +44,18 @@ public sealed partial class LaniakeaApp<TSettings>
     /// between ImGui's <c>NewFrame</c> and <c>Render</c>. Laniakea UI calls
     /// <see cref="ILaniakeaBackend.Close"/> when the user unloads, presses the
     /// panic key or your code calls <see cref="Stop"/>; <see cref="Closed"/>
-    /// completes once the settings are saved. Like <see cref="Start"/>, only
+    /// completes after the final save attempt. Like <see cref="Start"/>, only
     /// one Laniakea UI menu may run per process.
     /// </summary>
     /// <exception cref="InvalidOperationException">Already started, another menu runs in this process, or the same title runs elsewhere.</exception>
     public LaniakeaFrame Attach(ILaniakeaBackend backend)
     {
         ArgumentNullException.ThrowIfNull(backend);
-        Begin();
+        Begin(attached: true);
         _errors.Attached = true;
+        MenuRuntime? runtime = null;
         try
         {
-            MenuRuntime? runtime = null;
             var closing = new ClosingBackend(backend, () => runtime?.Shutdown(), () =>
             {
                 Error ??= runtime?.Error;
@@ -53,30 +66,65 @@ public sealed partial class LaniakeaApp<TSettings>
             _life.Thread = Thread.CurrentThread;
             runtime.Start();
             (_runtime, _backend) = (runtime, closing);
-            return new LaniakeaFrame(runtime, () => _life.IsRunning);
+            var frame = new LaniakeaFrame(runtime, () => _life.IsRunning);
+            _life.CompleteStartup();
+            return frame;
         }
         catch
         {
-            Abandon();
+            try
+            {
+                if (runtime is not null) runtime.Shutdown();
+                else Rendering.Textures.ReleaseAll();
+            }
+            catch (Exception rollbackError)
+            {
+                // Preserve startup as the primary error, even if the host also
+                // throws while freeing one of the resources.
+                Log.Error("Attach rollback could not release all resources", rollbackError);
+            }
+            finally
+            {
+                // The caller still owns its backend. Never call Close or
+                // signal a completed app lifetime for a failed Attach.
+                Abandon();
+            }
             throw;
         }
     }
 
+    // Retrying this app after it loaded must not replace edits accepted by
+    // the failed attempt with the older values on disk.
+    private bool _startupBaselineLoaded;
+
     // Start and Attach: one running menu per process and per title; settings read before the first frame.
-    private void Begin()
+    private void Begin(bool attached = false)
     {
-        _life.Begin();
+        // A monitor can be acquired twice on this thread. Starting from an
+        // inline settings callback would let loading/rendering interrupt that edit.
+        if (_life.IsCreated && Monitor.IsEntered(_life.LateGate))
+            throw new InvalidOperationException("Finish the current settings operation before starting or attaching this app.");
+
+        _life.Begin(attached, trackStartup: true);
+        _life.Thread = Thread.CurrentThread; // Loaded can dispose without waiting on its own startup.
         try
         {
             Setup.Context.MakeCurrent(); // loading may already use it (a [Volume] row sets the master volume)
-            _options.SettleFiles(); // the first write to disk: Create wrote nothing (D8)
-            _file.Load();
-            if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
-                && configs.Store.Load(configs.Autoload) is null)
-                configs.Active = configs.Autoload;
+            if (!_startupBaselineLoaded)
+            {
+                _file.LoadStartup(_settleFiles()); // choose once at startup, then keep the loaded path on retry
+                if (Setup.Pages?.Configs is { Autoload.Length: > 0 } configs && configs.Store.Exists(configs.Autoload)
+                    && configs.Store.Load(configs.Autoload) is null)
+                {
+                    configs.Active = configs.Autoload;
+                    Setup.Changes.History.Clear(); // Startup is the baseline.
+                }
+
+                _startupBaselineLoaded = true;
+            }
             // The first snapshot is taken here, before any frame runs, so no
             // thread ever copies the settings while the menu edits them.
-            if (Setup.Changes.CanSnapshot) Setup.Changes.Snapshot();
+            Setup.Changes.RefreshSnapshot();
             RaiseEach("Loaded handler", Loaded);
         }
         catch
@@ -90,14 +138,27 @@ public sealed partial class LaniakeaApp<TSettings>
     private void Abandon()
     {
         (_runtime, _backend) = (null, null);
-        _life.Abandon();
+        _life.Abandon(error => Faults.Report(Setup.Context.Faults, "A change from your code during startup", error),
+            replayEdits: _startupBaselineLoaded || !_file.AutoSave, context: Setup.Context);
     }
 
     /// <summary>Starts the menu (if it isn't running) and waits until it has closed and saved.</summary>
     public void Run()
     {
-        if (_life.IsCreated) Start();
-        Closed.GetAwaiter().GetResult();
+        while (true)
+        {
+            var (created, _, _, starting) = _life.ObserveStart();
+            if (created) Start();
+            else if (starting is not null)
+            {
+                if (Thread.CurrentThread == _life.Thread)
+                    throw new InvalidOperationException("Run cannot wait for this app to start from its startup thread.");
+                if (!starting.GetAwaiter().GetResult()) continue;
+            }
+
+            Closed.GetAwaiter().GetResult();
+            return;
+        }
     }
 
     /// <summary>
@@ -109,51 +170,11 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         // Queued before Start, the close would wait in the queue and shut the
         // menu on its very first frame; after the close nothing would run it.
-        if (IsRunning) _life.Posted.Enqueue(() => _backend?.Close());
+        _life.TryQueue(() => _backend?.Close(), applyIfStartupFails: false);
     }
 
-    /// <summary>
-    /// Stops the menu and waits for it to close and save. On the menu's own
-    /// thread (a handler, or your render thread with <see cref="Attach"/>) it
-    /// closes at once instead, since no later frame may come to do it.
-    /// </summary>
-    public void Dispose()
-    {
-        if (!IsRunning) return;
-        if (Thread.CurrentThread == _life.Thread && _backend is { } backend)
-        {
-            backend.Close();
-            return;
-        }
-
-        Stop();
-        if (Thread.CurrentThread != _life.Thread) Closed.GetAwaiter().GetResult();
-    }
-
-    private void Post(Action<MenuRuntime> action) => _life.Posted.Enqueue(() =>
+    private void Post(Action<MenuRuntime> action) => _life.Post(() =>
     {
         if (_runtime is { } runtime) action(runtime);
     });
-
-    private void RunOverlay()
-    {
-        try
-        {
-            using var host = new Overlay.LaniakeaOverlay(Setup, _options, _file, _life.Posted);
-            Wire(host.Runtime);
-            (_runtime, _backend) = (host.Runtime, host);
-            host.Run();
-            Error = host.Runtime.Error;
-        }
-        catch (Exception error)
-        {
-            Error = error;
-        }
-        finally
-        {
-            (_runtime, _backend) = (null, null);
-            Finish();
-        }
-    }
-
 }

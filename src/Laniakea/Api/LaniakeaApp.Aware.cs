@@ -28,7 +28,10 @@ public sealed partial class LaniakeaApp<TSettings> : ILaniakeaApp
                 nested.Attached(this);
     }
 
-    private void RaiseButton(ButtonPress press) => ButtonPressed?.Invoke(press);
+    private void RaiseButton(ButtonPress press)
+    {
+        if (!RaiseEach("ButtonPressed handler", ButtonPressed, press)) press.Handled = true;
+    }
 
     private void WireAware(MenuRuntime runtime)
     {

@@ -16,6 +16,8 @@ internal sealed class UndoHistory
     private readonly List<Entry> _redo = [];
 
     // An entry put back by undo or redo never merges with the user's next edit.
+    internal readonly record struct KeyEdit(Key Key);
+
     private const long NoMerge = long.MinValue / 2;
 
     internal sealed class Entry(Row[] rows, object?[] before, long at)
@@ -33,6 +35,8 @@ internal sealed class UndoHistory
     /// <summary>Adds an entry. <paramref name="merge"/> false (a Reset) always starts a new one, so Ctrl+Z takes back just that.</summary>
     public void Record(List<(Row Row, SettingChange Change)> changes, long now, bool merge = true)
     {
+        merge &= _redo.Count == 0 && changes[0].Change.HotkeyRow is null;
+        _redo.Clear();
         if (merge && changes.Count == 1 && _entries.Count > 0)
         {
             var last = _entries[^1];
@@ -48,12 +52,14 @@ internal sealed class UndoHistory
         for (var i = 0; i < changes.Count; i++)
         {
             rows[i] = changes[i].Row;
-            before[i] = changes[i].Change.OldValue;
+            before[i] = Previous(changes[i].Change);
         }
 
-        _redo.Clear(); // a new change: what was undone before it can't be redone on top of it
-        Add(_entries, new Entry(rows, before, now));
+        Add(_entries, new Entry(rows, before, merge ? now : NoMerge));
     }
+
+    private static object? Previous(SettingChange change) =>
+        change.HotkeyRow is null ? change.OldValue : new KeyEdit((Key)change.OldValue!);
 
     /// <summary>The values an undo (or redo) replaced, from the changes it reported; null when it changed nothing.</summary>
     public static Entry? From(IReadOnlyList<SettingChange> changes)
@@ -62,9 +68,9 @@ internal sealed class UndoHistory
         var before = new List<object?>(changes.Count);
         foreach (var change in changes)
         {
-            if (change.Row is not { } row) continue; // a hotkey rebind isn't part of the history
+            if ((change.Row ?? change.HotkeyRow) is not { } row) continue;
             rows.Add(row);
-            before.Add(change.OldValue);
+            before.Add(Previous(change));
         }
 
         return rows.Count == 0 ? null : new Entry([.. rows], [.. before], NoMerge);

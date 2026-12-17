@@ -15,6 +15,9 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- The analyzer DLL ships inside the menu package. Normalize its debug paths too. -->
+    <PathMap>$(LaniakeaRepoRoot)=/_/</PathMap>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <IsRoslynComponent>true</IsRoslynComponent>
     <!-- RS1005: the rule comes from Names, always one of SupportedDiagnostics. -->

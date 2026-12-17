@@ -3,7 +3,33 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## 1.3.1 - 2026-12-13
+## 1.4.0 - Unreleased
+
+Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
+`Clipboard.TrySetText`, runtime `Translate` and `NotificationCorner`), so it is a minor release.
+
+- Protect newer settings and config files from being overwritten. Reject
+  oversized exports and show pending or failed writes in the footer.
+- Undo imports, config loads and dependent changes together with hotkeys.
+  Import previews compare normalized values and include shortcut changes.
+- Isolate event listeners, publish snapshots at frame boundaries and bound
+  shutdown work. Dispose releases a bridge even before startup.
+- Search translated text and list entries, navigate beyond eight matches
+  and open collapsed options. Keep the keyboard selection when live results
+  change. Long labels keep space for the options button.
+- Improve muted text contrast, keyboard focus and controller navigation.
+  Show conflicting shortcuts and bridge diagnostics on the Log page, with
+  a copyable connection summary that omits settings and traffic.
+- Use one Bridge format. Install the game plugin and menu from the same mod release;
+  outdated combinations get a plain-language message. Built-in menu actions stay local.
+- General keyboard navigation is off by default. Enable it under **Settings → Input**
+  when available, or through the app's keyboard navigation option. Text entry and
+  search still use arrow keys while focused.
+- Check NuGet templates and Windows publish outputs in the release build and
+  documentation examples in CI. The stable installation guide remains pinned to the public release.
+- Add a standalone first-UI walkthrough and a runnable BepInEx Mono starter.
+  An attached menu must be disposed on its render thread, or closed with
+  `Stop()` while the host continues drawing.
 
 - New: `menu.Translate` and `menu.NotificationCorner` change the translation
   and the notification corner while the menu runs, from any thread, without a
@@ -27,8 +53,7 @@ The first release on nuget.org since 1.0.1: it carries everything from 1.1.x,
 
 ## 1.2.1 - 2026-12-11
 
-Patch release: 1.2.0 never reached nuget.org (a timing-sensitive test failed on
-the release runner), so 1.2.1 is the first published release with the 1.2 changes.
+Local patch release. The first NuGet publication containing these changes was 1.3.0.
 
 - Tests: the open-menu allocation test takes the best of three measurements,
   so a second ticking over in the sample's Uptime label can't fail it.

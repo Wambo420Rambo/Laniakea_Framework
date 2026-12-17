@@ -36,7 +36,7 @@ public readonly partial struct ControlContext
         var editable = Enabled && !_interaction.PopupOpen && shown.W >= area.W - 0.5f && shown.H >= area.H - 0.5f;
         if (!editable)
         {
-            if (text.Length > 0) painter.Text(TextStyle.Body, inner, text, theme.Ink);
+            if (text.Length > 0) painter.Literal(TextStyle.Body, inner, text, theme.Ink);
             if (active) _interaction.ActiveText = null;
             return false;
         }

@@ -22,8 +22,15 @@ internal sealed class PictureControl : Control<string>
 
         if (Pictures.TryTakeChosen(context, out var picked) && picked is not null)
         {
-            Pictures.Forget(Pictures.PathOf(value));
-            value = Pictures.Keep(picked, baseName);
+            if (PictureFiles.KeepSnapshot(picked, baseName) is { } saved)
+            {
+                Pictures.Forget(Pictures.PathOf(value));
+                value = saved;
+            }
+            else
+            {
+                Notifications.Show("Couldn't save the chosen picture; the old picture was kept.", NoticeKind.Error);
+            }
         }
 
         var path = _path.Get(value);
@@ -50,7 +57,7 @@ internal sealed class PictureControl : Control<string>
         if (ButtonView.Draw(context, remove, "×", "remove", ButtonStyle.Plain))
         {
             Pictures.Forget(path);
-            Pictures.Delete(value, baseName);
+            // Clear only the setting. Older configs and Undo may still use the asset.
             value = null!;
         }
     }

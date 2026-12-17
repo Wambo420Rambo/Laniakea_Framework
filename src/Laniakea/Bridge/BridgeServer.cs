@@ -31,13 +31,21 @@ internal sealed partial class BridgeServer : IDisposable
     private readonly string _pipe;
     private readonly LaniakeaBridge _bridge;
     private readonly CancellationTokenSource _stop = new();
-    private volatile BlockingCollection<string>? _outgoing;
+    internal sealed class Session(int capacity)
+    {
+        public readonly BlockingCollection<string> Outgoing = new(capacity);
+    }
+
+    private volatile Session? _session;
+    public bool IsCurrent(Session session) => ReferenceEquals(_session, session);
+    internal enum SendResult { Unavailable, Queued, Full }
     private volatile NamedPipeServerStream? _current;
 
     /// <summary>How long <see cref="Dispose"/> waits for the bridge's threads to end.</summary>
     internal static readonly TimeSpan DisposeWait = TimeSpan.FromSeconds(2);
 
     private readonly Thread _thread;
+    internal bool IsAlive => _thread.IsAlive;
     private int _disposed;
 
     public BridgeServer(string name, LaniakeaBridge bridge, string? pipePrefix = null)
@@ -48,24 +56,24 @@ internal sealed partial class BridgeServer : IDisposable
         _thread.Start();
     }
 
-    /// <summary>
-    /// Queues a line for the game; dropped while none is connected. False when
-    /// a game is connected but its queue is full (it stopped reading): the
-    /// line is lost and <see cref="LaniakeaBridge"/> re-sends every setting once
-    /// the queue has drained.
-    /// </summary>
-    /// <summary>True while a game is connected and every queued line has gone to the pipe.</summary>
-    public bool Idle => _outgoing is { Count: 0 };
-
-    public bool Send(string line)
+    public bool Idle(Session session)
     {
+        try { return IsCurrent(session) && session.Outgoing.Count == 0; }
+        catch (ObjectDisposedException) { return false; }
+    }
+
+    // Always write to the captured peer's queue, never whichever peer has since arrived.
+    public SendResult Send(Session session, string line)
+    {
+        if (!IsCurrent(session)) return SendResult.Unavailable;
         try
         {
-            return _outgoing?.TryAdd(line) ?? true;
+            if (session.Outgoing.TryAdd(line)) return SendResult.Queued;
+            return IsCurrent(session) ? SendResult.Full : SendResult.Unavailable;
         }
-        catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException)
+        catch (InvalidOperationException)
         {
-            return true; // The game left this instant.
+            return SendResult.Unavailable;
         }
     }
 
@@ -84,14 +92,17 @@ internal sealed partial class BridgeServer : IDisposable
     }
 
     // One game's connection: true if it said a matching hello.
-    private bool Talk(NamedPipeServerStream server)
+    private bool Talk(NamedPipeServerStream server, long? deadline)
     {
         var reader = new LineReader(server);
         var writer = new StreamWriter(server, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         string? first;
         try
         {
-            first = reader.ReadLine(HandshakeTimeout, _stop.Token);
+            var timeout = deadline is { } due && _bridge.CloseWhenGameExits
+                ? TimeSpan.FromMilliseconds(Math.Min(HandshakeTimeout.TotalMilliseconds, Remaining(due)))
+                : HandshakeTimeout;
+            first = reader.ReadLine(timeout, _stop.Token);
         }
         catch (InvalidDataException error)
         {
@@ -99,6 +110,8 @@ internal sealed partial class BridgeServer : IDisposable
             return false;
         }
 
+        if (deadline is { } expires && _bridge.CloseWhenGameExits && Remaining(expires) == 0)
+            return false; // The listening loop issues the game-gone notification once.
         if (first is null)
         {
             _bridge.Failed("A game connected to the bridge but never said hello, so it was dropped. " +
@@ -107,12 +120,17 @@ internal sealed partial class BridgeServer : IDisposable
         }
 
         var hello = Wire.Split(first);
-        var agreed = hello.At(0) == Wire.Hello ? Wire.Agreed(hello.At(1)) : 0;
-        if (agreed == 0)
+        if (hello.At(0) != Wire.Hello || !Wire.TryVersion(hello.At(1), out var gameVersion))
         {
-            var problem = $"The game's bridge speaks protocol {(hello.At(1) is { Length: > 0 } v ? v : "?")}, this menu {Wire.OldestProtocol} to {Wire.Protocol}: update the older one.";
+            const string problem = "The game plugin didn't start the bridge correctly. Restart the menu and game.";
+            _bridge.Failed("Invalid game bridge hello.", problem);
             writer.WriteLine(Wire.Line(Wire.Error, problem));
-            _bridge.Failed(problem);
+            return false;
+        }
+        if (!Wire.MatchesVersion(gameVersion))
+        {
+            _bridge.OnVersionMismatch(gameVersion);
+            writer.WriteLine(Wire.Line(Wire.Error, Wire.VersionMismatchMessage));
             return false;
         }
 
@@ -129,18 +147,20 @@ internal sealed partial class BridgeServer : IDisposable
         }
 
         if (real > 0) processId = real; // the overlay follows the program that really connected
-        var outgoing = new BlockingCollection<string>(QueueSize);
+        var session = new Session(QueueSize);
+        var outgoing = session.Outgoing;
         using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        var sender = new Thread(() => Pump(outgoing, writer, _bridge.Drained, talking.Token)) { IsBackground = true, Name = "bridge server send" };
+        var token = talking.Token;
+        var sender = new Thread(() => Pump(outgoing, writer, () => _bridge.Drained(session), token)) { IsBackground = true, Name = "bridge server send" };
         sender.Start();
-        _outgoing = outgoing;
-        _bridge.OnConnected(processId, agreed);
+        _session = session;
+        _bridge.OnConnected(session, processId);
         try
         {
             while (!_stop.IsCancellationRequested)
             {
                 if (reader.ReadLine(ReadTimeout, _stop.Token) is not { } line) break; // stalled: drop and listen again
-                _bridge.Heard(Wire.Split(line));
+                _bridge.Heard(session, Wire.Split(line));
             }
         }
         catch (Exception error) when (error is IOException or ObjectDisposedException)
@@ -155,11 +175,12 @@ internal sealed partial class BridgeServer : IDisposable
         }
         finally
         {
-            _outgoing = null;
+            _session = null;
             outgoing.CompleteAdding();
             talking.Cancel();
+            server.Dispose(); // A synchronous write can be blocked even after cancellation.
             if (sender.Join(1000)) outgoing.Dispose(); // a Send racing with this sees ObjectDisposed: the game left
-            _bridge.OnDisconnected();
+            _bridge.OnDisconnected(session);
         }
 
         return true;

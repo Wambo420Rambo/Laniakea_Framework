@@ -15,12 +15,11 @@ Generated from the XML documentation in the built assemblies by
 
 | Assembly | Public types | Types with docs | Public members | Direct XML docs | Generated/implicit | Gaps |
 |---|---:|---:|---:|---:|---:|---:|
-| Laniakea | 106 | 106 | 982 | 925 | 57 | 0 |
+| Laniakea | 106 | 106 | 986 | 929 | 57 | 0 |
 | Laniakea.Bridge | 4 | 4 | 35 | 35 | 0 | 0 |
 
-A member counts as directly documented when its XML doc entry exists. The positional
-properties and primary constructors of records are synthesized from the record metadata
-and the record type's summary; compiler-generated record members (`Equals`,
+Direct XML docs measures entry presence, not quality or behavioral coverage. Inherited-only entries
+may point to the base declaration rather than repeat it. Positional record properties
+and primary constructors are synthesized; compiler-generated record members (`Equals`,
 `GetHashCode`, `ToString`, `Deconstruct`, `<Clone>$`) and implicit parameterless
 constructors are also listed as generated/implicit rather than as gaps.
-

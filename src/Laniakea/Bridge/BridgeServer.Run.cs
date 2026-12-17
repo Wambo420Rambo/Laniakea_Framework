@@ -7,7 +7,7 @@ internal sealed partial class BridgeServer
 {
     private void Run()
     {
-        var hadGame = false;
+        long? restartDeadline = null;
         var failures = 0;
         while (!_stop.IsCancellationRequested)
         {
@@ -39,10 +39,13 @@ internal sealed partial class BridgeServer
                 try
                 {
                     _current = server;
-                    if (!WaitForGame(server, hadGame)) continue;
-                    var talked = Talk(server);
-                    hadGame |= talked;
-                    if (talked) failures = 0;
+                    if (!WaitForGame(server, ref restartDeadline)) return;
+                    if (Talk(server, restartDeadline))
+                    {
+                        failures = 0;
+                        restartDeadline = Environment.TickCount64 + (long)Math.Clamp(_bridge.GracePeriod.TotalMilliseconds, 0, int.MaxValue);
+                    }
+                    else if (CheckGrace(ref restartDeadline)) return;
                 }
                 catch (Exception error) when (_stop.IsCancellationRequested || error is OperationCanceledException)
                 {

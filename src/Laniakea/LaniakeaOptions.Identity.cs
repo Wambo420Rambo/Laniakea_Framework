@@ -49,15 +49,24 @@ public sealed partial class LaniakeaOptions
     /// When the app starts: the per-user folder's marker, and the files from next to
     /// the exe copied there once. Building the app (<c>Create</c>) only works out the paths.
     /// </summary>
-    internal void SettleFiles()
+    internal string? SettleFiles()
     {
-        if (DataDirectoryRoot is null) Persistence.DataFolder.MigratePerUser(Title, EffectiveIdentity);
+        void MigrateLegacy(bool usePerUser)
+        {
+            if (DataDirectoryRoot is null)
+                Persistence.DataFolder.MigratePerUser(Title, EffectiveIdentity, usePerUser ? SettingsFile : null);
+        }
+
+        string? settingsPath = null;
         if (AutoSave)
         {
-            Persistence.DataFolder.Resolve(SettingsFile, Title, EffectiveIdentity, root: DataDirectoryRoot);
+            settingsPath = Persistence.DataFolder.Resolve(SettingsFile, Title, EffectiveIdentity, root: DataDirectoryRoot,
+                requireComplete: true, onSelected: MigrateLegacy);
         }
+        else MigrateLegacy(usePerUser: false);
         if (ConfigsPage) Persistence.DataFolder.Resolve(ConfigsFolder, Title, EffectiveIdentity, root: DataDirectoryRoot);
         if (LogFile is not null) Persistence.DataFolder.Resolve(LogFile, Title, EffectiveIdentity, root: DataDirectoryRoot);
         if (ThemesFolder is not null) Persistence.DataFolder.Resolve(ThemesFolder, Title, EffectiveIdentity, shipped: true, root: DataDirectoryRoot);
+        return settingsPath;
     }
 }

@@ -149,7 +149,7 @@ public sealed class WarpDeviceTests
                     Assert.True(data.TotalVtxCount > 0, "The test frame produced no vertices.");
 
                     device.Begin();
-                    renderer.Render(data);
+                    renderer.Render(data, device.BackBuffer);
                     device.Present(vsync: false);
                 }
                 finally

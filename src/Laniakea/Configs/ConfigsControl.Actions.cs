@@ -78,10 +78,40 @@ internal sealed partial class ConfigsControl
         if (string.Equals(list.Autoload, name, StringComparison.OrdinalIgnoreCase)) list.Autoload = "";
     }
 
+    internal static string? Delete(ConfigList list, string name)
+    {
+        if (list.Store.Delete(name) is { } problem) return problem;
+        if (string.Equals(list.Active, name, StringComparison.OrdinalIgnoreCase)) list.Active = "";
+        Forget(list, name);
+        list.KeysDown.Remove(name);
+        return null;
+    }
+
+    private string? _overwrite;
+    private long _overwriteUntil;
+
+    internal bool ConfirmOverwrite(string name, long now)
+    {
+        if (_overwrite == name && now <= _overwriteUntil)
+        {
+            _overwrite = null;
+            return true;
+        }
+
+        _overwrite = name;
+        _overwriteUntil = now + ArmMilliseconds;
+        return false;
+    }
+
     private void Save(ControlContext context, ConfigList list, string name, bool clear)
     {
         var clean = ConfigStore.Clean(name);
         var existed = clean.Length > 0 && list.Store.Exists(clean);
+        if (existed && !ConfirmOverwrite(clean, Environment.TickCount64))
+        {
+            Notifications.Show($"Save again to replace \"{clean}\".", NoticeKind.Info);
+            return;
+        }
         if (!Report(list.Store.Save(clean), existed ? $"Saved over \"{clean}\"" : $"Saved config \"{clean}\"")) return;
         list.Active = clean;
         if (clear) _name = "";

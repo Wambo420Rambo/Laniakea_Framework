@@ -12,13 +12,20 @@ public static class Tooltip
     private const float WrapWidth = 280f;
 
     /// <summary>Shows <paramref name="text"/> as a themed tooltip at the mouse this frame.</summary>
-    public static void Show(string text)
+    public static void Show(string text) => ShowLabel(null, text, false);
+
+    internal static void ShowLiteral(string text) => ShowLabel(null, text, false, literal: true);
+
+    internal static void ShowLabel(string? label, string? description, bool reset, bool literal = false)
     {
         ImGui.BeginTooltip();
         UiScale.Track(ImGui.GetWindowDrawList());
         ImGui.SetWindowFontScale(1f / Fonts.Scale);
         ImGui.PushTextWrapPos(WrapWidth);
-        ImGui.TextUnformatted(Host.LaniakeaContext.Current.Tr(text));
+        var app = Host.LaniakeaContext.Current;
+        if (label is not null) ImGui.TextUnformatted(app.Tr(label));
+        if (description is not null) ImGui.TextUnformatted(literal ? description : app.Tr(description));
+        if (reset) ImGui.TextUnformatted(app.Tr("Right-click to reset this setting"));
         ImGui.PopTextWrapPos();
         ImGui.EndTooltip();
     }
@@ -35,5 +42,6 @@ public static class Tooltip
         style.Colors[(int)ImGuiCol.PopupBg] = t.Popup with { W = 0.98f };
         style.Colors[(int)ImGuiCol.Border] = t.Line2;
         style.Colors[(int)ImGuiCol.Text] = t.Ink;
+        style.Colors[(int)ImGuiCol.NavCursor] = t.Accent2;
     }
 }

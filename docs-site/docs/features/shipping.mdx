@@ -15,14 +15,11 @@ with it.
 dotnet publish -c Release -r win-x64
 ```
 
-The output in `bin\Release\net10.0-windows\win-x64\publish\` holds:
-
-- `MyMod.exe` — your mod.
-- `Fonts\` — the Inter font files Laniakea UI ships. **Keep this folder next to the exe.**
-- `MyMod.pdb` — debug symbols (optional to ship).
-
-Your users need the **.NET 10 Desktop Runtime** installed. This is the smallest
-download, but it fails to start without that runtime.
+Ship **the entire publish directory**, including the application DLL, dependency
+DLLs, `cimgui.dll`, `.deps.json`, `.runtimeconfig.json` and `Fonts/`.
+Debug symbols (`.pdb`) are optional. The template requires the .NET 10 x64
+Runtime (Microsoft.NETCore.App). Apps that also use WPF or WinForms require
+the Desktop Runtime.
 
 ## Self-contained (no runtime needed)
 
@@ -38,8 +35,12 @@ installed. The folder is larger (the runtime is ~70 MB). Add
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
 
-The single file still ships `Fonts\` as a loose folder beside it — font files
-are not embedded. See below.
+The managed code is bundled. **Keep the native `cimgui.dll` and the `Fonts/`
+directory next to the executable.** The same applies to Native AOT.
+
+```bash
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishAot=true
+```
 
 ## Fonts
 
@@ -60,9 +61,12 @@ European, is a build-time choice: see
 
 | You ship | Your user needs | Good for |
 |---|---|---|
-| `MyMod.exe` + `Fonts\` | .NET 10 Desktop Runtime | Smallest download |
-| Self-contained folder (incl. `Fonts\`) | Nothing | A user with no .NET |
-| Single-file exe + `Fonts\` | Nothing | One file to drop in, plus the fonts folder |
+| Entire framework-dependent publish folder | .NET 10 Runtime for the template | Smallest download |
+| Entire self-contained publish folder | No separate runtime | Users without .NET |
+| Single-file or Native AOT publish folder including `cimgui.dll` and `Fonts/` | No separate runtime | Fewer loose files |
+
+Zip the contents of the publish directory. Test the extracted archive on a
+clean Windows account before distributing it.
 
 ## Where your mod writes
 

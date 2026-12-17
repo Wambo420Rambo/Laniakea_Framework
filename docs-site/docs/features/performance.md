@@ -142,6 +142,15 @@ To try this without publishing, put this in the app's project file:
 </ItemGroup>
 ```
 
+When you build with trimming or Native AOT, warning LUI007 points to direct
+menu calls whose known settings root cannot be described by the generator.
+It can see a concrete object constructed in the call, but it does not trace
+which concrete object an abstract or interface variable holds. It also
+cannot tell whether a referenced assembly shipped a generated registration
+for an external settings class. Build that assembly with the generator and
+check that the menu opens in the published app. The warning does not cover
+every unsupported saved member type.
+
 What still needs the fallback:
 
 | Needs reflection | Instead |

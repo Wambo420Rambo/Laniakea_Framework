@@ -7,7 +7,7 @@ using Laniakea.Rendering;
 
 namespace Laniakea.Tests;
 
-/// <summary>Protocol 3: the game changes settings (link.Set), older games still connect, On can be undone.</summary>
+/// <summary>The game changes settings (link.Set), and changes can be undone.</summary>
 [Collection(TestCategories.WindowsDesktopCollection)]
 public sealed class BridgeTwoWayTests : IDisposable
 {
@@ -115,50 +115,6 @@ public sealed class BridgeTwoWayTests : IDisposable
         link.Set("Fov", 10f);
         UntilLink(() => logged.Any(line => line.Contains("AllowGameChanges")), frame, link);
         Assert.Equal(50f, app.Settings.Fov);
-    }
-
-    [Fact]
-    public void A_game_with_protocol_2_still_connects_and_is_answered_in_protocol_2()
-    {
-        var (_, frame, bridge) = Menu();
-        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
-        pipe.Connect(5000);
-        var hello = Encoding.UTF8.GetBytes("hello\t2\t0\n");
-        pipe.Write(hello, 0, hello.Length);
-        pipe.Flush();
-        Until(() => bridge.Connected, frame);
-
-        // The first line back is the menu's hello, in the game's protocol.
-        var reader = new StreamReader(pipe, new UTF8Encoding(false));
-        Assert.Equal("hello\t2", reader.ReadLine());
-    }
-
-    [Fact]
-    public async Task Set_against_a_menu_with_protocol_2_says_the_menu_is_too_old()
-    {
-        using var server = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        var link = Link(out var logged);
-        var cancellation = TestContext.Current.CancellationToken;
-        await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
-        var reader = new StreamReader(server, new UTF8Encoding(false));
-        var writer = new StreamWriter(server, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
-        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
-        await writer.WriteLineAsync("hello\t2");
-        await writer.WriteLineAsync("set\tFov\t5");
-        await writer.WriteLineAsync("ready");
-
-        var deadline = Environment.TickCount64 + 10_000;
-        while (!link.Connected && Environment.TickCount64 < deadline) await Task.Delay(10, cancellation);
-        link.Set("Fov", 1f);
-        while (!logged.Any(line => line.Contains("older")) && Environment.TickCount64 < deadline)
-        {
-            link.Poll();
-            await Task.Delay(10, cancellation);
-        }
-
-        Assert.Equal(5f, link.Get("Fov", 0f));
-        Assert.Contains(logged, line => line.Contains("protocol 2") && line.Contains("can't take changes"));
     }
 
     [Fact]

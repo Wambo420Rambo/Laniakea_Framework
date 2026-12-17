@@ -5,8 +5,11 @@ using TemplateApp;
 var settings = new Settings();
 using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
 {
-    Title = "Overlay",
+    Title = "TemplateApp",
+    ShowInTaskbar = true,
+    LogPage = true,       // Settings > Log includes shortcuts and conflicts
     // DataDirectory = "data", // settings, configs, themes, logs and pictures in one folder
+    // Without a Target the shortcut keys are global. The panic key always works.
     MenuKey = Key.Insert, // show and hide the menu
     PanicKey = Key.End,   // closes the app at once
 
@@ -19,6 +22,30 @@ using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
     // Target = "YourGame.exe", // sit on the game's window and follow it
 });
 
+// Apply the saved local choice after settings load, then keep the overlay in sync.
+menu.Loaded += () => menu.KeyboardNavigation = settings.KeyboardNavigation;
+using var keyboardNavigationWatch = menu.Watch(s => s.KeyboardNavigation, on => menu.KeyboardNavigation = on);
+
+#if (languageSwitch)
+// Add your own labels to this starter dictionary. Missing translations fall back to English.
+var german = new Dictionary<string, string>
+{
+    ["@culture"] = "de-DE", ["Main"] = "Start", ["General"] = "Allgemein",
+    ["Language"] = "Sprache", ["Enabled"] = "Aktiviert", ["Disabled"] = "Deaktiviert",
+    ["Strength"] = "Stärke", ["Colour"] = "Farbe", ["Quality"] = "Qualität",
+    ["Low"] = "Niedrig", ["Medium"] = "Mittel", ["High"] = "Hoch",
+    ["Show the HUD panel"] = "HUD anzeigen", ["Volume"] = "Lautstärke",
+    ["Reset"] = "Zurücksetzen", ["Confirm"] = "Bestätigen", ["Jump to..."] = "Suchen...",
+    ["Settings"] = "Einstellungen", ["Configs"] = "Konfigurationen", ["Theme"] = "Design",
+    ["Input"] = "Eingabe", ["Keyboard navigation"] = "Tastaturnavigation",
+    ["Saved"] = "Gespeichert", ["No file yet"] = "Noch keine Datei", ["Unload"] = "Beenden",
+};
+void UseLanguage(int index) =>
+    menu.Translate = index == 1 ? text => german.GetValueOrDefault(text) : null;
+menu.Loaded += () => UseLanguage(settings.Language);
+using var languageWatch = menu.Watch(s => s.Language, UseLanguage);
+
+#endif
 // A panel: drag it by its title while the menu is open; its place is saved.
 var hud = menu.Panels.Add("HUD", ui =>
 {

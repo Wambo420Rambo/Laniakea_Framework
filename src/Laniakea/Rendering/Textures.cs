@@ -9,7 +9,7 @@ namespace Laniakea.Rendering;
 /// (see <see cref="AnimatedFrames"/>). A file that can't be shown is not tried
 /// again until it changes on disk.
 /// </summary>
-internal static class Textures
+internal static partial class Textures
 {
     /// <summary>Bigger files are not decoded (a profile picture never needs this much).</summary>
     public const long MaxFileBytes = 16L * 1024 * 1024;
@@ -20,6 +20,7 @@ internal static class Textures
         public readonly Dictionary<string, Entry> Loaded = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<IntPtr> ToRemove = [];
         public ILaniakeaBackend? Backend;
+        public long CachedBytes, Access, PreviousFrame;
     }
 
     private static State S => Host.LaniakeaContext.Current.Textures;
@@ -30,38 +31,14 @@ internal static class Textures
     // Loaded: Handle/Size set (Animation too for a GIF). Failed: FailedStamp = the file's size and time when it failed (0 = missing).
     // Permanent: a failure that must never be retried (a network path: re-stamping it would contact the share again).
     internal sealed record Entry(IntPtr Handle, Vector2 Size, (long, DateTime)? FailedStamp, long CheckedAt = 0,
-        AnimatedFrames? Animation = null, bool Permanent = false);
-
-    /// <summary>Called once by the host, before the first frame.</summary>
-    public static void Attach(ILaniakeaBackend backend)
+        AnimatedFrames? Animation = null, bool Permanent = false)
     {
-        ReleaseAll();
-        S.Backend = backend;
+        internal long Used;
+        public long Bytes => (long)Size.X * (long)Size.Y * 4 * (Animation?.Count ?? 1);
     }
 
-    /// <summary>
-    /// Frees every picture this app made, with the backend that made it, and
-    /// forgets the backend. Called when the app closes, before the backend goes away.
-    /// </summary>
-    public static void ReleaseAll()
-    {
-        var s = S;
-        if (s.Backend is { } backend)
-        {
-            foreach (var handle in s.ToRemove) backend.DestroyTexture(handle);
-            foreach (var entry in s.Loaded.Values)
-            {
-                if (entry.FailedStamp is not null) continue;
-                if (entry.Animation is { } animation)
-                    foreach (var handle in animation.Handles) backend.DestroyTexture(handle);
-                else backend.DestroyTexture(entry.Handle);
-            }
-        }
-
-        s.ToRemove.Clear();
-        s.Loaded.Clear();
-        s.Backend = null;
-    }
+    internal const int MaxEntries = 128;
+    internal const long MaxCachedBytes = AnimatedFrames.MaxBytes;
 
     /// <summary>
     /// Called by the host at the start of each frame: frees pictures dropped
@@ -71,6 +48,18 @@ internal static class Textures
     public static void BeginFrame()
     {
         var s = S;
+        // Keep the entire visible set resident, even on a page displaying
+        // more pictures than the idle cache can hold. Evict old paths first.
+        if (s.Loaded.Count > MaxEntries || s.CachedBytes > MaxCachedBytes)
+        {
+            foreach (var pair in s.Loaded.OrderBy(pair => pair.Value.Used))
+            {
+                if (pair.Value.Used > s.PreviousFrame ||
+                    (s.Loaded.Count <= MaxEntries && s.CachedBytes <= MaxCachedBytes)) break;
+                Forget(pair.Key);
+            }
+        }
+        s.PreviousFrame = s.Access;
         foreach (var handle in s.ToRemove)
             s.Backend?.DestroyTexture(handle);
         s.ToRemove.Clear();
@@ -90,12 +79,15 @@ internal static class Textures
         if (!Loaded.TryGetValue(path, out var entry))
         {
             Loaded[path] = entry = Load(backend, path, now);
+            s.CachedBytes += entry.Bytes;
         }
         else if (entry.FailedStamp is { } stamp && !entry.Permanent && now - entry.CheckedAt >= RecheckMilliseconds)
         {
             Loaded[path] = entry = stamp == Stamp(path) ? entry with { CheckedAt = now } : Load(backend, path, now);
+            s.CachedBytes += entry.Bytes;
         }
 
+        entry.Used = ++s.Access;
         if (entry.FailedStamp is not null) return false;
         handle = entry.Animation?.At(now) ?? entry.Handle;
         size = entry.Size;
@@ -111,6 +103,7 @@ internal static class Textures
     {
         var s = S;
         if (string.IsNullOrWhiteSpace(path) || !s.Loaded.Remove(path, out var entry)) return;
+        s.CachedBytes -= entry.Bytes;
         var ToRemove = s.ToRemove;
         if (entry.FailedStamp is not null) return;
         if (entry.Animation is { } animation) ToRemove.AddRange(animation.Handles);

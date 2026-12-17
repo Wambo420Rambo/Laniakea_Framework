@@ -15,17 +15,29 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <see cref="Changed"/>. Dispose the result to stop.
     /// <code>menu.Watch(s =&gt; s.GodMode, on =&gt; LaniakeaMenu.Notify(on ? "God mode" : "Mortal"));</code>
     /// </summary>
-    /// <exception cref="ArgumentException">Not a member of the settings object, or not a row in the menu.</exception>
+    /// <exception cref="ArgumentException">Not a saved row in the menu, or its value cannot be passed to the handler without conversion.</exception>
     public IDisposable Watch<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Action<TValue> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        var name = SettingWatch.MemberName(setting);
-        if (!Setup.Model.RowsOf(name).Any(row => row.Saved && row.Store == Model.Rows.UserStore))
-            throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", nameof(setting));
+        var (name, rows) = SelectedRows(setting);
+        var saved = SavedRow(name, rows);
 
+        var type = saved.Member!.Type;
+        if (!typeof(TValue).IsAssignableFrom(type))
+            throw new ArgumentException($"{name} is {TypeNames.WithArticle(TypeNames.Friendly(type))}, not {TypeNames.Friendly(typeof(TValue))}.", nameof(setting));
+
+        return WatchRow(saved, handler);
+    }
+
+    private static Row SavedRow(string name, IReadOnlyList<Row> rows) =>
+        rows.FirstOrDefault(row => row.Saved && row.Store == Model.Rows.UserStore)
+            ?? throw new ArgumentException($"{name} isn't a saved row in the menu, so it never changes through it.", "setting");
+
+    private IDisposable WatchRow<TValue>(Row saved, Action<TValue> handler)
+    {
         Action<SettingChange> listener = change =>
         {
-            if (change.Name == name) handler((TValue)change.NewValue!);
+            if (ReferenceEquals(change.Row, saved)) handler((TValue)change.NewValue!);
         };
         Changed += listener;
         return new SettingWatch.Subscription(() => Changed -= listener);
@@ -66,10 +78,12 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <exception cref="ArgumentException">Not a member of the settings object, or not a row in the menu.</exception>
     public void Set<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, TValue value)
     {
-        var name = SettingWatch.MemberName(setting);
-        var rows = Setup.Model.RowsOf(name);
+        var (name, rows) = SelectedRows(setting);
         if (rows.Count == 0)
             throw new ArgumentException($"{name} isn't a row in the menu: use Set(s => ...) for other members.", nameof(setting));
+
+        if (rows[0].Member!.Type != typeof(TValue))
+            throw new ArgumentException($"{name} must be selected without a value conversion.", nameof(setting));
 
         OnMenuThread(() =>
         {
@@ -110,8 +124,10 @@ public sealed partial class LaniakeaApp<TSettings>
     {
         void Apply()
         {
+            var before = Setup.Changes.Version;
             change();
-            _file.MarkChanged(Environment.TickCount64);
+            if (Setup.Changes.Version != before) _file.MarkChanged(Environment.TickCount64);
+            else _file.EnsureInitialSave(Environment.TickCount64);
         }
 
         // Queued only while Finish will still drain the queue. Otherwise (not
@@ -120,8 +136,12 @@ public sealed partial class LaniakeaApp<TSettings>
         if (_life.TryQueue(Apply)) return;
         lock (_life.LateGate)
         {
+            // Begin may have claimed the menu while this caller waited.
+            if (_life.TryQueue(Apply)) return;
             Apply();
-            if (_life.Drained) _file.Flush();
+            // Closing an unstarted app does not authorize a save of settings
+            // that never loaded their persisted baseline.
+            if (_life.Drained && _startupBaselineLoaded) _file.Flush();
         }
     }
 
@@ -138,8 +158,12 @@ public sealed partial class LaniakeaApp<TSettings>
     /// <exception cref="InvalidOperationException">The settings class has no public parameterless constructor.</exception>
     public TSettings Snapshot()
     {
-        if (!IsRunning) Setup.Changes.RefreshSnapshot(force: true); // nothing else edits the settings now
-        return (TSettings)Setup.Changes.Snapshot();
+        if (IsRunning) return (TSettings)Setup.Changes.Snapshot();
+        lock (_life.LateGate)
+        {
+            if (!IsRunning) Setup.Changes.RefreshSnapshot();
+            return (TSettings)Setup.Changes.Snapshot();
+        }
     }
 
     object ILaniakeaApp.Snapshot() => Snapshot();

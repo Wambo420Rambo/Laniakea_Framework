@@ -17,7 +17,12 @@ internal sealed record Page(string Name, string? Group, Icon Icon, IReadOnlyList
     public string? IconName { get; init; }
 
     /// <summary>A code page's drawing (<c>app.Pages.Add</c>), or null for a page made from attributes.</summary>
-    public Action<Ui>? Custom { get; init; }
+    public Action<Ui>? Custom { get => _custom; init => _custom = value; }
+    private Action<Ui>? _custom;
+
+    // A previous search result or navigation handle may still refer to the page.
+    // Once removed, it must not keep the developer's drawing code alive.
+    internal void ReleaseCustom() => _custom = null;
 
     /// <summary>The page's tabs in order, or empty for a page without <c>[Tab]</c>.</summary>
     public IReadOnlyList<string> Tabs { get; } = Sections.Select(s => s.Tab).OfType<string>().Distinct().ToList();

@@ -7,36 +7,67 @@ namespace Laniakea;
 public static partial class Clipboard
 {
     /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
-    public static void SetText(string text)
+    public static void SetText(string text) => TrySetText(text);
+
+    /// <summary>Puts text on the clipboard, or returns false if it could not be written.</summary>
+    public static bool TrySetText(string text)
     {
         if (!OperatingSystem.IsWindows())
         {
             ImGui.SetClipboardText(text);
-            return;
+            return true;
         }
 
-        if (!OpenClipboard(IntPtr.Zero)) return;
+        // A message-only window provides a real owner without depending on an
+        // overlay being open or on the caller running on the overlay thread.
+        return WriteWithOwner(
+            () => Overlay.Native.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, (IntPtr)(-3),
+                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero),
+            OpenClipboard, () => CloseClipboard(), owner => Overlay.Native.DestroyWindow(owner), () => SetOpenedText(text));
+    }
+
+    internal static bool WriteWithOwner(Func<IntPtr> createOwner, Func<IntPtr, bool> open,
+        Action close, Action<IntPtr> destroy, Func<bool> write)
+    {
+        var owner = createOwner();
+        if (owner == IntPtr.Zero) return false;
         try
         {
-            EmptyClipboard();
-            var bytes = (text.Length + 1) * 2;
-            var memory = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
-            if (memory == IntPtr.Zero) return;
+            if (!open(owner)) return false;
+            try { return write(); }
+            finally { close(); }
+        }
+        finally { destroy(owner); }
+    }
+
+    private static bool SetOpenedText(string text)
+    {
+        IntPtr memory = IntPtr.Zero;
+        try
+        {
+            memory = GlobalAlloc(GMEM_MOVEABLE, checked((UIntPtr)((text.Length + 1) * 2)));
+            if (memory == IntPtr.Zero) return false;
             var target = GlobalLock(memory);
-            Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
-            Marshal.WriteInt16(target, text.Length * 2, 0);
-            GlobalUnlock(memory);
-            if (SetClipboardData(CF_UNICODETEXT, memory) == IntPtr.Zero)
-                GlobalFree(memory);
+            if (target == IntPtr.Zero) return false;
+            try
+            {
+                Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
+                Marshal.WriteInt16(target, text.Length * 2, 0);
+            }
+            finally { GlobalUnlock(memory); }
+
+            if (!EmptyClipboard() || SetClipboardData(CF_UNICODETEXT, memory) == IntPtr.Zero) return false;
+            memory = IntPtr.Zero; // Ownership passed to Windows.
+            return true;
         }
         finally
         {
-            CloseClipboard();
+            if (memory != IntPtr.Zero) GlobalFree(memory);
         }
     }
 
     /// <summary>The clipboard's text, or empty if it holds none.</summary>
-    public static string GetText()
+    public static unsafe string GetText()
     {
         if (!OperatingSystem.IsWindows()) return ImGui.GetClipboardText() ?? "";
         if (!OpenClipboard(IntPtr.Zero)) return "";
@@ -44,10 +75,16 @@ public static partial class Clipboard
         {
             var data = GetClipboardData(CF_UNICODETEXT);
             if (data == IntPtr.Zero) return "";
+            var size = GlobalSize(data);
+            if (size < sizeof(char)) return "";
             var source = GlobalLock(data);
+            if (source == IntPtr.Zero) return "";
             try
             {
-                return Marshal.PtrToStringUni(source) ?? "";
+                // GlobalSize can be larger than the text. Read at most the
+                // allocation and our text limit, never past either boundary.
+                var chars = (int)Math.Min(size / sizeof(char), (nuint)MaxReadCharacters + 1);
+                return DecodeText(new ReadOnlySpan<char>((void*)source, chars));
             }
             finally
             {
@@ -60,6 +97,14 @@ public static partial class Clipboard
         }
     }
 
+    private const int MaxReadCharacters = 16 * 1024 * 1024;
+
+    internal static string DecodeText(ReadOnlySpan<char> buffer)
+    {
+        var end = buffer[..Math.Min(buffer.Length, MaxReadCharacters + 1)].IndexOf('\0');
+        return end < 0 ? "" : new string(buffer[..end]);
+    }
+
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
 
@@ -69,6 +114,7 @@ public static partial class Clipboard
     [LibraryImport("user32.dll")] private static partial IntPtr GetClipboardData(uint format);
     [LibraryImport("user32.dll")] private static partial IntPtr SetClipboardData(uint format, IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [LibraryImport("kernel32.dll")] private static partial nuint GlobalSize(IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalLock(IntPtr memory);
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GlobalUnlock(IntPtr memory);
     [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalFree(IntPtr memory);

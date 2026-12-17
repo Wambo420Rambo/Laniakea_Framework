@@ -17,6 +17,7 @@ internal static partial class Native
     public const int GWL_EXSTYLE = -20;
     public const int SM_CXSCREEN = 0;
     public const int SM_CYSCREEN = 1;
+    public const int SM_SWAPBUTTON = 23;
     public const int SW_SHOW = 5;
     public const uint PM_REMOVE = 1;
     public const uint CS_HREDRAW = 2, CS_VREDRAW = 1;
@@ -28,7 +29,7 @@ internal static partial class Native
     public const uint WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_RBUTTONDBLCLK = 0x0206;
     public const uint WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MBUTTONDBLCLK = 0x0209;
     public const uint WM_MOUSEWHEEL = 0x020A, WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D;
-    public const uint WM_MOUSEHWHEEL = 0x020E;
+    public const uint WM_MOUSEHWHEEL = 0x020E, WM_CAPTURECHANGED = 0x0215, WM_CANCELMODE = 0x001F;
 
     public delegate IntPtr WindowProc(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
 
@@ -113,8 +114,17 @@ internal static partial class Native
     public static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr SetCapture(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr GetCapture();
+
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool SetProcessDPIAware();
+    public static partial bool ReleaseCapture();
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(IntPtr window);

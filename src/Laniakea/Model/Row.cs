@@ -71,6 +71,9 @@ internal sealed class Row
     /// <summary>Written to the settings file and to configs.</summary>
     public bool Saved => Member is not null && Control.Saved;
 
+    // Search may open a collapsed cog, but must never override ShowIf.
+    internal bool Searchable => (ShowIf?.IsMet() ?? true) && (Parent?.Searchable ?? true);
+
     public bool Visible => (ShowIf?.IsMet() ?? true) && (Parent is null || (Parent.Expanded && Parent.Visible));
 
     /// <summary>The card's <c>EnableIf</c>, set on every row of the card but the one it reads.</summary>

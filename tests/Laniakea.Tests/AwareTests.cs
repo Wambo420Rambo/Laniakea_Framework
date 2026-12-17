@@ -150,7 +150,7 @@ public sealed class AwareTests : IDisposable
     public void A_throwing_handler_is_reported_like_a_throwing_button()
     {
         var settings = new Plain();
-        var app = App(settings);
+        using var app = App(settings);
         app.ButtonPressed += _ => throw new InvalidOperationException("nope");
         var frame = app.Attach(new FakeBackend());
         Fonts.UseBuiltIn();
