@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Laniakea.Lists;
 using Laniakea.Model;
 using Laniakea.Persistence;
 
@@ -25,7 +26,7 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
 
     public string ToCode(bool includeKeys)
     {
-        var settings = SettingsJson.Write(Shared(includeKeys), hotkeys: includeKeys);
+        var settings = SettingsJson.Write(Shared(includeKeys), hotkeys: includeKeys, shareLists: true);
         if (!settings.Any(item => item.Value is not null))
             throw new InvalidOperationException("No shareable settings. Check the key bind option and sharing exclusions.");
         return ShareCode.EncodeFor(ShareCode.ConfigPrefix, AppId, settings);
@@ -86,15 +87,21 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
 
     // Only the menu thread compares and commits values. Preparing a code can
     // happen on a worker and never reads the live settings object.
-    internal List<Edit> Prepare(JsonObject settings)
+    internal sealed record Import(IReadOnlyList<Edit> Edits, IReadOnlyList<Row> BlockedLists);
+
+    internal Import Prepare(JsonObject settings)
     {
+        var blockedLists = new List<Row>();
         var edits = new List<Edit>();
         foreach (var row in Shared(includeKeys: true))
         {
             var member = row.Member!;
-            if (row.Saved && SettingsJson.Find(settings, member, "", out var json) && json is not null &&
-                row.Control.TryPrepare(json, out var value, out var normalized))
-                edits.Add(new Edit(row, value, false, normalized));
+            if (row.Saved && SettingsJson.Find(settings, member, "", out var json) && json is not null)
+            {
+                if (row.Control is IListTransfer list && list.Protects(ListTransfer.Code)) blockedLists.Add(row);
+                else if (row.Control.TryPrepare(json, out var value, out var normalized))
+                    edits.Add(new Edit(row, value, false, normalized));
+            }
 
             if (row.Hotkey is not null && SettingsJson.Find(settings, member, ".hotkey", out var node) &&
                 node is JsonValue keyNode && keyNode.TryGetValue<string>(out var text) &&
@@ -102,16 +109,19 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
                 edits.Add(new Edit(row, key, true, node));
         }
 
-        return edits;
+        return new Import(edits, blockedLists);
     }
 
     public List<string> Preview(JsonObject settings) =>
-        Prepare(settings).Where(edit => edit.ChangesValue).Select(edit => edit.Label).ToList();
+        Prepare(settings).Edits.Where(edit => edit.ChangesValue).Select(edit => edit.Label).ToList();
 
-    public int Apply(List<Edit> edits)
+    public int Apply(Import import)
     {
+        if (changes is not null)
+            foreach (var row in import.BlockedLists)
+                changes.UseListBeforeConfig(row, changes.CaptureListBeforeConfig(row));
         var count = 0;
-        foreach (var edit in edits)
+        foreach (var edit in import.Edits)
         {
             if (!edit.ChangesValue) continue;
             var before = edit.IsKey ? null : changes?.CaptureListBeforeConfig(edit.Row);

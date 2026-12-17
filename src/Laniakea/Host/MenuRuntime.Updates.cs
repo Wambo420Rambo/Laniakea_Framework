@@ -160,14 +160,16 @@ internal sealed partial class MenuRuntime
             list.KeysDown[name] = down;
             if (!down || Context.BindsPaused) continue;
 
-            var problem = list.Store.Load(name);
+            var blocked = false;
+            var problem = list.Store.Load(name, () => blocked = true);
             if (problem is null)
             {
                 list.Active = name;
                 _file.MarkChanged(Environment.TickCount64);
             }
 
-            Notice(problem ?? $"Loaded config \"{name}\"", problem is null ? NoticeKind.Success : NoticeKind.Error);
+            var loaded = blocked ? $"Loaded config \"{name}\". Protected lists were kept." : $"Loaded config \"{name}\"";
+            Notice(problem ?? loaded, problem is null ? NoticeKind.Success : NoticeKind.Error);
         }
     }
 

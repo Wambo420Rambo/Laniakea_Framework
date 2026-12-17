@@ -27,9 +27,12 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 - Matches ignore case. Ties keep menu order.
 - Search follows the active language, including translated
   descriptions. Scroll with the wheel or arrow keys to reach later matches.
-  Selecting a result expands its parent options and list entry. Dynamic
-  `ListOf` rows become searchable when the list builds them.
-- Rows and cards hidden by `ShowIf` are left out.
+  Selecting a result expands its parent options and list entry.
+- **Unreleased:** Search finds rows in nested `[ListOf]` editors before the
+  list has been opened. Selecting a result opens all containing items and
+  the option cogs needed to bring the row into view.
+- Rows and cards hidden by `ShowIf` are left out. A nested list result is also
+  left out when a containing row or item is hidden by a condition.
 - **Up**/**Down** pick a result, **Enter** jumps to it (page, tab and card),
   **Esc** clears the box.
 - Pages added or removed at run time are found at once.

@@ -82,7 +82,8 @@ Per-control styles are records of their own: `Toggle` (`ToggleStyle`),
 
 ## Changing the theme while the menu runs
 
-Set `menu.Theme`, from any thread. The menu shows it from the next frame:
+Set `menu.Theme` from any thread. A running menu applies changes from other
+threads as it draws frames. For example, watch a saved accent:
 
 ```csharp
 menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour));
@@ -105,8 +106,9 @@ a whole page of such settings.
 Theme files are JSON in `ThemesFolder` (off by default; `"themes"` is the usual name, placed like the
 settings file: next to the exe, or in `%LOCALAPPDATA%\<LocalAppDataFolder>\` when that
 can't be written; see [where files go](./saving.mdx#where-the-files-go)),
-read live: a saved file shows up in the Theme page's list at once. A file
-names its parent and only what differs:
+checked about once a second while the menu draws. A saved file appears in
+the Theme page's list after the next check. A file names its parent and only
+what differs:
 
 ```json title="themes/ocean.json"
 { "name": "Ocean", "parent": "Midnight", "Accent": "#33AAFF", "CardRadius": 8, "Toggle": { "Width": 36 } }

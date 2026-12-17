@@ -21,7 +21,7 @@ bool applied = bridge.Value("LogTestApplied", false);
 | `Connected` | `bool` | True once a game has a live recognized session; startup settings may still be syncing. |
 | `CloseWhenGameExits` | `bool` | When the game quits or crashes and doesn't come back within `GracePeriod`, the menu closes. Default `true`; `false` keeps the menu open between game sessions. |
 | `GracePeriod` | `TimeSpan` | How long a game that left may take to reconnect before the menu closes. Default 3 s. |
-| `AllowGameChanges` | `bool` | Whether the game may change settings with `link.Set`. Default `true`. A setting with no enabled row is refused; `false` refuses every request. A refusal is a WARN line in `menu.Log` and in the game's log, with the reason. |
+| `AllowGameChanges` | `bool` | Whether the game may change settings with `link.Set`. Default `true`. A setting with no enabled row is refused; `false` refuses every request. **Unreleased:** Lists with [excluded fields](../features/saving.mdx#excluded-fields-inside-listof) cannot be replaced from the game. A refusal is a WARN line in `menu.Log` and in the game's log, with the reason. |
 | `LogTraffic` | `bool` | When true, `menu.Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default; meant for debugging. |
 | `GameConnected`, `GameDisconnected` | `event Action` | Raised on the menu thread. The connect event follows queueing the startup settings and ready marker, not confirmation of receipt by the game. |
 | `Value(string name)` | `string?` | The last value the game published, as text. |
@@ -38,16 +38,16 @@ Have the game publish an application-level confirmation if the menu needs one.
 ## Watching the traffic while debugging
 
 A console window next to the overlay, only in a Debug build. In the menu
-project, make Debug a console app:
+project, set these properties in the `.csproj`'s `PropertyGroup`:
 
-```xml title="Menu.csproj"
+```xml title="Inside PropertyGroup"
 <OutputType>WinExe</OutputType>
 <OutputType Condition="'$(Configuration)' == 'Debug'">Exe</OutputType>
 ```
 
-Then print the log there:
+After creating `menu`, use this when opening the bridge:
 
-```csharp title="Program.cs"
+```csharp title="After creating the menu"
 var bridge = menu.OpenBridge("Sample");
 #if DEBUG
 bridge.LogTraffic = true;

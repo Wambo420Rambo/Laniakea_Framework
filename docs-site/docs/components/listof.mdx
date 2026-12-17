@@ -73,10 +73,17 @@ public sealed class Waypoint
 - Read an item like any list: `settings.Points[0].X`; the editor changes the
   same objects.
 - Attribute-only: there is no code-page version.
+- **Unreleased:** The search can find rows in nested lists before they are
+  opened. An eligible item edit, including Undo and Redo, updates the shared
+  list under its outer member name on the Bridge, not a separate item key.
+  See [Excluded fields inside lists](../features/saving.mdx#excluded-fields-inside-listof)
+  for what is saved, shared or read-only from the game.
 - **Unreleased:** Reusing the same item instance in two positions shares its
-  editable data, but each position has its own row state. Use distinct items
-  if you rely on one `OnChange` or `Changed` notification per object, or on
-  exact undo/redo when a callback also changes other settings.
+  data, but each position has its own row state. Use distinct objects for
+  independently synced lists: an edit sends the list containing that row,
+  not another list that happens to refer to the same object. Use distinct
+  items if you depend on one change notification per object or exact undo
+  when a callback also changes other settings.
 
 ## Errors at start-up
 

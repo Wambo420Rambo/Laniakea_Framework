@@ -42,7 +42,7 @@ public readonly partial struct ControlContext
 
     internal bool IsBuiltInRow => _row?.Store == Model.Rows.MenuStore;
 
-    internal string RowId => _row?.Id ?? Id;
+    internal Model.Row? BoundRow => _row;
 
     /// <summary>
     /// False while the row is locked by its <c>EnableIf</c>: the painter draws

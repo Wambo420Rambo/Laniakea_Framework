@@ -69,8 +69,14 @@ public sealed class BridgeGameSideTests : IDisposable
         Assert.Equal("Aim.Fov", fov.Name);
         Assert.Equal(60f, fov.Fallback);
         Assert.Equal(90f, fov.Value);
+        const int reads = 10_000;
         var sink = 0f;
-        Assert.Equal(0, Allocated(10_000, () => sink += fov.Value));
+        Action read = () => sink += fov.Value;
+        // Warm the same delegate for a full batch so tiered JIT setup is
+        // outside the measured steady-state reads, even in an isolated run.
+        _ = Allocated(reads, read);
+        Assert.Equal(0, Allocated(reads, read));
+        Assert.Equal(2 * (reads + 1) * 90f, sink);
 
         menu.Send(Wire.Set, "Aim.Fov", "75.5");
         Until(() => fov.Value == 75.5f, link);

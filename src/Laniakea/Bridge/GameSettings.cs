@@ -1,5 +1,6 @@
 using Laniakea.Bridge;
 using Laniakea.Builtin;
+using Laniakea.Lists;
 using Laniakea.Model;
 
 namespace Laniakea;
@@ -55,6 +56,22 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         change.Row is { Member: { } member } row && member.Name == change.Name &&
             _shared.ByRow.TryGetValue(row, out var name) ? name : null;
 
+    internal bool TryWireValue(Row row, out string name, out object? value)
+    {
+        name = "";
+        value = null;
+        if (!_shared.ByRow.TryGetValue(row, out var wireName) || row.Member is not { TargetOrNull: not null } binding)
+            return false;
+        name = wireName;
+        if (row.Control is IListTransfer list && list.Protects(ListTransfer.Bridge))
+        {
+            if (!list.TryBridgeText(binding, out var text)) return false;
+            value = text;
+        }
+        else value = binding.Get();
+        return true;
+    }
+
     // A resync's cursor is a stable shared-row index, even if a nested owner
     // is absent in this part. Never evaluate already visited slots again.
     internal IEnumerable<BridgeSetting> SlotsFrom(int first)
@@ -62,8 +79,8 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         for (var index = first; index < _shared.Entries.Length; index++)
         {
             var entry = _shared.Entries[index];
-            yield return entry.Row.Member is { TargetOrNull: not null } binding
-                ? new(entry.Name, binding.Get()) : new(entry.Name, null, Available: false);
+            yield return TryWireValue(entry.Row, out _, out var value)
+                ? new(entry.Name, value) : new(entry.Name, null, Available: false);
         }
     }
 
@@ -76,6 +93,8 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         if (binding.TargetOrNull is null) return "its nested settings object is null";
         if (!row.Enabled)
             return "it is locked in the menu right now (its EnableIf, or its section's, is false), so the game can't change it either";
+        if (row.Control is IListTransfer list && list.Protects(ListTransfer.Bridge))
+            return ListProjection.LocalOnly;
         if (!BridgeText.TryParse(binding.Type, text, out var value))
             return $"\"{LineFramer.Preview(text)}\" isn't {TypeNames.WithArticle(TypeNames.Friendly(binding.Type))}";
         binding.Set(value);

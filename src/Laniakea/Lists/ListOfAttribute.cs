@@ -16,7 +16,7 @@ namespace Laniakea;
 /// </summary>
 public sealed class ListOfAttribute : ControlAttribute
 {
-    private const int MaxEditorDepth = 16;
+    internal const int MaxEditorDepth = 16;
 
     /// <param name="itemType">The class each item is.</param>
     /// <param name="line">Filled in by the compiler.</param>

@@ -53,6 +53,10 @@ internal sealed partial class ChangeTracker
     /// <summary>Raised once per changed setting, after its <c>OnChange</c> method.</summary>
     public event Action<SettingChange>? Changed;
 
+    // Internal consumers can publish composite settings after the full batch,
+    // without synthesizing public Changed events or extra history entries.
+    internal event Action<IReadOnlyList<SettingChange>>? Settled;
+
     /// <summary>Goes up by one for every setting that changes.</summary>
     public long Version => Interlocked.Read(ref _version);
 

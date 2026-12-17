@@ -19,6 +19,10 @@ internal sealed class Row
     public MemberBinding? Member { get; }
     public Control Control { get; }
 
+    // An item row is still its own UI/undo identity; its whole list is the
+    // serializable setting. Nested item rows point to their immediate list.
+    internal Row? OwningList { get; set; }
+
     /// <summary>Makes the ImGui ids unique when one row template is drawn for several list items.</summary>
     internal string IdPrefix
     {

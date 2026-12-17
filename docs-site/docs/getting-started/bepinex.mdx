@@ -133,20 +133,28 @@ name and mode through `GetBind`; see [LinkBind](../bridge/laniakea-link.mdx#link
 
 Most games with a first-person camera lock and hide the mouse every frame. The
 overlay is a separate window above the game, so a locked mouse can't reach the
-menu. Free it while the menu is open, after the game's own `Update`:
+menu. To free it while the menu is open, call `WireMouse();` at the end of
+`Awake` and add these members inside `Plugin`:
 
 ```csharp
 private bool _freed;
 private CursorLockMode _lockBefore;
 private bool _visibleBefore;
 
-// in Awake:
-_link.MenuToggled += open =>
+private void WireMouse()
 {
-    if (open && !_freed) { _lockBefore = Cursor.lockState; _visibleBefore = Cursor.visible; _freed = true; }
-    if (!open) GiveBack();
-};
-_link.MenuLost += GiveBack;
+    _link.MenuToggled += open =>
+    {
+        if (open && !_freed)
+        {
+            _lockBefore = Cursor.lockState;
+            _visibleBefore = Cursor.visible;
+            _freed = true;
+        }
+        if (!open) GiveBack();
+    };
+    _link.MenuLost += GiveBack;
+}
 
 private void LateUpdate()
 {
@@ -164,9 +172,11 @@ private void GiveBack()
 }
 ```
 
-Pausing the game while the menu is open works the same way
-(`Time.timeScale = 0` and back). `_link.MenuOpen` tells you the state at any
-time.
+`LateUpdate` runs after the game's `Update`. Also call `GiveBack()` before
+`_link?.Dispose()` in `OnDestroy` so unloading the plugin restores the mouse.
+If you pause the game while the menu is open, use the same pattern: remember
+and restore its previous `Time.timeScale`. `_link.MenuOpen` gives the current
+visibility.
 
 ## 5. Build, copy, start
 

@@ -4,7 +4,7 @@ internal sealed partial class ListControl<T>
 {
     // Check list order and nulls in the same pass on steady search frames.
     // If even one entry is null, only the normal drawing path may repair it.
-    private bool TrySyncForSearch(List<T>? list, string ownerId)
+    private bool TrySyncForSearch(List<T>? list, Model.Row owner)
     {
         var count = list?.Count ?? 0;
         var same = count == _entries.Count;
@@ -14,12 +14,12 @@ internal sealed partial class ListControl<T>
             if (item is null) return false;
             if (same && !ReferenceEquals(_entries[i].Item, item)) same = false;
         }
-        if (!same) Sync(list, ownerId);
+        if (!same) Sync(list, owner);
         return true;
     }
 
     // Matches the entries to the list; builds rows only for new items. Returns true if a null item was replaced.
-    private bool Sync(List<T>? list, string ownerId)
+    private bool Sync(List<T>? list, Model.Row? owner, string fallbackId = "")
     {
         var count = list?.Count ?? 0;
         var same = count == _entries.Count;
@@ -41,7 +41,7 @@ internal sealed partial class ListControl<T>
             if (list![i] is null) { list[i] = New(); replaced = true; }
             var item = (object)list[i]!;
             var entry = previous.TryGetValue(item, out var matches) && matches.TryDequeue(out var old)
-                ? old : new ListEntry(item, ownerId, _serial++, _titleFrom) { Open = _openNew };
+                ? old : new ListEntry(item, owner, fallbackId, _serial++, _titleFrom) { Open = _openNew };
             entry.Fallback = $"Item {i + 1}";
             _entries.Add(entry);
         }

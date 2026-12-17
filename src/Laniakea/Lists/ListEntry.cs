@@ -5,14 +5,18 @@ namespace Laniakea.Lists;
 /// <summary>One item of a <see cref="ListOfAttribute"/> list: its rows and the ids they draw with, made once.</summary>
 internal sealed class ListEntry
 {
-    public ListEntry(object item, string ownerId, int serial, string? titleFrom)
+    public ListEntry(object item, Row? owner, string fallbackId, int serial, string? titleFrom)
     {
         Item = item;
         Rows = [.. MenuModel.Build(item).AllRows.Where(row => !row.Control.Hidden)];
         // Each list has its own serials. Including its row ID also carries
         // the full owner chain down to editors in nested lists.
-        var prefix = $"{ownerId}.list.{serial}.";
-        foreach (var row in Rows) row.IdPrefix = prefix;
+        var prefix = $"{owner?.Id ?? fallbackId}.list.{serial}.";
+        foreach (var row in Rows)
+        {
+            row.IdPrefix = prefix;
+            row.OwningList = owner;
+        }
         Grip = $"grip.{serial}";
         Toggle = $"open.{serial}";
         Remove = $"remove.{serial}";

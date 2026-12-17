@@ -7,9 +7,9 @@ description: What happens from Create to Closed, in order; what an error in your
 
 <p className="ref-header">Namespace <code>Laniakea</code> · <code>src/Laniakea/Api/LaniakeaApp.Lifecycle*.cs</code>, <code>src/Laniakea/Host/ErrorSink.cs</code>, <code>src/Laniakea/Host/ErrorReport.cs</code></p>
 
-A Laniakea UI app goes through the same steps every time, whether it closes
-normally, through the panic key or after an error. This page lists them in
-order and says what an error does at each point.
+After a successful start, an app follows the same closing sequence whether
+it stops normally, through the panic key or after a frame error. Setup failures
+are handled separately.
 
 ## From Create to Closed
 
@@ -34,7 +34,11 @@ flowchart LR
 | `Closing` | Raised once. A `Set` here, or one already queued, is applied and included in the final save attempt. |
 | Final save | The app attempts the pending save, then flushes the log (up to 2 s). |
 | `OnClose` | Your last code. Runs after the save attempt, on the render thread (with `Attach`: the thread that attached the menu). |
-| Closed | The app requests audio shutdown and completes `Closed`. `Run` returns `0`, or `1` after an error. |
+| Closed | The app requests audio shutdown and completes `Closed`. `menu.Run()` returns after that; the static `LaniakeaMenu.Run(...)` returns `0`, or `1` after a reported error. |
+
+Don't call `menu.Run()` from the app's startup or render thread: it would
+wait for that thread to finish the menu. Call `Stop()` instead. **Unreleased:**
+The app throws for that invalid `Run()` call instead of waiting on itself.
 
 In 1.4.0, a `Set` that arrives after the final save waits for it, then is
 applied and saved on its own thread. If the log says the final write is still

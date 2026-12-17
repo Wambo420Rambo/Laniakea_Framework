@@ -122,7 +122,9 @@ internal sealed partial class ConfigsControl
 
     private static void Load(ControlContext context, ConfigList list, string name)
     {
-        if (!Report(list.Store.Load(name), $"Loaded config \"{name}\"")) return;
+        var blocked = false;
+        var problem = list.Store.Load(name, () => blocked = true);
+        if (!Report(problem, blocked ? $"Loaded config \"{name}\". Protected lists were kept." : $"Loaded config \"{name}\"")) return;
         list.Active = name;
         context.Changed();
     }

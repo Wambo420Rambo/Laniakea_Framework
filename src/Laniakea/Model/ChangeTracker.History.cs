@@ -132,6 +132,11 @@ internal sealed partial class ChangeTracker
             else History.ClearRedo();
         }
 
+        if (changes.Count > 0)
+        {
+            try { Settled?.Invoke(changes); }
+            catch (Exception error) when (Fault is { } fault) { fault("Publishing changed settings", error); }
+        }
         return changes;
     }
 }

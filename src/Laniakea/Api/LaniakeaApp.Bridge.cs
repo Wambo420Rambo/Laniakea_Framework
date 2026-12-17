@@ -61,9 +61,10 @@ public sealed partial class LaniakeaApp<TSettings>
         Setup.Context.Bridge = bridge;
         Changed += change =>
         {
-            if (game.NameFor(change) is { } wireName)
+            if (change.Row?.Control is not Lists.IListItemSource && game.NameFor(change) is { } wireName)
                 bridge.SettingChanged(wireName, change.NewValue);
         };
+        Setup.Changes.Settled += changes => PublishChangedLists(game, bridge, changes);
         ButtonPressed += press =>
         {
             if (press.ForwardToBridge && bridge.Pressed(press.Name))
@@ -73,5 +74,29 @@ public sealed partial class LaniakeaApp<TSettings>
         Hidden += () => bridge.MenuToggled(false);
         Closing += bridge.Dispose; // the game's MenuLost fires: its features turn off
         return bridge;
+    }
+
+    private static void PublishChangedLists(GameSettings game, LaniakeaBridge bridge, IReadOnlyList<SettingChange> changes)
+    {
+        if (!bridge.Connected) return;
+        HashSet<Model.Row>? sent = null;
+        foreach (var change in changes)
+        {
+            // A rebind has no value row. An item's value belongs to its
+            // outer shared list, not to an independently addressable key.
+            if (SharedListRoot(change.Row) is not { } root || !(sent ??= []).Add(root)) continue;
+            if (game.TryWireValue(root, out var name, out var value)) bridge.SettingChanged(name, value);
+        }
+    }
+
+    private static Model.Row? SharedListRoot(Model.Row? row)
+    {
+        while (row is { Member: { Persisted: true, Shared: true } })
+        {
+            if (row.OwningList is not { } owner)
+                return row.Control is Lists.IListItemSource ? row : null;
+            row = owner;
+        }
+        return null;
     }
 }

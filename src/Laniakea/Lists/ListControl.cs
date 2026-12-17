@@ -10,6 +10,7 @@ internal interface IListItemSource
     IReadOnlyList<Laniakea.Model.Row> ItemRows { get; }
     IReadOnlyList<ListEntry> ForSearch(Model.Row owner);
     float Reveal(Model.Row target, Theme theme);
+    float? MeasureReveal(Model.Row target, Theme theme);
 }
 
 /// <summary>
@@ -75,7 +76,7 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
             changed = true;
         }
 
-        if (Sync(value, context.RowId)) changed = true; // a null item was replaced: report it so it is saved
+        if (Sync(value, context.BoundRow, context.Id)) changed = true; // a null item was replaced: report it so it is saved
         var y = bounds.Y + line;
         if (_entries.Count == 0)
         {

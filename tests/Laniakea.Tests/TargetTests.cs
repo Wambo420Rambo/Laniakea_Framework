@@ -18,17 +18,18 @@ internal sealed class FakeWindows : IWindowSource
     public string? WindowClass;
     public readonly IntPtr Own = new(7); // a window of this process (the overlay)
 
-    public IntPtr Find(string? name, int processId, string? windowClass)
+    public IntPtr Find(string? name, int processId, string? windowClass, bool showingOnly = false)
     {
         Finds++;
         WindowClass = windowClass;
         return Running is not null && (name == Running || processId == 1234) ? Game : IntPtr.Zero;
     }
 
-    public bool TryGetClientArea(IntPtr window, out Rect area, out bool minimized)
+    public bool TryGetClientArea(IntPtr window, out Rect area, out WindowVisibility visibility)
     {
         var alive = Running is not null && window == Game;
-        (area, minimized) = alive ? (Minimized ? default : Area, Minimized) : (default, false);
+        visibility = Minimized ? WindowVisibility.Minimized : WindowVisibility.Visible;
+        area = alive && !Minimized ? Area : default;
         return alive;
     }
 

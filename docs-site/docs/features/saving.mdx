@@ -53,6 +53,28 @@ Laniakea UI's own Theme and Configs rows are never sent over the bridge. A
 text, which the game can't read back into the object; send a string, number,
 `bool`, enum, vector or list instead.
 
+### Excluded fields inside `[ListOf]`
+
+**Unreleased:** These rules also apply to fields inside nested list items:
+
+- `[NotSaved]` fields stay out of settings files, named configs, share codes
+  and the Bridge. The settings file no longer restores their values from
+  older files.
+- `[NotShared]` fields stay in local settings and named config files, but are
+  left out of share codes and the Bridge. Share codes include nested key
+  binds only with `includeKeys: true`.
+- Import replaces a list as a whole; items have no stable identity to match
+  across reordered copies. Named config loads skip lists with `[NotSaved]`
+  fields, and share-code imports and `link.Set` skip or refuse lists with
+  either exclusion. Other valid settings can still apply. Edit those list
+  items in the menu instead. The game can still read the shared fields.
+
+Use typed JSON item fields. If the framework cannot safely filter a list's
+JSON, it refuses the affected transfer rather than including excluded values.
+In 1.4.0 the attributes do not filter inside items; mark the **whole list**
+`[NotShared]` to keep it out of sharing. Old share codes are not rewritten;
+export a new code if you need the new filtering.
+
 ## `[Saved]`
 
 Saves a member without showing a row: lists, dictionaries, records, anything

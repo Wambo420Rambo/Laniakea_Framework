@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Laniakea.Lists;
 using Laniakea.Model;
 using Laniakea.Persistence;
 
@@ -133,12 +134,12 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         $"A config named \"{Path.GetFileNameWithoutExtension(path)}\" already exists. Choose it or use another name.";
 
     /// <summary>Puts the config's settings into the menu. Null on success, else the problem.</summary>
-    public string? Load(string name)
+    public string? Load(string name, Action? blockedList = null)
     {
         if (!IsExistingName(name)) return "That isn't a config filename.";
         try
         {
-            return Apply(FileLimits.ReadText(PathOf(name), FileLimits.ConfigBytes, "config"));
+            return Apply(FileLimits.ReadText(PathOf(name), FileLimits.ConfigBytes, "config"), blockedList);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -167,15 +168,17 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
     public string Export() => Document().ToJsonString();
 
     /// <summary>Reads settings from JSON text (an exported config). Null on success, else the problem.</summary>
-    public string? Apply(string text)
+    public string? Apply(string text, Action? blockedList = null)
     {
         try
         {
             if (JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject document) return "That isn't a config.";
             if (Migration.ReadConfigSettings(document, Version, Migrate, out var settings) is { } problem) return problem;
-            var read = SettingsJson.Read(rows(), settings, changes);
+            var blocked = false;
+            var read = SettingsJson.Read(rows(), settings, changes, blockedLiveConfigList: () => blocked = true);
             changes?.CheckAndSettle(ChangeReason.Config);
-            return read > 0 ? null : "Nothing in it matches these settings.";
+            if (blocked && read > 0) blockedList?.Invoke();
+            return read > 0 ? null : blocked ? ListProjection.LocalOnly : "Nothing in it matches these settings.";
         }
         catch (JsonException)
         {

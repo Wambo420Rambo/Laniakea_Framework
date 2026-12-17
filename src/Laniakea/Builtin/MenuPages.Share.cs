@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Laniakea.Configs;
+using Laniakea.Lists;
 using Laniakea.Model;
 using Laniakea.Persistence;
 
@@ -9,7 +10,7 @@ namespace Laniakea.Builtin;
 internal sealed partial class MenuPages
 {
     private readonly ConfigSharing _sharing;
-    private List<ConfigSharing.Edit>? _pendingImport;
+    private ConfigSharing.Import? _pendingImport;
     private string[] _importSummary = [];
 
     /// <summary>The Theme page's saved rows (set once the menu is built), for theme codes.</summary>
@@ -31,23 +32,26 @@ internal sealed partial class MenuPages
             return;
         }
 
-        var edits = _sharing.Prepare(settings);
-        if (edits.Count == 0)
+        var import = _sharing.Prepare(settings);
+        var blocked = import.BlockedLists.Count > 0;
+        if (import.Edits.Count == 0)
         {
-            Host.Notifications.Show("No valid settings match this menu.", NoticeKind.Error);
+            Host.Notifications.Show(blocked ? ListProjection.LocalOnly : "No valid settings match this menu.", NoticeKind.Error);
             return;
         }
-        var changes = edits.Where(edit => edit.ChangesValue).ToList();
+        var changes = import.Edits.Where(edit => edit.ChangesValue).ToList();
         if (changes.Count == 0)
         {
-            Host.Notifications.Show("That code is the same as your settings.", NoticeKind.Info);
+            Host.Notifications.Show(blocked ? ListProjection.LocalOnly : "That code is the same as your settings.", NoticeKind.Info);
             return;
         }
 
         _importSummary = changes.Select(edit => edit.Describe(Host.LaniakeaContext.Current)).ToArray();
-        _pendingImport = changes;
-        if (settings.Count > edits.Count)
-            Host.Notifications.Show($"Skipped {settings.Count - edits.Count} invalid or unknown entries.", NoticeKind.Info);
+        _pendingImport = import with { Edits = changes };
+        if (blocked)
+            Host.Notifications.Show(ListProjection.LocalOnly, NoticeKind.Info);
+        else if (settings.Count > import.Edits.Count)
+            Host.Notifications.Show($"Skipped {settings.Count - import.Edits.Count} invalid or unknown entries.", NoticeKind.Info);
     }
 
     private void ApplyConfigCode()

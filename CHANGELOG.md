@@ -14,6 +14,14 @@ package. Newest first.
   frames safely before releasing textures referenced by their draw data.
 - Reject recursive list schemas with a diagnostic; keep undo snapshots in the
   control's codec and disambiguate UI/Bridge identities for hidden members.
+- Find rows in unopened nested `[ListOf]` editors and reveal their owning
+  items on selection. Shared item edits, Undo and Redo send the outer list
+  to the connected game.
+- Honor `[NotShared]` and `[NotSaved]` inside list items, and prevent imports
+  or game requests from overwriting protected lists with mismatched items.
+- When following a process by name, ID or Bridge, follow a replacement visible
+  window of that process if the tracked window becomes hidden. A minimised
+  window waits for restore; a fixed `TargetWindow` stays fixed.
 - Align generated JSON and callbacks with supported inheritance and attribute
   visibility; fix callback selection across referenced assemblies.
 - Bound Bridge, file-log and audio backlogs, and keep queued callbacks scoped

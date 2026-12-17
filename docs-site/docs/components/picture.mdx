@@ -23,8 +23,13 @@ dialog) and ✕ to remove it.
 <PictureDemo />
 
 ```csharp title="Settings.cs"
-[Section("Crosshair", Icon = Icon.Crosshair)]
-[Picture] public string? Crosshair;
+using Laniakea;
+
+public sealed class Settings
+{
+    [Section("Crosshair", Icon = Icon.Crosshair)]
+    [Picture] public string? Crosshair;
+}
 ```
 
 ```csharp title="Program.cs"

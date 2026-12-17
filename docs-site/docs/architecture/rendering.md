@@ -162,7 +162,9 @@ Your program owns the window, size and input. Laniakea UI asks you to stop throu
 synchronously destroy host renderer resources still used by that frame.
 `menu.Closed` completes after the final save attempt
 and the [shutdown steps](../features/errors-and-lifecycle.md#from-create-to-closed).
-The ImGui context, including its INI configuration, belongs to the host.
+The ImGui context belongs to the host. **Unreleased:** `Attach` leaves the
+host's `ImGuiIO.IniFilename` alone. In NuGet 1.4.0 the first attached draw
+clears it; don't rely on that version preserving the host layout file.
 Return your window's monitor scaling from `ILaniakeaBackend.DpiScale` (it has a
 default of `1`) so the menu grows on a monitor set above 100 %. With
 `Attach`, an error that closes the menu shows no message box unless
@@ -174,8 +176,8 @@ default of `1`) so the menu grows on a monitor set above 100 %. With
 window, its own DX11 renderer and ImGui loop, a worker thread that changes a
 setting, and Laniakea UI drawn into it. See [Samples](../getting-started/samples.mdx).
 
-Every `ILaniakeaBackend` has this shape. The texture and font calls go to your
-own ImGui renderer (DX11, OpenGL, Vulkan); the names below stand for yours.
+This example shows the integration points. `MyRenderer` and `MyWindow` stand
+for your own renderer and window types. Use the sample for complete code.
 
 ```csharp
 sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
@@ -186,13 +188,13 @@ sealed class MyBackend(MyRenderer renderer, MyWindow window) : ILaniakeaBackend
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) =>
         renderer.UploadTexture(rgba, width, height);
 
-    // Called a frame after the picture was last drawn.
+    // Release a picture the menu no longer needs.
     public void DestroyTexture(IntPtr texture) => renderer.FreeTexture(texture);
 
     // May run inside a frame. Queue the change without touching the locked atlas.
     public bool RebuildFonts(Action addFonts)
     {
-        if (_pendingFonts is not null) return false;   // Laniakea UI asks again next frame
+        if (_pendingFonts is not null) return false;
         _pendingFonts = addFonts;
         return true;
     }
@@ -234,18 +236,23 @@ while (!window.ShouldClose && frame.IsRunning)
     ImGuiNET.ImGui.NewFrame();
     frame.Draw();                  // Laniakea UI's menu, panels, notifications and OnDraw
     ImGuiNET.ImGui.Render();
+    renderer.Render(ImGuiNET.ImGui.GetDrawData());
     renderer.Present();
-    // On builds with CompleteFrame(), call frame.CompleteFrame() here.
+    // On current main, call frame.CompleteFrame() here.
 }
 
 menu.Dispose();                    // on this thread: closes Laniakea UI and attempts the final save
 ```
 
-Every `ILaniakeaBackend` method runs on the thread that calls `menu.Attach` and
-`frame.Draw()`, so it needs no lock. `RebuildFonts` can be called during
-`Attach` or inside a frame. Queue the work and apply it before the next
-`ImGui.NewFrame()`, as the sample does. The pointer reset requires
-`AllowUnsafeBlocks`.
+The backend calls run on the attach thread. `RebuildFonts` can be called
+during `Attach` or inside a frame. When you accept it, queue the supplied
+callback and run it before the next `ImGui.NewFrame()`. The pointer reset
+in the example requires `AllowUnsafeBlocks`.
+
+**Unreleased:** If the backend is busy and returns `false` for the initial
+request, the menu retries on later frames. It does not repeat a request the
+backend accepted. With NuGet 1.4.0, clear any pending host font work before
+`Attach` so the backend can accept the first request.
 
 To close on the attach thread, submit or discard pending draw data before
 calling `menu.Dispose()`, and dispose before destroying the renderer.
