@@ -34,6 +34,10 @@ Replaces the unpublished 1.3.1: it adds public API (`KeyboardNavigation`,
   closing an app that never started, throws instead of passing silently.
 - Architecture tests keep the overlay behind the host and keep persistence, the model, rendering,
   audio and the bridge from reaching up; the game-side assembly references only `netstandard`.
+- New documentation pages: thread model (owners and lock order), threat model and design decisions;
+  `ARCHITECTURE.md` maps every rule to the tests that hold it.
+- Releases attest build provenance for the packages and the zip; Dependabot keeps NuGet packages and
+  Actions current; CI runs the headless benchmarks and keeps the report.
 - Protect newer settings and config files from being overwritten. Reject
   oversized exports and show pending or failed writes in the footer.
 - Undo imports, config loads and dependent changes together with hotkeys.

@@ -71,3 +71,28 @@ jobs:
 
   docs:
     uses: ./.github/workflows/docs-build.yml
+
+  benchmarks:
+    name: Headless benchmarks
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The headless scenarios (A, B, C, D) on the CI machine. The report is a
+      # measurement of that machine, kept as an artifact and shown in the run summary.
+      - name: Run the headless scenarios
+        shell: pwsh
+        run: |
+          dotnet run -c Release --project tools/Laniakea.Benchmarks -- --quick --out benchmark-report.md
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content benchmark-report.md | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-report
+          path: benchmark-report.md

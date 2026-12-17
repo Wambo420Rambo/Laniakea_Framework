@@ -1,0 +1,20 @@
+# Keeps the build's packages and Actions current. Grouped so a week's updates
+# arrive as one pull request per ecosystem, each checked by CI.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ['*']
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

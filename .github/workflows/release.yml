@@ -136,12 +136,22 @@ jobs:
     runs-on: ubuntu-latest
     environment: nuget
     permissions:
-      contents: write   # create the GitHub release
-      id-token: write   # request the NuGet Trusted Publishing token
+      contents: write      # create the GitHub release
+      id-token: write      # request the NuGet Trusted Publishing token and sign the attestation
+      attestations: write  # store the build-provenance attestation
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: packages
+
+      # Anyone can check a package came from this workflow:
+      # gh attestation verify <file> --repo Wambo420Rambo/Laniakea_Framework
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            packages/*.nupkg
+            release/*.zip
 
       - name: NuGet login (OIDC -> short-lived API key)
         uses: NuGet/login@v1
