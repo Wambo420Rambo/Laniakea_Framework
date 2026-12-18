@@ -14,10 +14,6 @@ dotnet run
 HUD panel. Press **Insert** to show and hide it. **End** exits the app.
 Without a target, the keys work across applications.
 
-Using a coding agent? Open the generated project and ask for the pages and
-controls you want. The included `AGENTS.md` shows it how to build and check your
-menu. If it does not pick up the file automatically, ask it to read it first.
-
 Use `dotnet new laniakea -n MyMod --languageSwitch` for an English/German
 selector. The language changes while the menu runs and is saved locally.
 Extend the starter dictionary in `Program.cs` for the rest of the interface.

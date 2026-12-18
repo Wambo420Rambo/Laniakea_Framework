@@ -82,10 +82,6 @@ See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-st
 
 ## Quick start
 
-**Using a coding agent?** Open the generated project and describe your menu in
-plain language. The 1.5.1 candidate starter includes an `AGENTS.md` guide; see
-[Build your menu with a coding agent](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/first-menu#build-your-menu-with-a-coding-agent).
-
 ```csharp
 using Laniakea;
 

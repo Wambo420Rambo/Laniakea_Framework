@@ -115,14 +115,7 @@ try {
     Invoke-CheckedDotnet new laniakea -n FirstMenu -o $project --debug:custom-hive $hive --no-update-check @templateVersionArgs
     $requested = ([xml](Get-Content "$project/FirstMenu.csproj" -Raw)).Project.ItemGroup.PackageReference.Version
     if ($requested -ne $version) { throw "Template points to $requested instead of $version" }
-    if (!$PublicFeed) {
-        $agentGuide = Join-Path $project 'AGENTS.md'
-        if (!(Test-Path -LiteralPath $agentGuide -PathType Leaf)) { throw 'Generated project is missing AGENTS.md' }
-        $agentText = Get-Content -LiteralPath $agentGuide -Raw
-        if ($agentText -match 'TemplateApp|docs-site/|templates/Laniakea|src/Laniakea|/workspace/') {
-            throw 'The generated agent guide contains an unreplaced name or repository path.'
-        }
-    }
+    if (!$PublicFeed -and (Test-Path -LiteralPath (Join-Path $project 'AGENTS.md'))) { throw 'Unexpected AGENTS.md in generated project' }
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
     Confirm-RestoredPackage 'Laniakea'
 

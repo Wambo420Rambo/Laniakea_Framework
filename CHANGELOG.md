@@ -5,8 +5,6 @@ package. Newest first.
 
 ## Unreleased
 
-- Include a coding-agent quickstart in generated projects and verify it is present
-  in both starter-template variants.
 - Report the final settings write only after the writer retires: a timeout is
   not a disk error, and a newer settings schema remains a load-only warning.
 - Separate a safe support summary from explicit full-path and raw-log copies,
