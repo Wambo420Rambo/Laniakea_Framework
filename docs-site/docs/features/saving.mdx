@@ -134,13 +134,16 @@ var options = new LaniakeaOptions
 ### When the file can't be read
 
 If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI tries to move
-the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. The footer explains the failure and, when available,
+the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. **Unreleased:** The menu reports new load or save problems in the log and shows
+an error notice while running. After shutdown it reports a save failure only if
+the final write still failed. Settings > Log shows the storage category and can copy the resolved path.
+See [Troubleshooting](./log.mdx#troubleshoot-a-menu). The footer shows the storage status. The raw log, when enabled, explains the failure and
 names the copy. The first copy is `settings.bad.json`; if that exists
 already, the next is `settings.bad-20261207-153000.json` (date and
 time), with a numeric suffix if needed to avoid overwriting a copy. `OnMigrate` must not throw.
 
 A settings file over 16 MB is not read either and is moved aside the same
-way; the footer names its size. A config file over 4 MB can't be loaded, and a
+way; the raw log reports its size. A config file over 4 MB can't be loaded, and a
 theme file over 256 KB is reported and skipped.
 
 **Since 1.5.0:** A document with duplicate JSON keys is invalid. The menu

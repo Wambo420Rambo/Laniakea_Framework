@@ -6,7 +6,7 @@ namespace Laniakea.Shell;
 
 /// <summary>
 /// Sidebar button that closes the whole app. The first click arms it for
-/// three seconds ("Confirm unload"); a second click while armed closes.
+/// three seconds ("Confirm exit"); a second click while armed closes.
 /// </summary>
 internal sealed class UnloadButton(Skin skin, Key panicKey)
 {
@@ -45,8 +45,8 @@ internal sealed class UnloadButton(Skin skin, Key panicKey)
         {
             Interact.HandCursor();
             Tooltip.Show(Armed
-                ? "Click again to close the app"
-                : _closeTip ??= $"Close the app ({KeyNames.Display(panicKey)})");
+                ? "Click again to exit the app"
+                : _closeTip ??= (panicKey == Key.None ? "Exit the app" : $"Exit the app ({KeyNames.Display(panicKey)})"));
         }
 
         var fill = Armed ? Painter.WithAlpha(t.Danger, 0.16f)
@@ -65,7 +65,7 @@ internal sealed class UnloadButton(Skin skin, Key panicKey)
         var textX = iconBox.Right + t.ItemInset;
         var textColour = Armed ? t.Danger : hovered ? t.Ink : t.Ink2;
         p.Text(TextStyle.Caption, new Rect(textX, button.Y, button.Right - textX, button.H),
-            Armed ? "Confirm unload" : "Unload", textColour);
+            Armed ? "Confirm exit" : "Exit app", textColour);
 
         if (!Armed && panicKey != Key.None)
             DrawKeyBadge(p, button, KeyNames.Short(panicKey));

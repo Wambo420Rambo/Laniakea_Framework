@@ -60,8 +60,8 @@ function Test-MonoPlugin($name, $code, $monoProject) {
 
 try {
     $ui = 'src/Laniakea/Laniakea.csproj'
-    $first = Read-CSharpBlock 'docs-site/docs/getting-started/first-menu.mdx' 'return LaniakeaMenu.Run'
-    Test-Snippet 'FirstMenu' $ui $first 'net10.0-windows' 'Exe'
+    $first = Read-CSharpBlock 'docs-site/docs/getting-started/first-menu.mdx' 'public float WarmupSeconds'
+    Test-Snippet 'FirstMenu' $ui "using Laniakea; public sealed class Settings { $first }" 'net10.0-windows'
     $controls = 'docs-site/docs/custom-components/overview.mdx'
     $regularStepper = Read-CSharpBlock $controls 'public sealed class StepperAttribute'
     $stepperField = Read-CSharpBlock $controls '[Stepper(Label = "Burst")] public int Burst'

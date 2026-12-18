@@ -41,7 +41,7 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
             var status = bridge.Status;
             var chipWidth = Math.Min(text.W, Painter.Measure(TextStyle.Caption, status).X + 6);
             var chip = text with { X = text.Right - chipWidth, W = chipWidth };
-            p.Text(TextStyle.Caption, chip, status, !bridge.Connected ? t.Danger : bridge.IsSyncing ? t.Accent2 : t.Ink2, Align.Right);
+            p.Text(TextStyle.Caption, chip, status, !bridge.IsAlive ? t.Danger : bridge.IsSyncing ? t.Accent2 : t.Ink2, Align.Right);
             if (bridge.ConnectionHelp is { } help && ImGui.IsMouseHoveringRect(chip.Min, chip.Max))
                 Tooltip.Show(help);
             text = text with { W = Math.Max(0, text.W - chipWidth - 4) };
@@ -51,7 +51,7 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
             DrawReset(p, area, width);
     }
 
-    // "Saved  settings.json", "Session only", or "Not saved" with the reason as a tooltip.
+    // The status and a safe filename label; raw errors may contain local paths.
     private void DrawStatus(Painter p, Rect text)
     {
         if (!file.AutoSave)
@@ -65,10 +65,10 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
         var status = file.Status;
         p.Text(TextStyle.Caption, text, status, problem is not null ? t.Danger : t.Ink3);
         var nameX = text.X + Painter.Measure(TextStyle.Caption, status).X + 6f;
-        p.Literal(TextStyle.Caption, text with { X = nameX, W = MathF.Max(0, text.Right - nameX) }, _fileName ??= Path.GetFileName(file.Path!), t.Ink2);
+        p.Literal(TextStyle.Caption, text with { X = nameX, W = MathF.Max(0, text.Right - nameX) }, _fileName ??= Builtin.LogPage.SettingsPathLabel(file.Path!), t.Ink2);
 
         if (problem is not null && ImGui.IsMouseHoveringRect(text.Min, text.Max))
-            Tooltip.Show(problem);
+            Tooltip.Show(Builtin.LogPage.StorageProblemNotice(file, file.Problem is null));
     }
 
     internal static float ResetWidth(float available, float reset, float confirm, bool armed) =>

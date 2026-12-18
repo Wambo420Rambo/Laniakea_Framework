@@ -42,7 +42,7 @@ public sealed partial class LaniakeaApp<TSettings>
     /// Loads the saved settings and raises <see cref="Loaded"/>; then call
     /// <see cref="LaniakeaFrame.Draw"/> once per frame, on your render thread,
     /// between ImGui's <c>NewFrame</c> and <c>Render</c>. Laniakea UI calls
-    /// <see cref="ILaniakeaBackend.Close"/> when the user unloads, presses the
+    /// <see cref="ILaniakeaBackend.Close"/> when the user confirms Exit app, presses the
     /// panic key or your code calls <see cref="Stop"/>; <see cref="Closed"/>
     /// completes after the final save attempt. Use <see cref="LaniakeaFrame.CompleteFrame"/>
     /// after your backend submits or discards draw data so an in-frame close can free its pictures.
@@ -144,7 +144,7 @@ public sealed partial class LaniakeaApp<TSettings>
             replayEdits: _startupBaselineLoaded || !_file.AutoSave, context: Setup.Context);
     }
 
-    /// <summary>Starts the menu (if it isn't running) and waits until it has closed and saved.</summary>
+    /// <summary>Starts the menu (if it isn't running) and waits until it has closed and attempted its final save.</summary>
     public void Run()
     {
         while (true)
@@ -161,7 +161,7 @@ public sealed partial class LaniakeaApp<TSettings>
     }
 
     /// <summary>
-    /// Closes the menu and the overlay (like Unload). Returns at once; wait on
+    /// Closes the menu and the overlay (like Exit app). Returns at once; wait on
     /// <see cref="Closed"/>. Does nothing while the menu isn't running (before
     /// <see cref="Start"/> or <see cref="Attach"/>, or after it closed).
     /// </summary>

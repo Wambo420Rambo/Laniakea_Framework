@@ -6,6 +6,8 @@ internal sealed partial class BackgroundWriter
     private readonly object _publishGate = new();
     private volatile bool _retired;
     private long _lastPublished; // covered by _publishGate, set only after rename succeeds
+    private long _successfulWrites;
+    internal long SuccessfulWrites => Interlocked.Read(ref _successfulWrites);
 
     /// <summary>
     /// Ends this app's write ownership without waiting for a stalled file
@@ -33,6 +35,8 @@ internal sealed partial class BackgroundWriter
             File.Move(temporary, path, overwrite);
             // This worker owns the in-flight slot until it leaves the write.
             _lastPublished = _inFlight.GetValueOrDefault();
+            // The retirement gate must observe publication and its success together.
+            _problem = null;
         }
     }
 

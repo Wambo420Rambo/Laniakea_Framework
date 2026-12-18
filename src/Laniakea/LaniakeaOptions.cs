@@ -102,8 +102,8 @@ public sealed partial class LaniakeaOptions
     public Action<DrawContext>? OnDraw { get; init; }
 
     /// <summary>
-    /// Runs once when the app closes (Unload, the panic key, <c>Stop</c> or an
-    /// error), after the settings are saved, on Laniakea UI's render thread (with
+    /// Runs once when the app closes (Exit app, the panic key, <c>Stop</c> or an
+    /// error), after the final save attempt, on Laniakea UI's render thread (with
     /// <c>Attach</c>: the thread that draws the closing frame). The process
     /// keeps running afterwards. If the menu can't start inside
     /// <see cref="LaniakeaMenu.Run"/>, it runs there, on the caller's thread.

@@ -68,6 +68,25 @@ European, is a build-time choice: see
 Zip the contents of the publish directory. Test the extracted archive on a
 clean Windows account before distributing it.
 
+## Bundling a separate menu and game plugin
+
+For an older Unity/BepInEx game, you can ship one ZIP with two clearly named
+parts: the plugin and its matching Bridge DLL for the game's plugins folder,
+and the complete Windows menu publish folder. Tell players where to put each
+part and that the menu EXE and game are started separately. The bridge
+communicates locally. It does not render the menu in the game process.
+
+A compatible .NET 10 Windows host can instead load Laniakea as a library and
+start the menu itself. Packaging the Bridge into one DLL does not make an older
+game runtime able to load the full menu.
+
+Before shipping, extract the final ZIP on a clean Windows system, verify the
+menu and fonts, and try starting the game and menu in either order. Verify
+that updates replace program files without replacing user settings, and
+explain which files to remove to uninstall the mod versus resetting its data.
+If you advertise Unity loader support, check the exact loader and game
+versions with the packaged build.
+
 ## Where your mod writes
 
 A published exe keeps its settings, configs, themes and logs next to the exe,

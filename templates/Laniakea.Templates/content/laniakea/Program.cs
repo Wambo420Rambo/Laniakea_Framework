@@ -37,8 +37,18 @@ var german = new Dictionary<string, string>
     ["Show the HUD panel"] = "HUD anzeigen", ["Volume"] = "Lautstärke",
     ["Reset"] = "Zurücksetzen", ["Confirm"] = "Bestätigen", ["Jump to..."] = "Suchen...",
     ["Settings"] = "Einstellungen", ["Configs"] = "Konfigurationen", ["Theme"] = "Design",
+    ["UI scale"] = "UI-Skalierung", ["Size"] = "Größe",
     ["Input"] = "Eingabe", ["Keyboard navigation"] = "Tastaturnavigation",
-    ["Saved"] = "Gespeichert", ["No file yet"] = "Noch keine Datei", ["Unload"] = "Beenden",
+    ["Saved"] = "Gespeichert", ["No file yet"] = "Noch keine Datei",
+    ["Exit app"] = "App beenden", ["Confirm exit"] = "Beenden?",
+    ["Hide the menu; the overlay stays running"] = "Menü ausblenden; das Overlay läuft weiter",
+    ["Click again to exit the app"] = "Zum Beenden erneut klicken",
+    ["Exit the app"] = "App beenden",
+    ["Exit the app (End)"] = "App beenden (Ende)",
+    ["Resize the window. To scale the text and controls, use Settings > Theme > UI scale."] =
+        "Fenstergröße ändern. Text und Elemente unter Einstellungen > Design > UI-Skalierung anpassen.",
+    ["Resize the window without changing the size of its text and controls."] =
+        "Fenstergröße ändern, ohne Text oder Elemente zu skalieren.",
 };
 void UseLanguage(int index) =>
     menu.Translate = index == 1 ? text => german.GetValueOrDefault(text) : null;
@@ -58,3 +68,4 @@ hud.Visible = settings.ShowHud;
 
 menu.Log.Info("Started");
 menu.Run(); // opens the overlay and returns when the app closes
+return menu.Error is null ? 0 : 1;

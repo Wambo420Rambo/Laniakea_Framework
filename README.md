@@ -24,6 +24,15 @@ the complete menu: pages, cards, more than twenty controls, search, undo,
 saving, configs, themes, HUD panels, notifications and sounds. If the menu
 runs separately, the optional `Laniakea.Bridge` package connects a mod to it.
 
+- **Try it in your browser:** [Wayfinder preview](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder). It is a UI preview, not a native overlay test.
+- **Build a menu:** [Stable installation and version pins](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) and [First UI](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/first-menu). The menu targets Windows x64; use the .NET 10 SDK to build it.
+- **Play a mod:** Follow that mod's install instructions. The framework release ZIP supplies a NuGet package feed; it is not a mod installer.
+
+If a BepInEx plugin already has a few settings and doesn't need a custom menu,
+[BepInEx ConfigurationManager](https://github.com/BepInEx/BepInEx.ConfigurationManager)
+is the simpler way to display them. Laniakea is for a menu with its own
+navigation, presets, or HUD.
+
 ## Samples
 
 Two complete menus with their source, and a live copy of each in the browser.
@@ -73,6 +82,10 @@ See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-st
 
 ## Quick start
 
+**Using a coding agent?** Open the generated project and describe your menu in
+plain language. The 1.5.1 candidate starter includes an `AGENTS.md` guide; see
+[Build your menu with a coding agent](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/first-menu#build-your-menu-with-a-coding-agent).
+
 ```csharp
 using Laniakea;
 
@@ -93,7 +106,7 @@ public sealed class Settings
 
 Press **Insert** to show or hide the menu. Without a target, shortcuts are global.
 For a game, set `Target` to its executable name to scope input to that window.
-The X hides the menu. **Unload** exits.
+The X hides the menu. The sidebar action exits the app (**Exit app** in the 1.5.1 candidate, **Unload** in 1.5.0).
 
 ## Three ways to use it
 

@@ -1359,7 +1359,7 @@ from Windows directly, so the menu key works while the menu is hidden.
 
 #### `public abstract void Close()`
 
-Signals the overlay to stop, for example after Unload, the panic key, or Stop.
+Signals the overlay to stop, for example after Exit app, the panic key, or Stop.
 
 This can be called within the host's frame. Do not destroy the host's ImGui
 context, renderer or draw resources here before its current draw data has
@@ -2114,7 +2114,7 @@ Runs the menu inside your own ImGui program instead of Laniakea UI's overlay.
 Loads the saved settings and raises `Loaded`; then call
 `Draw` once per frame, on your render thread,
 between ImGui's `NewFrame` and `Render`. Laniakea UI calls
-`Close` when the user unloads, presses the
+`Close` when the user confirms Exit app, presses the
 panic key or your code calls `Stop`; `Closed`
 completes after the final save attempt. Use `CompleteFrame`
 after your backend submits or discards draw data so an in-frame close can free its pictures.
@@ -2146,11 +2146,11 @@ Raised for every setting that changes, whatever changed it.
 
 #### `public System.Threading.Tasks.Task Closed { get; }`
 
-Completes when the menu has closed (Unload, panic key, `Stop` or an error), after the final save attempt for a running menu and a bounded wait for sound shutdown. Write failures are logged.
+Completes when the menu has closed (Exit app, panic key, `Stop` or an error), after the final save attempt for a running menu and a bounded wait for sound shutdown. Write failures are logged.
 
 #### `public event Action? Closing`
 
-Raised once on the menu's thread when it is closing (Unload, panic key,
+Raised once on the menu's thread when it is closing (Exit app, panic key,
 `Stop` or an error), before the settings are saved and
 `OnClose` runs. A last `Set` here is saved.
 
@@ -2191,7 +2191,7 @@ while `condition` is false.
 
 #### `public Exception? Error { get; }`
 
-The error that closed the menu, or null.
+The error that closed the menu, a final settings-save failure, or null.
 
 #### `public event Action<Laniakea.LaniakeaError>? ErrorReported`
 
@@ -2201,7 +2201,8 @@ caught (a handler, `OnDraw`, a panel; at most once every 5 seconds
 for the same place). Raised on the thread where the error happened, after
 `error.log` was written and before any message box. Use it to
 show errors yourself, for example with `Never`
-or inside a game (`Attach`). A handler that throws is ignored.
+or inside a game (`Attach`). A final settings-save failure is
+reported on a background thread after `Closed`. A handler that throws is ignored.
 
 #### `public event Action<bool>? ExclusiveFullscreen`
 
@@ -2282,7 +2283,7 @@ Panels on the overlay (HUDs): add and remove them at any time.
 
 #### `public void Run()`
 
-Starts the menu (if it isn't running) and waits until it has closed and saved.
+Starts the menu (if it isn't running) and waits until it has closed and attempted its final save.
 
 #### `public Laniakea.Saved<T?> Saved<T>(string key, T? defaultValue)`
 
@@ -2396,7 +2397,7 @@ running, or if another Laniakea UI menu runs in this process (one per process).
 
 #### `public void Stop()`
 
-Closes the menu and the overlay (like Unload). Returns at once; wait on
+Closes the menu and the overlay (like Exit app). Returns at once; wait on
 `Closed`. Does nothing while the menu isn't running (before
 `Start` or `Attach`, or after it closed).
 
@@ -2664,7 +2665,7 @@ Writes a line.
 
 #### `public event Action<Laniakea.LogEntry>? Written`
 
-Runs for every line, on the thread that wrote it.
+Runs on the thread that writes the line. The final settings-save failure during shutdown is logged without calling subscribers.
 
 ## Laniakea.LaniakeaMenu
 
@@ -2694,9 +2695,9 @@ them off (errors still show).
 #### `public static int Run<TSettings>(TSettings settings, Laniakea.LaniakeaOptions? options = null) where TSettings : class`
 
 The one-line version of `Create<T>`: builds the menu,
-opens the overlay and waits until it is closed (Unload button, panic key
-or an error). The settings are saved and `OnClose`
-has run when it returns. Returns 0, or 1 after an error: return it from `Main`.
+opens the overlay and waits until it is closed (Exit app button, panic key
+or an error). The final settings save has been attempted and
+`OnClose` has run when it returns. Returns 0, or 1 after an error: return it from `Main`.
 
 Start your own work (on another thread) **before** calling it,
 and stop it in `OnClose`. For events, writes from
@@ -2902,7 +2903,7 @@ Shows and hides the menu. Can't be `None`: it is the only way to bring a hidden 
 
 #### `public Laniakea.MenuParts MenuParts { get; init; }`
 
-Which parts of Laniakea UI's menu frame show: the Unload button, the X, search,
+Which parts of Laniakea UI's menu frame show: the Exit app button, the X, search,
 undo, right-click reset and Laniakea UI's own notifications. All by default.
 
 ```csharp
@@ -2925,8 +2926,8 @@ A start value: with the Theme page's Overlay card, the user can change it.
 
 #### `public Action? OnClose { get; init; }`
 
-Runs once when the app closes (Unload, the panic key, `Stop` or an
-error), after the settings are saved, on Laniakea UI's render thread (with
+Runs once when the app closes (Exit app, the panic key, `Stop` or an
+error), after the final save attempt, on Laniakea UI's render thread (with
 `Attach`: the thread that draws the closing frame). The process
 keeps running afterwards. If the menu can't start inside
 `Run<T>`, it runs there, on the caller's thread.
@@ -3272,7 +3273,7 @@ Ctrl+Z undoes the last change; Ctrl+Y (or Ctrl+Shift+Z) redoes it.
 
 #### `public const Laniakea.MenuParts UnloadButton`
 
-The Unload button at the bottom of the sidebar (a double click closes the app).
+The Exit app button at the bottom of the sidebar; the second click confirms exit.
 Without it, the app closes through the panic key, `Stop` or your own button.
 
 ## Laniakea.MenuShell
@@ -3379,7 +3380,7 @@ The app's name (`Title`).
 
 #### `public void Unload()`
 
-Closes the whole app at once, like a confirmed Unload. Ask the user first.
+Closes the whole app at once, like a confirmed Exit app. Ask the user first.
 
 #### `public void Widgets(string id, Laniakea.Rendering.Rect area, Action<Laniakea.Ui> body)`
 
@@ -5465,7 +5466,7 @@ Inset of sidebar content from the sidebar edges.
 
 #### `public float SidebarPaddingY { get; init; }`
 
-Space above the app name and below the Unload button.
+Space above the app name and below the Exit app button.
 
 #### `public Vector4 SidebarTop { get; init; }`
 

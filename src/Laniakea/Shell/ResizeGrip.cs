@@ -8,7 +8,7 @@ namespace Laniakea.Shell;
 /// The bottom-right corner of the menu: drag it to resize the window,
 /// double-click it to go back to the theme's size.
 /// </summary>
-internal sealed class ResizeGrip(Skin skin)
+internal sealed class ResizeGrip(Skin skin, bool showsScaleSetting = false)
 {
     private const float Size = 16f;
 
@@ -32,6 +32,10 @@ internal sealed class ResizeGrip(Skin skin)
         var hovered = enabled && ImGui.IsItemHovered();
         var held = enabled && ImGui.IsItemActive();
         if (hovered || held) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNWSE);
+        if (hovered && !held)
+            Tooltip.Show(showsScaleSetting
+                ? "Resize the window. To scale the text and controls, use Settings > Theme > UI scale."
+                : "Resize the window without changing the size of its text and controls.");
 
         if (hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
         {

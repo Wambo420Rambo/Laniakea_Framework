@@ -10,9 +10,9 @@ public static class LaniakeaMenu
 {
     /// <summary>
     /// The one-line version of <see cref="Create{TSettings}"/>: builds the menu,
-    /// opens the overlay and waits until it is closed (Unload button, panic key
-    /// or an error). The settings are saved and <see cref="LaniakeaOptions.OnClose"/>
-    /// has run when it returns. Returns 0, or 1 after an error: return it from <c>Main</c>.
+    /// opens the overlay and waits until it is closed (Exit app button, panic key
+    /// or an error). The final settings save has been attempted and
+    /// <see cref="LaniakeaOptions.OnClose"/> has run when it returns. Returns 0, or 1 after an error: return it from <c>Main</c>.
     /// </summary>
     /// <remarks>
     /// <para>Start your own work (on another thread) <b>before</b> calling it,

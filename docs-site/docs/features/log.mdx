@@ -40,7 +40,7 @@ menu.Log.Error("Couldn't write the file", exception);
 | `Write(level, text)` | Writes a line at any `LogLevel`. |
 | `Entries` | The lines kept, oldest first. |
 | `Clear()` | Forgets the lines in memory; the file keeps them. |
-| `Written` | Event raised for every line, on the thread that wrote it. |
+| `Written` | Event raised on the writing thread; the final save-failure line bypasses subscribers so they cannot delay closing. |
 
 Each `LogEntry` has `Time`, `Level` (`Info`, `Warn`, `Error`), `Text`,
 `Details` and `Line`, the text as shown: `14:03:52  INFO   text`, `14:03:52  WARN   text` or `14:03:52  ERROR  text` (the level is always five characters wide, so lines line up).
@@ -88,11 +88,8 @@ handshake without displaying or logging their values. Diagnostics show the
 connection state, time since the last incoming message, and how many button
 actions the menu dropped. The count survives reconnects. For a mismatch, the log says: “The game plugin and menu don't match. Install
 both from the same mod release.”
-Use **Copy technical diagnostics** for support without sharing the Bridge name,
-setting names or values, log messages, or filesystem paths. The export can include
-an internal wire identifier, which is not shown in the normal connection status.
-**Copy all** is a
-separate action and can include game or plugin messages; review before sharing.
+For the updated support summary and raw-log actions, see
+[Troubleshoot a menu](#troubleshoot-a-menu).
 
 If the overlay never opens, start with the mod-loader log (for BepInEx,
 `BepInEx/LogOutput.log`). For the sample menu, also check
@@ -103,6 +100,30 @@ unless you need to inspect messages locally; it can include setting values.
 The bridge resends settings after overflow. A button press has no automatic
 retry or execution receipt. A plugin can publish an explicit result after
 its handler runs.
+
+## Troubleshoot a menu
+
+**Unreleased:** Open **Settings > Log** (enable `LogPage = true` in your
+menu) for both standalone and game-linked menus.
+
+| What you see | First check |
+|---|---|
+| The menu never opens | Run it from a terminal and check the first error plus any `error.log`. |
+| No bridge is open | Normal for standalone menus. For a game-linked menu, check that it calls `OpenBridge`. |
+| Waiting for game plugin | The timer shows how long the menu has waited, not why. Check the game loader log and both Bridge names. If a protocol mismatch is reported, use the matching menu and plugin release. |
+| A change did not survive restart | Check the storage status and copy the resolved settings path for local troubleshooting. **Session only** means AutoSave is off; **Not saved** means a write or snapshot failed. |
+
+**Copy technical diagnostics** copies status and counters only. It leaves out
+the settings path, error text, raw logs, and setting values. **Copy settings
+path** is a separate action; the screen shows only a safe storage category and filename label. The explicit
+copy action gets the full path. **Show raw log** and **Copy raw log** are separate actions. Raw logs may
+include personal paths or messages; review before sharing.
+
+If the final save fails, the app gives the configured log and `error.log`
+a shared 500 ms to record it before finishing shutdown. No dialog is shown.
+The nonfatal `ErrorReported` notification runs after `Closed`, which does not
+wait for subscribers. A standalone process may exit before that callback runs. `LaniakeaMenu.Run` and the starter executable return
+a nonzero exit code even if the logs cannot be written.
 
 ## See also
 

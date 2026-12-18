@@ -127,7 +127,7 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
         if (hovered)
         {
             Interact.HandCursor();
-            Tooltip.Show("Close menu");
+            Tooltip.Show("Hide the menu; the overlay stays running");
         }
 
         p.Fill(r, hovered ? t.Hover : Vector4.Zero, t.FrameRadius);

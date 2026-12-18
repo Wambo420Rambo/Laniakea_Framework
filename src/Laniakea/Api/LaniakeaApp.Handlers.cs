@@ -12,7 +12,8 @@ public sealed partial class LaniakeaApp<TSettings>
     /// for the same place). Raised on the thread where the error happened, after
     /// <c>error.log</c> was written and before any message box. Use it to
     /// show errors yourself, for example with <see cref="ErrorDialog.Never"/>
-    /// or inside a game (<see cref="Attach"/>). A handler that throws is ignored.
+    /// or inside a game (<see cref="Attach"/>). A final settings-save failure is
+    /// reported on a background thread after <see cref="Closed"/>. A handler that throws is ignored.
     /// </summary>
     public event Action<LaniakeaError>? ErrorReported
     {

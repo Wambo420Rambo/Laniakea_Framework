@@ -37,6 +37,14 @@ public sealed partial class LaniakeaApp<TSettings>
         runtime.VisibilityChanged += visible => RaiseEach(visible ? "Shown handler" : "Hidden handler", visible ? Shown : Hidden);
         WireAware(runtime); // before RaiseFrame: ILaniakeaAware objects get the app before your Frame handlers run
         runtime.FrameStarted += RaiseFrame;
+        runtime.SettingsProblem += (problem, isLoadProblem) =>
+        {
+            Log.Error(problem);
+            var logHint = _options.LogPage ? "See Settings > Log."
+                : _options.LogFile is not null ? "See your configured log file." : null;
+            var notice = Builtin.LogPage.StorageProblemNotice(_file, isLoadProblem, logHint);
+            Notifications.Show(runtime.Context.Notices, notice, NoticeKind.Error);
+        };
         runtime.TargetFound += () => RaiseEach("TargetFound handler", TargetFound);
         runtime.TargetLost += () => RaiseEach("TargetLost handler", TargetLost);
         runtime.ExclusiveFullscreenChanged += active =>

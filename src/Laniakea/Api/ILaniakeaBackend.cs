@@ -43,7 +43,7 @@ public interface ILaniakeaBackend
     /// </summary>
     float DpiScale => 1f;
 
-    /// <summary>Signals the overlay to stop, for example after Unload, the panic key, or Stop.</summary>
+    /// <summary>Signals the overlay to stop, for example after Exit app, the panic key, or Stop.</summary>
     /// <remarks>
     /// This can be called within the host's frame. Do not destroy the host's ImGui
     /// context, renderer or draw resources here before its current draw data has

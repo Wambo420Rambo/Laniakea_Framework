@@ -7,7 +7,7 @@ import {FirstMenuDemo} from '@site/src/components/demos';
 
 # Your first UI
 
-Build a standalone menu with a timer switch and a warm-up slider. You don't need a
+Run a standalone menu, then add a warm-up slider. You don't need a
 game or BepInEx. Follow [Installation](./installation.md) for the Windows
 requirements and the stable template.
 
@@ -20,54 +20,52 @@ dotnet new laniakea -n MyFirstMenu
 cd MyFirstMenu
 ```
 
-Delete the generated `Settings.cs` and replace `Program.cs` with this complete
-starter.
-
-## 2. Add and run the menu
-
-```csharp title="Program.cs"
-using Laniakea;
-
-return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
-{
-    Title = "My first menu",
-    ShowInTaskbar = true,
-    PanicKey = Key.End,
-    AutoSave = true,
-    SettingsFile = "first-menu.settings.json",
-});
-
-public sealed class Settings
-{
-    [Page("Practice")]
-    [Section("Timer")]
-    [Toggle(Label = "Show timer")]
-    public bool ShowTimer = true;
-
-    [Slider(0, 60, Format = "0 seconds", Label = "Warm-up")]
-    public float WarmupSeconds = 15;
-}
-```
-
-The page becomes a sidebar entry; the section becomes a card. The attributes
-choose the controls and the field initializers supply their defaults. For now the
-switch changes only the settings object. It doesn't start a timer in a game.
+Run the template as it is:
 
 ```powershell
 dotnet run
 ```
 
-Open the menu with **Insert** if it's hidden. You should see **Practice → Timer**,
-with **Show timer** on and **Warm-up** set to **15 seconds**. Try changing the
-slider, using **Ctrl+Z** to undo, and **Ctrl+K** to find “timer.” Right-click a
-label to reset that setting. Change the slider again, press **End** to close
-cleanly, and run it again to see the saved value.
+You should see the starter overlay. Press **Insert** if it is hidden. Once you
+can see the **Main** page, press **End** to close the app.
+
+## 2. Add one setting
+
+Open `Settings.cs`. Just below the existing `Strength` field, add this one field.
+Do not delete or replace any files.
+
+```csharp title="Settings.cs"
+[Slider(0, 60, Format = "0 seconds", Label = "Warm-up")]
+public float WarmupSeconds = 15;
+```
+
+Run `dotnet run` again. Under **Main → General**, **Warm-up** should show
+**15 seconds**. Change it, press **End**, then run again. The new value should
+still be there because the template turns on AutoSave. It does not change any
+game settings yet.
 
 If the command fails before showing a window, fix the first error printed in
 PowerShell. If it runs but you see no menu, try **Insert** and check the taskbar.
 If it exits unexpectedly, check the [crash log](../features/log.mdx). The
 starter doesn't enable a regular log file.
 For this example, don't add a game target until the standalone menu works.
+
+## Build your menu with a coding agent
+
+**Unreleased template feature.**
+
+Open the generated project in your coding agent and give it a request like:
+
+> Build a standalone Laniakea menu with two pages: General with an Enable
+> timer toggle, and Audio with a Volume slider from 0 to 100. Remove the sample
+> HUD, keep AutoSave, build the project, and tell me how to check it on Windows.
+
+The updated starter template puts `AGENTS.md` in the project root. If your agent
+doesn't open it automatically, ask it to read the file first. If you already
+have a mod project or an older template, copy the
+[starter guide](https://github.com/Wambo420Rambo/Laniakea_Framework/blob/main/templates/Laniakea.Templates/content/laniakea/AGENTS.md)
+into your project or ask your agent to read it alongside the project's existing
+instructions. Don't replace those instructions.
 
 ## 3. Connect it to a game
 

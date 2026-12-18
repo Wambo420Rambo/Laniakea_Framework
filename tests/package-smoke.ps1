@@ -1,6 +1,13 @@
 # Restore and execute binaries exactly as a user receives them. No global
 # template registration, package cache changes or game installation.
-param([switch]$PublicFeed, [string]$PackageFeed, [string]$ReleaseZip)
+param([switch]$PublicFeed, [string]$PackageFeed, [string]$ReleaseZip, [string]$CandidateVersion, [switch]$DesktopExitCheck)
+if ($DesktopExitCheck -and $PublicFeed) {
+    throw 'The public 1.5.0 template does not have the final-save exit-code contract.'
+}
+if ($CandidateVersion -and (!$PackageFeed -or $CandidateVersion -notmatch '^\d+\.\d+\.\d+-rc\.\d+$')) {
+    throw 'Use -CandidateVersion x.y.z-rc.n only with a private -PackageFeed.'
+}
+$templateVersionArgs = if ($CandidateVersion) { @('--LaniakeaVersion', $CandidateVersion) } else { @() }
 if (@($PublicFeed.IsPresent, [bool]$PackageFeed, [bool]$ReleaseZip).Where({ $_ }).Count -gt 1) {
     throw 'Choose one of the public feed, a local package feed, or a release zip.'
 }
@@ -19,7 +26,7 @@ function Invoke-CheckedDotnet {
     if ($LASTEXITCODE) { throw "dotnet $args failed ($LASTEXITCODE)" }
 }
 
-function Test-PublishedExecutable($folder, $argument, $check) {
+function Test-PublishedExecutable($folder, $argument, $check, $expectedExit = 0) {
     $runner = Start-Process -FilePath "$folder/FirstMenu.exe" -ArgumentList $argument -WorkingDirectory $folder -WindowStyle Hidden -PassThru
     try {
         if (!$runner.WaitForExit(30000)) {
@@ -27,9 +34,9 @@ function Test-PublishedExecutable($folder, $argument, $check) {
             [void]$runner.WaitForExit(2000)
             throw "$check timed out after 30 seconds."
         }
-        if ($runner.ExitCode -ne 0) {
+        if ($runner.ExitCode -ne $expectedExit) {
             if (Test-Path "$folder/frame-error.txt") { Get-Content "$folder/frame-error.txt" }
-            throw "$check failed with code $($runner.ExitCode)."
+            throw "$check failed with code $($runner.ExitCode); expected $expectedExit."
         }
         Write-Host "$check passed."
     } finally { $runner.Dispose() }
@@ -59,6 +66,7 @@ try {
         }
     } else {
         $version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText
+        if ($CandidateVersion) { $version = $CandidateVersion }
         if ($ReleaseZip) {
             $archive = (Resolve-Path -LiteralPath $ReleaseZip).Path
             $expected = ((Get-Content -LiteralPath "$archive.sha256" -Raw).Trim() -split '\s+')[0]
@@ -104,20 +112,30 @@ try {
 "@ | Set-Content -LiteralPath $config -Encoding utf8
     $sources = @("-p:RestoreConfigFile=$config")
     Invoke-CheckedDotnet new install (Join-Path $feed "Laniakea.Templates.$version.nupkg") --debug:custom-hive $hive
-    Invoke-CheckedDotnet new laniakea -n FirstMenu -o $project --debug:custom-hive $hive --no-update-check
+    Invoke-CheckedDotnet new laniakea -n FirstMenu -o $project --debug:custom-hive $hive --no-update-check @templateVersionArgs
     $requested = ([xml](Get-Content "$project/FirstMenu.csproj" -Raw)).Project.ItemGroup.PackageReference.Version
     if ($requested -ne $version) { throw "Template points to $requested instead of $version" }
+    if (!$PublicFeed) {
+        $agentGuide = Join-Path $project 'AGENTS.md'
+        if (!(Test-Path -LiteralPath $agentGuide -PathType Leaf)) { throw 'Generated project is missing AGENTS.md' }
+        $agentText = Get-Content -LiteralPath $agentGuide -Raw
+        if ($agentText -match 'TemplateApp|docs-site/|templates/Laniakea|src/Laniakea|/workspace/') {
+            throw 'The generated agent guide contains an unreplaced name or repository path.'
+        }
+    }
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
     Confirm-RestoredPackage 'Laniakea'
 
     if (!$PublicFeed) {
         $localized = Join-Path $work 'Localized'
-        Invoke-CheckedDotnet new laniakea -n Localized -o $localized --languageSwitch --debug:custom-hive $hive --no-update-check
+        Invoke-CheckedDotnet new laniakea -n Localized -o $localized --languageSwitch --debug:custom-hive $hive --no-update-check @templateVersionArgs
         if (!(Select-String -Quiet -SimpleMatch 'menu.Translate' -Path "$localized/Program.cs")) { throw 'Language selector missing' }
         Invoke-CheckedDotnet build $localized -c Release @sources '-m:1'
     }
     $program = Get-Content "$project/Program.cs" -Raw
     if (!$program.Contains('menu.Run();')) { throw 'Template entry point changed' }
+    # The published 1.5.0 template does not return the final status itself.
+    if (!$program.Contains('return menu.Error is null ? 0 : 1;')) { $program += "`nreturn 0;" }
     if (!$PublicFeed -or ([version]$version -ge [version]'1.5.0')) {
         # The attached frame handoff is available from 1.5.0. Compile calls
         # directly for published packages too, including Native AOT candidates.
@@ -132,7 +150,7 @@ try {
     }
     Copy-Item "$PSScriptRoot/package-frame.cs" "$project/PackageFrame.cs"
     Set-Content "$project/Program.cs" ($program.Replace('menu.Run();',
-        'if (args.Contains("--check-frame")) return PackageFrame.Run(menu); menu.Run(); return 0;'))
+        'if (args.Contains("--check-frame")) return PackageFrame.Run(menu); menu.Run();'))
     $modes = if ($PublicFeed) { 'framework' } else { 'framework', 'selfcontained', 'single', 'aot' }
     foreach ($mode in $modes) {
         [string[]]$options = switch ($mode) {
@@ -148,6 +166,50 @@ try {
             if (!(Test-Path -LiteralPath "$work/$mode/$file")) { throw "$mode missing $file" }
         }
         Test-PublishedExecutable "$work/$mode" '--check-frame' "$mode frame"
+    }
+
+    if ($DesktopExitCheck) {
+        # Opt-in: use the actual desktop overlay and the template's normal Run/exit return.
+        $options = @'
+    DataDirectory = AppContext.BaseDirectory,
+    SettingsFile = "exit-settings.json",
+    LogFile = "exit-app.log",
+    ErrorDialog = ErrorDialog.Never,
+'@
+        $beforeRun = @'
+if (args.Contains("--check-standalone-exit"))
+{
+    menu.Frame += () =>
+    {
+        menu.Set(s => s.Enabled = false);
+        menu.Stop();
+    };
+}
+menu.Run();
+'@
+        $desktop = $program.Replace('    AutoSave = true,', "    AutoSave = true," + [Environment]::NewLine + $options)
+        if ($desktop -eq $program) { throw 'Cannot set isolated options for the standalone check.' }
+        Set-Content "$project/Program.cs" ($desktop.Replace('menu.Run();', $beforeRun))
+        $standalone = "$work/standalone-exit"
+        Invoke-CheckedDotnet publish $project -c Release -r win-x64 --no-self-contained -o $standalone @sources '-m:1'
+        $settings = Join-Path $standalone 'exit-settings.json'
+        $log = Join-Path $standalone 'exit-app.log'
+        $original = '{"version":1,"settings":{"Enabled":true}}'
+
+        [IO.File]::WriteAllText($settings, $original)
+        Test-PublishedExecutable $standalone '--check-standalone-exit' 'Standalone normal exit'
+        $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+        if ($null -eq $saved.settings.Enabled -or $saved.settings.Enabled) { throw 'Normal exit did not save Enabled=false.' }
+
+        [IO.File]::WriteAllText($settings, $original)
+        $locked = [IO.File]::Open($settings, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try {
+            Test-PublishedExecutable $standalone '--check-standalone-exit' 'Standalone failed-save exit' 1
+        } finally { $locked.Dispose() }
+        if ([IO.File]::ReadAllText($settings) -cne $original) { throw 'Failed save modified the original settings file.' }
+        if (!(Select-String -Quiet -SimpleMatch "Couldn't save" -LiteralPath $log)) {
+            throw 'The final save failure was not recorded before the standalone process exited.'
+        }
     }
 
     # Verify the documented plugin output without depending on BepInEx's feed or a game install.
@@ -186,7 +248,7 @@ try {
     Invoke-CheckedDotnet publish "$game/PackageGame.csproj" -c Release -r win-x64 --no-self-contained -o "$work/game" @sources '-m:1'
     Copy-Item "$PSScriptRoot/package-pair.cs" "$project/PackagePair.cs"
     Set-Content "$project/Program.cs" ($program.Replace('menu.Run();',
-        'if (args.Contains("--check-pair")) return PackagePair.Run(menu, () => settings.Enabled); menu.Run(); return 0;'))
+        'if (args.Contains("--check-pair")) return PackagePair.Run(menu, () => settings.Enabled); menu.Run();'))
     Invoke-CheckedDotnet publish $project -c Release -r win-x64 --no-self-contained -o "$work/pair" @sources '-m:1'
     foreach ($file in "$work/pair/Laniakea.dll", "$work/game/Laniakea.Bridge.dll", "$work/game/PackageGame.exe") {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Paired publish is missing $file." }
@@ -199,13 +261,19 @@ try {
     Set-Content "$project/Program.cs" $quick.Groups[1].Value
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
     $manual = Get-Content "$root/docs-site/docs/getting-started/first-menu.mdx" -Raw
-    $example = [regex]::Match($manual, '(?s)\x60{3}csharp title="Program\.cs"(.*?)\x60{3}')
-    if (!$example.Success) { throw 'First-menu Program.cs example missing' }
+    $example = [regex]::Match($manual, '(?s)`{3}csharp title="Settings\.cs"(.*?)`{3}')
+    if (!$example.Success) { throw 'First-menu Settings.cs example missing' }
     $settingsFile = Join-Path $project 'Settings.cs'
     if (!(Test-Path -LiteralPath $settingsFile -PathType Leaf)) { throw 'Generated Settings.cs missing' }
-    Remove-Item -LiteralPath $settingsFile
-    Set-Content (Join-Path $project 'Program.cs') $example.Groups[1].Value
+    $starterSettings = Get-Content -LiteralPath $settingsFile -Raw
+    $classEnd = $starterSettings.LastIndexOf('}')
+    if ($classEnd -lt 0) { throw 'Generated Settings class does not close.' }
+    $before = $starterSettings.Substring(0, $classEnd)
+    $after = $starterSettings.Substring($classEnd)
+    Set-Content -LiteralPath $settingsFile ($before + $example.Groups[1].Value + $after)
+    Set-Content (Join-Path $project 'Program.cs') $program
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
+    Set-Content -LiteralPath $settingsFile $starterSettings
 
     # Old stable packages keep their immutable README. Compile the exact README of new candidates.
     if (!$PublicFeed) {
