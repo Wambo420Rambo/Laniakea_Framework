@@ -42,6 +42,247 @@ public sealed class SettingsFileTests : IDisposable
         new(MenuModel.Build(settings), _path, () => new Sample());
 
     [Fact]
+    public void Retries_with_changing_error_text_report_once_until_a_successful_write()
+    {
+        var attempts = 0;
+        var writer = new BackgroundWriter(beforeMove: () =>
+        {
+            var n = Interlocked.Increment(ref attempts);
+            if (n != 6) throw new UnauthorizedAccessException($"temp-{n}.json");
+        });
+        var file = new SettingsFile(MenuModel.Build(new Sample()), _path, null, writer: writer);
+        var reports = new List<string>();
+        for (var n = 0; n < 5; n++)
+        {
+            Assert.False(file.Save());
+            file.ReportProblems((message, isLoad) => { Assert.False(isLoad); reports.Add(message); });
+        }
+        Assert.Contains("temp-1.json", Assert.Single(reports));
+
+        Assert.True(file.Save());
+        Assert.False(file.Save()); // no frame had to observe the successful write
+        file.ReportProblems((message, isLoad) => { Assert.False(isLoad); reports.Add(message); });
+        Assert.Equal(2, reports.Count);
+        Assert.Contains("temp-7.json", reports[1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Close_resolves_a_pending_write_at_retirement(bool finishBeforeRetire)
+    {
+        File.WriteAllText(_path, "before");
+        using var prepared = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        var writer = new BackgroundWriter(beforeMove: () =>
+        {
+            prepared.Set();
+            if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+        });
+        var file = new SettingsFile(MenuModel.Build(new Sample()), _path, () => new Sample(), writer: writer);
+        try
+        {
+            Assert.False(file.Save(TimeSpan.Zero));
+            Assert.True(prepared.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            file.Flush(TimeSpan.Zero);
+            Assert.Null(file.Problem);
+            if (finishBeforeRetire)
+            {
+                resume.Set();
+                Assert.True(file.WaitForWrites());
+                Assert.Null(file.Retire());
+                Assert.NotNull(JsonNode.Parse(File.ReadAllText(_path)));
+            }
+            else
+            {
+                Assert.Contains("Pending changes were not written", file.Retire());
+                File.WriteAllText(_path, "successor");
+                resume.Set();
+                Assert.True(file.WaitForWrites());
+                Assert.Equal("successor", File.ReadAllText(_path));
+            }
+        }
+        finally
+        {
+            resume.Set();
+            writer.Flush(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Fact]
+    public void Closing_does_not_duplicate_a_pending_recovery_write()
+    {
+        File.WriteAllText(_path, "before");
+        var attempts = 0;
+        using var recoveryPrepared = new ManualResetEventSlim();
+        using var publishRecovery = new ManualResetEventSlim();
+        using var duplicatePrepared = new ManualResetEventSlim();
+        using var releaseDuplicate = new ManualResetEventSlim();
+        var writer = new BackgroundWriter(beforeMove: () =>
+        {
+            switch (Interlocked.Increment(ref attempts))
+            {
+                case 1: throw new UnauthorizedAccessException("first write blocked");
+                case 2:
+                    recoveryPrepared.Set();
+                    if (!publishRecovery.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+                    break;
+                default:
+                    duplicatePrepared.Set();
+                    if (!releaseDuplicate.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+                    break;
+            }
+        });
+        var file = new SettingsFile(MenuModel.Build(new Sample { Fov = 77 }), _path, null, writer: writer);
+        try
+        {
+            Assert.False(file.Save());
+            Assert.False(file.Save(TimeSpan.Zero));
+            Assert.True(recoveryPrepared.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+            file.Flush(TimeSpan.Zero); // recovery is pending; there are no newer changes
+            publishRecovery.Set();
+            Assert.True(SpinWait.SpinUntil(() => duplicatePrepared.IsSet || !writer.Busy, TimeSpan.FromSeconds(5)));
+            Assert.Equal(77f, JsonNode.Parse(File.ReadAllText(_path))!["settings"]!["Fov"]!.GetValue<float>());
+            Assert.Null(file.Retire());
+            Assert.False(duplicatePrepared.IsSet);
+        }
+        finally
+        {
+            publishRecovery.Set();
+            releaseDuplicate.Set();
+            writer.Flush(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Fact]
+    public void Closing_reports_a_failed_write_but_not_one_fixed_by_a_later_save()
+    {
+        var attempts = 0;
+        var writer = new BackgroundWriter(beforeMove: () =>
+        {
+            if (Interlocked.Increment(ref attempts) <= 2) throw new IOException("test write blocked");
+        });
+        var settings = new Sample { Fov = 77 };
+        var file = new SettingsFile(MenuModel.Build(settings), _path, () => new Sample(), writer: writer);
+        File.WriteAllText(_path, "before");
+        Assert.False(file.Save());
+        file.Flush();
+        Assert.Contains("test write blocked", file.Problem);
+        Assert.Equal("before", File.ReadAllText(_path));
+        Assert.True(file.Save());
+        Assert.Null(file.Retire());
+        Assert.Equal(77f, JsonNode.Parse(File.ReadAllText(_path))!["settings"]!["Fov"]!.GetValue<float>());
+    }
+
+    [Fact]
+    public void Closing_reports_an_unresolved_write_and_does_not_replace_the_original()
+    {
+        File.WriteAllText(_path, "before");
+        var writer = new BackgroundWriter(beforeMove: () => throw new IOException("test write blocked"));
+        var file = new SettingsFile(MenuModel.Build(new Sample()), _path, () => new Sample(), writer: writer);
+        file.MarkChanged(0);
+        file.Flush();
+        Assert.Contains("test write blocked", file.Retire());
+        Assert.Equal("before", File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void Closing_a_newer_file_reports_only_a_load_problem_and_preserves_it()
+    {
+        const string newer = """{"version":99}""";
+        File.WriteAllText(_path, newer);
+        var file = FileFor(new Sample());
+        Assert.Equal(0, file.Load());
+        Assert.NotNull(file.LoadProblem);
+        Assert.Null(file.Problem);
+        file.MarkChanged(0);
+        file.Flush();
+        Assert.Null(file.Retire());
+        Assert.Equal(newer, File.ReadAllText(_path));
+    }
+
+    [Fact]
+    public void Tab_resolution_prefers_exact_case_and_rejects_an_ambiguous_match()
+    {
+        var sections = new[] { "Audio", "audio", "Video" }
+            .Select(name => new Section(name, Icon.None, 0, []) { Tab = name }).ToArray();
+        var page = new Page("Main", null, Icon.None, sections);
+
+        Assert.Equal("Audio", LaniakeaApp<Sample>.ResolveTab(page, "Audio"));
+        Assert.Equal("audio", LaniakeaApp<Sample>.ResolveTab(page, "audio"));
+        Assert.Equal("Video", LaniakeaApp<Sample>.ResolveTab(page, "VIDEO"));
+        var ambiguous = Assert.Throws<ArgumentException>(() => LaniakeaApp<Sample>.ResolveTab(page, "AuDiO"));
+        Assert.Contains("\"Audio\"", ambiguous.Message);
+        Assert.Contains("\"audio\"", ambiguous.Message);
+        Assert.Throws<ArgumentException>(() => LaniakeaApp<Sample>.ResolveTab(page, "Missing"));
+    }
+
+    [Fact]
+    public void A_failed_snapshot_keeps_the_old_file_and_is_retried_on_close()
+    {
+        var file = FileFor(new Sample());
+        var value = file.Values.Get("sample", 0f);
+        Assert.True(file.Save());
+        var prior = File.ReadAllText(_path);
+
+        value.Value = float.NaN;
+        Assert.False(file.Save());
+        Assert.Contains("Couldn't save", file.Problem);
+        Assert.Equal(prior, File.ReadAllText(_path));
+
+        file.MarkChanged(0);
+        file.Tick(SettingsFile.DebounceMilliseconds);
+        Assert.Contains("Couldn't save", file.Problem);
+        Assert.Equal(prior, File.ReadAllText(_path));
+
+        var messages = new List<(string Text, bool IsLoad)>();
+        file.ReportProblems((message, isLoad) => messages.Add((message, isLoad)));
+        file.ReportProblems((message, isLoad) => messages.Add((message, isLoad)));
+        Assert.False(Assert.Single(messages).IsLoad);
+
+        value.Value = 12f;
+        // Don't let the normal saved-value dirty flag make this test pass.
+        Assert.True(file.Values.TakeChanged());
+        file.Flush();
+        Assert.Null(file.Problem);
+        Assert.Equal(12f, JsonNode.Parse(File.ReadAllText(_path))!["values"]!["sample"]!.GetValue<float>());
+    }
+
+    [Fact]
+    public void Technical_diagnostics_omit_the_local_path_and_raw_error()
+    {
+        var file = FileFor(new Sample());
+        File.WriteAllText(_path, "{");
+        file.Load();
+        Assert.NotNull(file.LoadProblem);
+
+        var text = Laniakea.Builtin.LogPage.TechnicalDiagnostics(file, null);
+        Assert.Contains("Settings storage: Old file broken", text);
+        Assert.Contains("Game connection: No bridge open", text);
+        Assert.DoesNotContain(_path, text);
+        Assert.DoesNotContain(file.LoadProblem, text);
+    }
+
+    [Fact]
+    public void A_load_failure_is_reported_once_and_the_original_is_kept()
+    {
+        const string broken = "{";
+        File.WriteAllText(_path, broken);
+        var file = FileFor(new Sample());
+
+        Assert.Equal(0, file.Load());
+        var messages = new List<(string Text, bool IsLoad)>();
+        file.ReportProblems((message, isLoad) => messages.Add((message, isLoad)));
+        file.ReportProblems((message, isLoad) => messages.Add((message, isLoad)));
+
+        var problem = Assert.Single(messages);
+        Assert.True(problem.IsLoad);
+        Assert.Contains("Couldn't read", problem.Text);
+        Assert.Equal(broken, File.ReadAllText(BadPath));
+    }
+
+    [Fact]
     public void The_window_size_and_position_are_saved_and_bad_ones_are_ignored()
     {
         var file = FileFor(new Sample());
@@ -187,7 +428,7 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void A_blocked_background_write_makes_Save_fail_deterministically_and_still_write_the_newest_text()
+    public void A_blocked_background_write_times_out_without_reporting_a_failure_and_still_writes_the_newest_text()
     {
         using var gate = new ManualResetEventSlim();
         var writer = new BackgroundWriter((path, text) =>
@@ -204,10 +445,15 @@ public sealed class SettingsFileTests : IDisposable
         file.MarkChanged(1000);
         file.Tick(1000 + SettingsFile.DebounceMilliseconds); // waits behind it
 
-        Assert.False(file.Save()); // never races the older write
-        Assert.NotNull(file.Problem);
-
-        gate.Set();
+        try
+        {
+            Assert.False(file.Save(TimeSpan.Zero)); // never races the older write
+            Assert.Null(file.Problem); // a wait timeout is not a write failure
+        }
+        finally
+        {
+            gate.Set();
+        }
         Assert.True(file.WaitForWrites());
         Assert.Equal(9, JsonNode.Parse(File.ReadAllText(_path))!["settings"]!["Fov"]!.GetValue<float>());
         Assert.False(File.Exists(_path + ".tmp")); // no shared temp file

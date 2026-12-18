@@ -46,7 +46,7 @@ internal sealed partial class MenuWindow
         _sidebar = new Sidebar(model, options, interaction, skin);
         _topBar = new TopBar(skin, options.Has(MenuParts.CloseButton));
         _pageView = new PageView(skin, interaction, file);
-        _grip = new ResizeGrip(skin);
+        _grip = new ResizeGrip(skin, options.ThemePage && options.ThemePageParts.HasFlag(ThemePageParts.Size));
         _file = file;
         _position = file.WindowPosition;
         _model = model;
@@ -86,7 +86,7 @@ internal sealed partial class MenuWindow
         if (tab is not null) _tabs[page.Name] = tab;
     }
 
-    /// <summary>Set when the user confirmed Unload. The host closes the app.</summary>
+    /// <summary>Set when the user confirmed Exit app. The host closes the app.</summary>
     public bool UnloadRequested { get; private set; }
 
     public void Show() => Visible = true;

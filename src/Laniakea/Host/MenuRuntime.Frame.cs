@@ -32,6 +32,8 @@ internal sealed partial class MenuRuntime
         }
     }
 
+    internal event Action<string, bool>? SettingsProblem;
+
     private void RenderFrame()
     {
         // The panic key works at all times: menu hidden, unfocused, mid-capture.
@@ -59,6 +61,8 @@ internal sealed partial class MenuRuntime
         if (_shutdown) return;
 
         _file.Tick(Environment.TickCount64);
+        if (SettingsProblem is { } report) _file.ReportProblems(report);
+        if (_shutdown) return;
         SyncListRows();
         TickBinds();
         TickHotkeys();

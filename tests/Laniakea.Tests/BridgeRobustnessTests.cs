@@ -684,18 +684,39 @@ public sealed class BridgeRobustnessTests : IDisposable
         bridge.GameDisconnected += () => throw new InvalidOperationException("Bad disconnect subscriber");
         bridge.GameDisconnected += () => events.Add("down");
         Assert.Same(bridge, app.Setup.Context.Bridge);
-        Assert.Equal("Disconnected", bridge.Status);
+        Assert.Equal("Waiting for game plugin", bridge.Status);
+        Assert.Contains("Waiting:", bridge.ConnectionHelp);
+        Assert.DoesNotContain("rejected", bridge.ConnectionHelp);
+        bridge.OnVersionMismatch(Wire.Protocol + 1);
+        Assert.Contains("Last attempt rejected:", bridge.ConnectionHelp);
+        Assert.Contains($"peer protocol {Wire.Protocol + 1}", bridge.DiagnosticSummary);
         using (var game = RawGame())
         {
             Until(() => bridge.Connected, frame);
             Assert.Equal("Connected", bridge.Status);
+            Assert.Null(bridge.ConnectionHelp);
+            Assert.DoesNotContain("Last rejection", bridge.DiagnosticSummary);
             Assert.Contains($"Local protocol {Wire.Protocol}", bridge.DiagnosticSummary);
             Assert.DoesNotContain(bridge.Name, bridge.DiagnosticSummary);
             Assert.Contains("Dropped actions", bridge.DiagnosticSummary);
         }
         Until(() => !bridge.Connected && events.Contains("down"), frame);
         Assert.Equal(["up", "down"], events);
-        Assert.Equal("Disconnected", bridge.Status);
+        Assert.Equal("Waiting for game plugin", bridge.Status);
+    }
+
+    [Fact]
+    public void An_occupied_pipe_reports_stopped_instead_of_waiting()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var taken = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var (_, frame, bridge) = Menu();
+        Until(() => !bridge.IsAlive, frame);
+        Assert.Equal("Bridge stopped", bridge.Status);
+        Assert.Contains("no longer listening", bridge.ConnectionHelp);
+        Assert.StartsWith("Stopped", bridge.DiagnosticSummary);
+        Assert.DoesNotContain(_name, bridge.DiagnosticSummary);
     }
 
     // ---- Helpers ----------------------------------------------------------

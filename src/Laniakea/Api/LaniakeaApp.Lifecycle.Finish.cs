@@ -5,6 +5,22 @@ namespace Laniakea;
 // The last work of a closing app: handlers, queued changes, files and logs.
 public sealed partial class LaniakeaApp<TSettings>
 {
+    private void WaitForShutdownLogs(Task<LaniakeaError> report)
+    {
+        var budget = TimeSpan.FromMilliseconds(500);
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            Log.Flush(budget);
+            var remaining = budget - System.Diagnostics.Stopwatch.GetElapsedTime(started);
+            if (remaining > TimeSpan.Zero) report.Wait(remaining);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // Diagnostics may fail; the recorded outcome and exit code still survive.
+        }
+    }
+
     private void Finish()
     {
         lock (_bridgeGate) _closing = true;
@@ -14,13 +30,11 @@ public sealed partial class LaniakeaApp<TSettings>
         // lock, then applies and saves on its own thread. No user code runs
         // while this lock is held, so nothing here can wait for that Set.
         _life.Drain(error => Faults.Report(Setup.Context.Faults, "A change from your code", error));
-        string? failure = null;
         lock (_life.LateGate)
         {
             try
             {
                 _file.Flush();
-                failure = _file.Problem;
             }
             catch (Exception error)
             {
@@ -28,7 +42,6 @@ public sealed partial class LaniakeaApp<TSettings>
             }
         }
 
-        if (failure is not null) Log.Error(failure);
         if (Error is not null) _errors.Fatal(Error, ErrorReport.CrashText(Error));
 
         try
@@ -58,16 +71,23 @@ public sealed partial class LaniakeaApp<TSettings>
         {
             // Complete any late save that won the gate. Retire this writer
             // before releasing the process/title claims to its successor.
-            retiredSave = _file.Retire() ?? _file.Problem;
+            retiredSave = _file.Retire();
         }
 
-        // Log handlers are user code; don't run them under LateGate.
-        if (retiredSave is not null && retiredSave != failure)
+        Task<LaniakeaError>? report = null;
+        if (retiredSave is { } finalSaveFailure)
         {
-            Log.Error(retiredSave);
-            Log.Flush(TimeSpan.FromSeconds(2));
+            var failure = new IOException(finalSaveFailure);
+            Error ??= failure; // Standalone Run must return a nonzero exit code.
+            Log.RecordShutdownFailure(finalSaveFailure);
+            report = _errors.PrepareShutdownReport("Saving settings at shutdown", failure);
+            // Give both file logs one shared, bounded budget. No dialogs or user
+            // callbacks run here, including when a configured log cannot be written.
+            WaitForShutdownLogs(report);
         }
+
         Setup.Context.ReleaseCurrent();
         _life.Close();
+        if (report is not null) _ = _errors.ReportAfterClose(report);
     }
 }

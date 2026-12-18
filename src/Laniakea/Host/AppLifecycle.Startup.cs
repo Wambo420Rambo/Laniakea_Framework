@@ -19,13 +19,13 @@ internal sealed partial class AppLifecycle
             if (LaniakeaContext.ClaimProcess(owner, title) is { } other)
                 throw new InvalidOperationException(
                     $"Another Laniakea UI menu (\"{other}\") is already running in this process. Laniakea UI runs one menu per process: " +
-                    "close the other one first (Stop, Unload or the panic key), or put the second menu in its own program.");
+                    "close the other one first (Stop, Exit app or the panic key), or put the second menu in its own program.");
 
             try
             {
                 if (singleInstance)
                     _instance = SingleInstance.TryClaim(title, _identity) ??
-                        throw new InvalidOperationException($"{title} is already running. Close the other copy first (Unload or the panic key).");
+                        throw new InvalidOperationException($"{title} is already running. Close the other copy first (Exit app or the panic key).");
                 if (trackStartup)
                 {
                     var attempt = new StartupAttempt();

@@ -154,6 +154,7 @@ internal sealed partial class BackgroundWriter(Action<string, string>? write = n
                     if (write is null) WriteFile(job.Path, job.Text, beforeMove, MoveWhileOwned);
                     else write(job.Path, job.Text); // test-supplied writer
                     _problem = null;
+                    Interlocked.Increment(ref _successfulWrites);
                 }
             }
             catch (OperationCanceledException) when (_retired)

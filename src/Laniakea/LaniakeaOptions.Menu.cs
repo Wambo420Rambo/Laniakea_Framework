@@ -4,7 +4,7 @@ namespace Laniakea;
 public sealed partial class LaniakeaOptions
 {
     /// <summary>
-    /// Which parts of Laniakea UI's menu frame show: the Unload button, the X, search,
+    /// Which parts of Laniakea UI's menu frame show: the Exit app button, the X, search,
     /// undo, right-click reset and Laniakea UI's own notifications. All by default.
     /// <code>MenuParts = MenuParts.All &amp; ~(MenuParts.UnloadButton | MenuParts.Notices)</code>
     /// </summary>

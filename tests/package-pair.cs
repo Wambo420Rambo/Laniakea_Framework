@@ -53,7 +53,6 @@ internal static class PackagePair
                     throw new InvalidOperationException($"Packaged game failed with code {child.ExitCode}: {child.StandardError.ReadToEnd()}");
                 if (enabled() == initial)
                     throw new InvalidOperationException("The change from the other process never reached the menu.");
-                return 0;
             }
             finally
             {
@@ -74,5 +73,9 @@ internal static class PackagePair
             menu.Dispose();
             ImGui.DestroyContext(context);
         }
+
+        if (menu.Error is not { } shutdownError) return 0;
+        File.WriteAllText("frame-error.txt", shutdownError.ToString());
+        return 1;
     }
 }

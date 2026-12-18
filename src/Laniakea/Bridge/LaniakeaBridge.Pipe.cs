@@ -20,7 +20,13 @@ public sealed partial class LaniakeaBridge
 
     // Pipe thread → menu thread. Hello, then every setting, then ready (and whether the menu is open), so the game never sees a half-filled set.
     // A ready that didn't fit in the queue goes out after the resync's last part, so the game still turns on, with the full set.
-    internal void OnConnected(BridgeServer.Session session, int processId) => _hooks.Post(() =>
+    internal void OnConnected(BridgeServer.Session session, int processId)
+    {
+        Interlocked.Exchange(ref _lastHeard, 0);
+        _hooks.Post(() => FinishConnect(session, processId));
+    }
+
+    private void FinishConnect(BridgeServer.Session session, int processId)
     {
         if (!_server.IsCurrent(session)) return;
         _session = session;
@@ -51,10 +57,11 @@ public sealed partial class LaniakeaBridge
         _hooks.Log.Info($"Bridge \"{Name}\": game connected{(processId > 0 ? $" (process {processId})" : "")}, {count} settings to synchronize.");
         if (processId > 0) _hooks.Follow(processId);
         SendReady(session);
-    });
+    }
 
     internal void OnDisconnected(BridgeServer.Session session)
     {
+        Interlocked.Exchange(ref _waitingSince, Environment.TickCount64);
         _values.Clear();
         _publishedBytes = 0;
         _saidPublishLimit = false;

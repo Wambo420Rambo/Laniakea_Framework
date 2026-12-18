@@ -41,9 +41,21 @@ internal sealed class ErrorSink(string title, Func<string?> logPath, ErrorDialog
     /// <summary>An error in the developer's code that the menu survived (already throttled by the caller).</summary>
     public void Recovered(string where, Exception error)
     {
-        var log = ErrorReport.TryWriteLog(LogPath(), error, fallbackFolder);
-        Raise(new LaniakeaError(error, $"{where} failed: {error.GetType().Name}: {error.Message}", where, fatal: false, log));
+        Raise(PrepareRecovered(where, error));
     }
+
+    private LaniakeaError PrepareRecovered(string where, Exception error)
+    {
+        var log = ErrorReport.TryWriteLog(LogPath(), error, fallbackFolder);
+        return new LaniakeaError(error, $"{where} failed: {error.GetType().Name}: {error.Message}", where, fatal: false, log);
+    }
+
+    // Only the file write is given a bounded head start before Closed.
+    internal Task<LaniakeaError> PrepareShutdownReport(string where, Exception error) =>
+        Task.Run(() => PrepareRecovered(where, error));
+
+    internal Task ReportAfterClose(Task<LaniakeaError> prepared) =>
+        Task.Run(async () => Raise(await prepared.ConfigureAwait(false)));
 
     private void Raise(LaniakeaError report)
     {

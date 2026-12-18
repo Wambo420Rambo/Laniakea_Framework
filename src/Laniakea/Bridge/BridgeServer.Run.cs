@@ -23,14 +23,14 @@ internal sealed partial class BridgeServer
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // Most likely another menu (or another program) already has a pipe with this name.
-                _bridge.Failed($"The bridge \"{_pipe}\" couldn't open: {error.Message}");
+                _bridge.Failed($"The bridge \"{_pipe}\" couldn't open: {error.Message}", "Could not start the game connection.");
                 return;
             }
             catch (Exception error)
             {
                 // Anything else (e.g. the name is held by an elevated process: access denied).
                 // A bridge thread must never take the menu down: report it and stop the bridge.
-                _bridge.Failed($"The bridge \"{_pipe}\" stopped: {error.GetType().Name}: {error.Message}");
+                _bridge.Failed($"The bridge \"{_pipe}\" stopped: {error.GetType().Name}: {error.Message}", "The game connection stopped.");
                 return;
             }
 
@@ -58,11 +58,11 @@ internal sealed partial class BridgeServer
                     // the same failure over and over stops the bridge.
                     if (++failures >= MaxFailuresInARow)
                     {
-                        _bridge.Failed($"The bridge \"{_pipe}\" stopped: {error.GetType().Name}: {error.Message}");
+                        _bridge.Failed($"The bridge \"{_pipe}\" stopped: {error.GetType().Name}: {error.Message}", "The game connection stopped.");
                         return;
                     }
 
-                    _bridge.Failed($"The game was disconnected: {error.GetType().Name}: {error.Message}");
+                    _bridge.Failed($"The game was disconnected: {error.GetType().Name}: {error.Message}", "The game disconnected. Waiting to reconnect.");
                 }
             }
         }

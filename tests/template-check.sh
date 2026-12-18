@@ -36,6 +36,7 @@ build_template() {
   grep -Fq 'menu.Loaded += () => menu.KeyboardNavigation = settings.KeyboardNavigation;' "$work/$name/Program.cs"
   grep -Fq 'menu.Watch(s => s.KeyboardNavigation, on => menu.KeyboardNavigation = on)' "$work/$name/Program.cs"
   grep -Fq '[Toggle(Label = "Keyboard navigation"), NotShared]' "$work/$name/Settings.cs"
+  test ! -e "$work/$name/AGENTS.md"
   dotnet build "$work/$name" -nologo -v q -p:EnableWindowsTargeting=true -p:TreatWarningsAsErrors=true
   cmp "$feed/Laniakea.$version.nupkg" "$NUGET_PACKAGES/laniakea/$version/laniakea.$version.nupkg"
 }
@@ -48,4 +49,13 @@ if grep -Fq 'using var languageWatch' "$work/MyMenu/Program.cs"; then
   exit 1
 fi
 grep -Fq 'using var languageWatch' "$work/MyTranslatedMenu/Program.cs"
-echo "Template check passed: both dotnet new laniakea modes build."
+# Build the copyable tutorial field against an actual generated project.
+settings="$work/MyMenu/Settings.cs"
+sed '$d' "$settings" > "$work/tutorial-settings.cs"
+awk '/^```csharp title="Settings.cs"/{copy=1; next} /^```$/{copy=0} copy' \
+  "$root/docs-site/docs/getting-started/first-menu.mdx" >> "$work/tutorial-settings.cs"
+grep -Fq 'public float WarmupSeconds' "$work/tutorial-settings.cs"
+printf '}\n' >> "$work/tutorial-settings.cs"
+mv "$work/tutorial-settings.cs" "$settings"
+dotnet build "$work/MyMenu" -nologo -v q -p:EnableWindowsTargeting=true -p:TreatWarningsAsErrors=true
+echo "Template check passed: both dotnet new laniakea modes build without AGENTS.md."

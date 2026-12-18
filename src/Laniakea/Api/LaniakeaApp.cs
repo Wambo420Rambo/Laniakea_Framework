@@ -52,6 +52,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         {
             Version = options.SettingsVersion,
             Migrate = options.OnMigrate,
+            DataDirectoryRoot = options.DataDirectoryRoot,
         };
         Config = new ConfigCodes(setup.Sharing, OnMenuThread);
         Pages = new PageList(setup.Model, OnMenuThreadState);
@@ -60,7 +61,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         setup.Changes.Fault = (where, error) => Faults.Report(setup.Context.Faults, where, error);
         setup.Context.Faults.Logged = (where, error) => Log.Error(where + " failed", error);
         if (options.LogPage)
-            Pages.Add(Builtin.LogPage.Name, new Builtin.LogPage(Log, () => _runtime, () => _bridge).Draw, Icon.Layers, "Settings");
+            Pages.Add(Builtin.LogPage.Name, new Builtin.LogPage(Log, _file, () => _runtime, () => _bridge).Draw, Icon.Layers, "Settings");
     }
 
     /// <summary>Pages made from code: add and remove them at any time.</summary>
@@ -107,7 +108,7 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     public event Action? Frame;
 
     /// <summary>
-    /// Raised once on the menu's thread when it is closing (Unload, panic key,
+    /// Raised once on the menu's thread when it is closing (Exit app, panic key,
     /// <see cref="Stop"/> or an error), before the settings are saved and
     /// <see cref="LaniakeaOptions.OnClose"/> runs. A last <see cref="Set"/> here is saved.
     /// </summary>
@@ -125,10 +126,10 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     /// <summary>True between <see cref="Start"/> and the menu closing.</summary>
     public bool IsRunning => _life.IsRunning;
 
-    /// <summary>Completes when the menu has closed (Unload, panic key, <see cref="Stop"/> or an error), after the final save attempt for a running menu and a bounded wait for sound shutdown. Write failures are logged.</summary>
+    /// <summary>Completes when the menu has closed (Exit app, panic key, <see cref="Stop"/> or an error), after the final save attempt for a running menu and a bounded wait for sound shutdown. Write failures are logged.</summary>
     public Task Closed => _life.Completion;
 
-    /// <summary>The error that closed the menu, or null.</summary>
+    /// <summary>The error that closed the menu, a final settings-save failure, or null.</summary>
     public Exception? Error { get; private set; }
 
     /// <summary>Whether the menu is showing. Setting it opens or closes the menu (from any thread).</summary>
@@ -147,14 +148,29 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     {
         var found = Setup.Model.Pages.FirstOrDefault(p => p.Name.Equals(page, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"There is no page called \"{page}\".", nameof(page));
-        if (tab is not null && !found.Tabs.Contains(tab, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException($"The {found.Name} page has no tab called \"{tab}\".", nameof(tab));
-        var tabName = tab is null ? null : found.Tabs.First(t => t.Equals(tab, StringComparison.OrdinalIgnoreCase));
+        var tabName = tab is null ? null : ResolveTab(found, tab);
         Post(runtime =>
         {
             runtime.Menu.ShowPage(found, tabName);
             runtime.Menu.Show();
         });
+    }
+
+    internal static string ResolveTab(Page page, string tab)
+    {
+        foreach (var name in page.Tabs)
+            if (name.Equals(tab, StringComparison.Ordinal)) return name;
+
+        string? match = null;
+        foreach (var name in page.Tabs)
+        {
+            if (!name.Equals(tab, StringComparison.OrdinalIgnoreCase)) continue;
+            if (match is not null)
+                throw new ArgumentException($"Tab \"{tab}\" is ambiguous on {page.Name}: \"{match}\" and \"{name}\". Use the tab's exact capitalization.", nameof(tab));
+            match = name;
+        }
+
+        return match ?? throw new ArgumentException($"The {page.Name} page has no tab called \"{tab}\".", nameof(tab));
     }
 
     private void RaiseFrame() => RaiseEach("Frame handler", Frame);

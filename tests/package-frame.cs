@@ -10,6 +10,7 @@ internal sealed class PackageFrame : ILaniakeaBackend
     internal static int Run<T>(LaniakeaApp<T> menu) where T : class
     {
         var context = ImGui.CreateContext();
+        var drew = false;
         try
         {
             var io = ImGui.GetIO();
@@ -17,7 +18,6 @@ internal sealed class PackageFrame : ILaniakeaBackend
             io.DeltaTime = 1f / 60;
             var backend = new PackageFrame();
             var frame = menu.Attach(backend);
-            var drew = false;
             for (var i = 0; i < 3; i++)
             {
                 backend.ApplyFonts();
@@ -29,7 +29,6 @@ internal sealed class PackageFrame : ILaniakeaBackend
                 frame.CompleteFrame(); // This test discards the draw data after inspecting it.
 #endif
             }
-            return menu.Error is null && drew ? 0 : 1;
         }
         catch (Exception error)
         {
@@ -41,6 +40,9 @@ internal sealed class PackageFrame : ILaniakeaBackend
             menu.Dispose();
             ImGui.DestroyContext(context);
         }
+
+        if (menu.Error is { } shutdownError) File.WriteAllText("frame-error.txt", shutdownError.ToString());
+        return drew && menu.Error is null ? 0 : 1;
     }
 
     private Action? _pendingFonts;

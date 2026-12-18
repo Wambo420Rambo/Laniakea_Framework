@@ -15,18 +15,27 @@ public sealed partial class LaniakeaBridge
 
     private int _totalLost;
     private long _lastHeard;
+    private long _waitingSince = Environment.TickCount64;
     internal int DroppedPresses => Volatile.Read(ref _totalLost);
     internal bool IsSyncing => Connected && Volatile.Read(ref _resync) != 0;
-    internal string Status => !Connected ? "Disconnected" : IsSyncing ? "Syncing" : "Connected";
+    internal string Status => !IsAlive ? "Bridge stopped" : !Connected ? "Waiting for game plugin" : IsSyncing ? "Syncing" : "Connected";
+
+    internal long WaitingSeconds => Connected
+        ? 0
+        : Math.Max(0, Environment.TickCount64 - Interlocked.Read(ref _waitingSince)) / 1000;
 
     internal string? ConnectionHelp
     {
         get
         {
+            if (!IsAlive) return "The bridge is no longer listening. Reopen the menu to retry.";
             if (!Connected)
+            {
+                var elapsed = $"Waiting: {WaitingSeconds}s.";
                 return VersionMismatch
-                    ? "Last connection was rejected because the game plugin and menu did not match. Install both from the same mod release."
-                    : "Start the game and check the mod loader log.";
+                    ? $"{elapsed} Last attempt rejected: the bridge protocol did not match. Install the plugin and menu from the same mod release."
+                    : $"{elapsed} No compatible plugin is connected. If the game is already running, check its mod loader log for the plugin and confirm both sides use the same bridge name.";
+            }
             return IsSyncing
                 ? "The game is catching up. Button actions may be dropped; check the game log if this persists."
                 : null;
@@ -43,7 +52,8 @@ public sealed partial class LaniakeaBridge
             var refusal = !Connected && LastRejectedProtocol is { } rejected
                 ? $" · Last rejection: peer protocol {rejected}"
                 : "";
-            return $"{Status} · Local protocol {Wire.Protocol} · Last message {age} · Dropped actions {DroppedPresses}{refusal}";
+            var state = !IsAlive ? "Stopped" : Connected ? (IsSyncing ? "Syncing" : "Connected") : $"Waiting ({WaitingSeconds}s)";
+            return $"{state} · Local protocol {Wire.Protocol} · Last message {age} · Dropped actions {DroppedPresses}{refusal}";
         }
     }
 

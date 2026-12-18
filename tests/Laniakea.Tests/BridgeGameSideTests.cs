@@ -142,8 +142,10 @@ public sealed class BridgeGameSideTests : IDisposable
         Assert.Equal(0, Allocated(1_000, () => sink += link.Get("Fob", 1f)));
         var handle = link.Setting("Fob", 2f);
         Assert.Equal(0, Allocated(1_000, () => sink += handle.Value));
-        link.Poll();
-        var warning = Assert.Single(logged, line => line.Contains("no setting with that name"));
+        // Poll has a time budget; wait until it has drained past all the tested reads.
+        link.Get("LogBarrier", 0f);
+        Until(() => logged.Any(line => line.Contains("Get(\"LogBarrier\")")), link);
+        var warning = Assert.Single(logged, line => line.Contains("\"Fob\"") && line.Contains("no setting with that name"));
         Assert.Contains("Fov", warning); // the closest name, for the typo
     }
 

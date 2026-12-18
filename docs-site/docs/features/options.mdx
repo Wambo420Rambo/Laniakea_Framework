@@ -46,7 +46,7 @@ var options = new LaniakeaOptions
 
 ## Menu frame
 
-Laniakea UI draws a frame around your pages: the sidebar with search and the Unload
+Laniakea UI draws a frame around your pages: the sidebar with search and the exit
 button, the top bar with the X, and a few helpers. `MenuParts` says which of
 them show. All are on by default; take out what you don't want:
 
@@ -56,7 +56,7 @@ MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices),
 
 | `MenuParts` flag | What it is | Without it |
 |---|---|---|
-| `UnloadButton` | Unload at the bottom of the sidebar; a double click closes the app. | The app closes through the panic key, `Stop`, your own button or `CloseWhenTargetExits`. |
+| `UnloadButton` | **Exit app** (called **Unload** in 1.5.0) at the bottom of the sidebar. A second click confirms. | The app closes through the panic key, `Stop`, your own button or `CloseWhenTargetExits`. |
 | `CloseButton` | The X in the top bar; hides the menu. | Only the menu key (or `menu.Visible = false`) hides it. |
 | `Search` | The search field in the sidebar and Ctrl+K. | The page list starts right under the title. |
 | `Undo` | Ctrl+Z undoes the last change. | Ctrl+Z does nothing. |
@@ -118,7 +118,7 @@ is saved and wins, and "Reset theme" goes back to them.
 | Property | Type | Meaning |
 |---|---|---|
 | `OnDraw` | `Action<DrawContext>?` | Runs every frame, menu open or not, to draw on the overlay behind the menu. See [Rendering](../architecture/rendering.md#drawing-over-the-game-ondraw). |
-| `OnClose` | `Action?` | Runs once after the settings are saved, on Laniakea UI's render thread (with `Attach`: the thread that draws the last frame). The process keeps running afterwards. If the menu can't start inside `LaniakeaMenu.Run`, it runs there on the caller's thread. Stop your own work here. |
+| `OnClose` | `Action?` | Runs once after the initial final-save attempt, on Laniakea UI's render thread (with `Attach`: the thread that draws the last frame). The process keeps running afterwards. If the menu can't start inside `LaniakeaMenu.Run`, it runs there on the caller's thread. Stop your own work here. |
 
 ## Errors and text
 

@@ -73,12 +73,9 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     public bool CanReset => createDefaults is not null;
 
     /// <summary>The last save problem, shown in the footer's tooltip. Cleared by the next good save.</summary>
-    public string? Problem => (_pendingSave?.IsCompletedSuccessfully == true && _pendingSave.Result ? null : _problem)
-        ?? _writer.Problem;
+    public string? Problem => _problem ?? _writer.Problem;
 
     private string? _problem;
-    private Task<bool>? _pendingSave;
-
     /// <summary>
     /// Set when the file couldn't be read at start-up. It was kept under
     /// <see cref="BrokenCopy"/> instead of being overwritten; shown in the footer.
@@ -128,15 +125,14 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
             (_firstEdit is not { } first || now - first < MaxDelayMilliseconds))) return;
         _firstEdit = _changedAt = null;
         _queuedAt = now;
-        if (Path is null) return;
+        if (Path is null || !TrySnapshot(out var text)) return;
         try
         {
-            _writer.Queue(Path, Text());
-            _pendingSave = null;
+            _writer.Queue(Path, text);
             _hasFile = true;
             _problem = null;
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             _problem = error.Message;
         }
@@ -147,29 +143,23 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// <summary>
     /// Writes the file now, in the same worker queue as background saves, so
     /// older text can never land after it. False if it couldn't be written in
-    /// time (see <see cref="Problem"/>); a timed-out write stays queued until retirement.
+    /// time; a timed-out write stays queued until retirement and is not itself a failure.
     /// </summary>
-    public bool Save()
+    public bool Save() => Save(CloseWait);
+
+    internal bool Save(TimeSpan timeout)
     {
         _firstEdit = _changedAt = null;
         if (_readOnly || _retired) return false;
         if (Path is null) return true;
+        if (!TrySnapshot(out var text)) return false;
 
         try
         {
-            _pendingSave = null;
-            if (_writer.Write(Path, Text(), CloseWait, out var completion))
-            {
-                _hasFile = true;
-                _problem = null;
-                return true;
-            }
-
-            _pendingSave = completion;
-            if (!completion.IsCompleted || completion.Result) _hasFile = true;
-            _problem = _writer.Problem
-                ?? $"Couldn't save {System.IO.Path.GetFileName(Path)}: the previous save is still being written.";
-            return false;
+            _problem = null;
+            var saved = _writer.Write(Path, text, timeout, out var completion);
+            if (saved || !completion.IsCompleted || completion.IsCompletedSuccessfully && completion.Result) _hasFile = true;
+            return saved;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

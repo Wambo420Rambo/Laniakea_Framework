@@ -16,7 +16,7 @@ public sealed partial record Theme
     public float SidebarWidth { get; init; } = 192f;
     /// <summary>Inset of sidebar content from the sidebar edges.</summary>
     public float SidebarPadding { get; init; } = 12f;
-    /// <summary>Space above the app name and below the Unload button.</summary>
+    /// <summary>Space above the app name and below the Exit app button.</summary>
     public float SidebarPaddingY { get; init; } = 14f;
     /// <summary>Size in pixels: brand height.</summary>
     public float BrandHeight { get; init; } = 26f;

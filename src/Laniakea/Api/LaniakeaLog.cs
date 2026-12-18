@@ -61,7 +61,7 @@ public sealed partial class LaniakeaLog
         _append = append ?? Append;
     }
 
-    /// <summary>Runs for every line, on the thread that wrote it.</summary>
+    /// <summary>Runs on the thread that writes the line. The final settings-save failure during shutdown is logged without calling subscribers.</summary>
     public event Action<LogEntry>? Written;
 
     /// <summary>Writes an information line.</summary>
@@ -86,7 +86,11 @@ public sealed partial class LaniakeaLog
     private static string Clip(string text) => text.Length <= EntryChars ? text : text[..(EntryChars - 3)] + "...";
     private static int Bytes(LogEntry entry) => 128 + (entry.Line.Length + entry.Text.Length + (entry.Details?.Length ?? 0)) * 2;
 
-    private void Add(LogEntry entry)
+    // Keep an immediately inspectable final outcome without invoking subscriber code.
+    internal void RecordShutdownFailure(string text) =>
+        Add(new LogEntry(DateTime.Now, LogLevel.Error, Clip(text)), notify: false);
+
+    private void Add(LogEntry entry, bool notify = true)
     {
         lock (_gate)
         {
@@ -105,6 +109,7 @@ public sealed partial class LaniakeaLog
             if (_file is { } file) EnqueueFile(file, entry, bytes);
         }
 
+        if (!notify) return;
         foreach (var listener in Delegate.EnumerateInvocationList(Written))
         {
             try { listener(entry); }

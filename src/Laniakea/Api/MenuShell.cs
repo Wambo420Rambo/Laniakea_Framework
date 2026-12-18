@@ -131,7 +131,7 @@ public sealed class MenuShell
     /// <summary>Closes the menu, like the X. The menu key opens it again.</summary>
     public void Hide() => _window.RequestHide();
 
-    /// <summary>Closes the whole app at once, like a confirmed Unload. Ask the user first.</summary>
+    /// <summary>Closes the whole app at once, like a confirmed Exit app. Ask the user first.</summary>
     public void Unload() => _window.RequestUnload();
 
     private T Drawing<T>(T value) => _drawing

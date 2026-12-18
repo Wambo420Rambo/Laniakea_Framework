@@ -21,7 +21,7 @@ internal sealed partial class SettingsFile
             if (Migration.NewerSchema(input, Version) is { } problem)
             {
                 _readOnly = true;
-                LoadProblem = _problem = problem;
+                LoadProblem = problem;
                 return 0;
             }
 

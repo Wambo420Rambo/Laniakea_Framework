@@ -103,6 +103,68 @@ public sealed class LifecycleEventTests : IDisposable
     }
 
     [Fact]
+    public async Task A_final_save_failure_records_one_error_without_blocking_Closed()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var log = Path.Combine(_folder, "exit.log");
+        var options = new LaniakeaOptions
+        {
+            Title = "failed-save-" + Guid.NewGuid().ToString("N"),
+            AutoSave = true,
+            SettingsFile = Path.Combine(_folder, "s.json"),
+            DataDirectory = _folder,
+            LogFile = log,
+        };
+        const string original = """{"version":1,"settings":{"On":false}}""";
+        File.WriteAllText(options.SettingsFile!, original);
+        using var locked = File.Open(options.SettingsFile!, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var app = LaniakeaMenu.Create(new Sample(), options);
+        var report = new TaskCompletionSource<(LaniakeaError Error, bool Closed)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        app.ErrorReported += error =>
+        {
+            if (error.Where == "Saving settings at shutdown")
+                report.TrySetResult((error, app.Closed.IsCompletedSuccessfully));
+        };
+        var frame = app.Attach(new FakeBackend());
+        app.Closing += () => app.Set(s => s.On = true);
+        app.Dispose();
+
+        Assert.True(app.Closed.IsCompletedSuccessfully);
+        Assert.Equal(original, File.ReadAllText(options.SettingsFile!));
+        Assert.Single(app.Log.Entries, entry => entry.Level == LogLevel.Error && entry.Text.Contains("Couldn't save"));
+        Assert.IsType<IOException>(app.Error);
+        Assert.Contains("Couldn't save", File.ReadAllText(log));
+        var result = await report.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(result.Closed);
+        Assert.False(result.Error.Fatal);
+        GC.KeepAlive(frame);
+    }
+
+    private sealed class CaseSensitiveTabs
+    {
+        [Page("Main"), Tab("Audio"), Section("Upper"), Toggle] public bool Upper;
+        [Tab("audio"), Section("Lower"), Toggle] public bool Lower;
+    }
+
+    [Fact]
+    public void ShowPage_selects_the_exact_tab_in_the_rendered_menu()
+    {
+        using var app = LaniakeaMenu.Create(new CaseSensitiveTabs(), Options());
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        app.ShowPage("Main", "Audio");
+        Frame(frame);
+        var runtime = Assert.IsType<Host.MenuRuntime>(app.Runtime);
+        Assert.Equal("Audio", runtime.Menu.CurrentTab);
+        app.ShowPage("Main", "audio");
+        Frame(frame);
+        Assert.Equal("audio", runtime.Menu.CurrentTab);
+        Assert.Throws<ArgumentException>(() => app.ShowPage("Main", "AUDIO"));
+        Frame(frame);
+        Assert.Equal("audio", runtime.Menu.CurrentTab);
+    }
+
+    [Fact]
     public void The_log_is_flushed_before_OnClose_so_a_Closing_line_is_already_in_the_file()
     {
         var log = Path.Combine(_folder, "app.log");

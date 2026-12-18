@@ -426,6 +426,26 @@ public sealed class ApiTests : IDisposable
         Assert.Contains("[Slider] on BadCallback.Value: OnChange = \"Missing\"", error.Message);
     }
 
+    private sealed class CaseSensitiveTabs
+    {
+        [Page("Main"), Tab("Audio"), Section("Upper"), Toggle] public bool Upper;
+        [Tab("audio"), Section("Lower"), Toggle] public bool Lower;
+    }
+
+    [Fact]
+    public void ShowPage_accepts_exact_tab_names_but_names_both_ambiguous_choices()
+    {
+        using var app = LaniakeaMenu.Create(new CaseSensitiveTabs(), Options);
+        app.ShowPage("Main", "Audio");
+        app.ShowPage("Main", "audio");
+
+        var ambiguous = Assert.Throws<ArgumentException>(() => app.ShowPage("Main", "AuDiO"));
+        var missing = Assert.Throws<ArgumentException>(() => app.ShowPage("Main", "Missing"));
+        Assert.Equal(missing.ParamName, ambiguous.ParamName);
+        Assert.Contains("\"Audio\"", ambiguous.Message);
+        Assert.Contains("\"audio\"", ambiguous.Message);
+    }
+
     [Fact]
     public void ShowPage_checks_the_page_and_tab_names()
     {

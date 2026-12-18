@@ -5,6 +5,20 @@ package. Newest first.
 
 ## Unreleased
 
+- Report the final settings write only after the writer retires: a timeout is
+  not a disk error, and a newer settings schema remains a load-only warning.
+- Separate a safe support summary from explicit full-path and raw-log copies,
+  and show the actual Bridge connection state while waiting.
+
+- Select an exact tab name before falling back to an unambiguous case-insensitive match.
+- Preserve the previous settings file if a snapshot cannot be serialized, and surface
+  load and save failures in the app log and in overlay notifications.
+- Clarify window resizing versus UI scaling, hiding versus exiting, and the behavior
+  of the BepInEx example when the game restarts.
+- Live startup and Bridge connection verified with `1.5.1-rc.3` in CloverPit
+  (Mono) and Bloodshed (IL2CPP). Individual setting changes were not tested.
+
+
 ## 1.5.0 - 2026-12-17
 
 ### Audit hardening
