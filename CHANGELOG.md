@@ -17,6 +17,9 @@ package. Newest first.
   load and save failures in the app log and in overlay notifications.
 - Clarify window resizing versus UI scaling, hiding versus exiting, and the behavior
   of the BepInEx example when the game restarts.
+- Live startup and Bridge connection verified with `1.5.1-rc.3` in CloverPit
+  (Mono) and Bloodshed (IL2CPP). Individual setting changes were not tested.
+
 
 ## 1.5.0 - 2026-12-17
 
