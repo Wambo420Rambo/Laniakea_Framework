@@ -12,9 +12,38 @@ internal static class Migration
 {
     public static string? NewerSchema(JsonObject? document, int supported)
     {
-        if (document?["version"] is JsonValue value && value.TryGetValue<int>(out var version) && version > supported)
+        if (!TryReadVersion(document, out var version))
+            return $"This file's version ({Shown(document!["version"]!)}) isn't a whole number from 1 to {int.MaxValue}. " +
+                $"Version {supported} cannot safely read or update it.";
+        if (version > supported)
             return $"This file uses version {version}. Version {supported} cannot safely update it. Use a newer app.";
         return null;
+    }
+
+    private static string Shown(JsonNode node)
+    {
+        var text = node.ToJsonString();
+        return text.Length <= 40 ? text : text[..39] + "…";
+    }
+
+    /// <summary>
+    /// The document's "version": 1 when it has none (files from before versions).
+    /// False for anything else that isn't a whole number from 1 up: "99", 99.5,
+    /// 2147483648 or 0 could be a newer app's file, so it is neither read nor overwritten.
+    /// </summary>
+    internal static bool TryReadVersion(JsonObject? document, out int version)
+    {
+        version = 1;
+        if (document?["version"] is not { } node) return true; // absent or null
+        if (node is not JsonValue value || node.GetValueKind() != JsonValueKind.Number) return false;
+        if (value.TryGetValue<int>(out version)) return version >= 1;
+        // 2.0 is a whole number too; 99.5 and 2147483648 aren't one this app can hold.
+        if (value.TryGetValue<double>(out var number) && number == Math.Floor(number) && number is >= 1 and <= int.MaxValue)
+        {
+            version = (int)number;
+            return true;
+        }
+        return false;
     }
 
     // Named config files and pasted JSON use the same schema rules. Compact codes do not have a document version.
@@ -25,9 +54,9 @@ internal static class Migration
         // A custom migration can reshape a whole older document. Require an
         // explicit supported legacy version before handing it a foreign shape;
         // versionless/pasted JSON still needs the normal settings envelope.
-        var reshapingLegacy = migrate is not null && document["version"] is JsonValue value &&
-            value.TryGetValue<int>(out var from) && from > 0 && from < version;
         if (NewerSchema(document, version) is { } problem) return problem;
+        var reshapingLegacy = migrate is not null && document["version"] is not null &&
+            TryReadVersion(document, out var from) && from < version;
         if (document["settings"] is not JsonObject && !reshapingLegacy) return "That isn't a config.";
         if (Upgrade(document, version, migrate)?["settings"] is not JsonObject upgraded) return "That isn't a config.";
         settings = upgraded;
@@ -42,15 +71,9 @@ internal static class Migration
     public static JsonObject? Upgrade(JsonObject? document, int version, Func<JsonObject, int, JsonObject>? migrate)
     {
         if (document is null || migrate is null) return document;
-        var from = 1;
-        try
-        {
-            from = document["version"]?.GetValue<int>() ?? 1;
-        }
-        catch (Exception error) when (error is InvalidOperationException or FormatException)
-        {
-            // A hand-edited version that isn't a number: treat it as the first.
-        }
+        // NewerSchema refused an unreadable version before this; one that still gets here is no version.
+        if (!TryReadVersion(document, out var from))
+            throw new JsonException("The file's version isn't a whole number from 1 up.");
 
         if (from >= version) return document;
         try

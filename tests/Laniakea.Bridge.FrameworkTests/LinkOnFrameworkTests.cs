@@ -107,6 +107,24 @@ public sealed class LinkOnFrameworkTests
         Assert.Equal(7f, link.Get("Fov", 7f));
     }
 
+    // On .NET Framework a pipe's ReadAsync ignores its token once started: the timeout has to
+    // end the wait itself. FakeMenu answers with protocol 4 and never sends beat.
+    [Fact]
+    public void A_silent_protocol_4_menu_is_dropped_on_the_old_runtime_too()
+    {
+        var name = NewName();
+        using var menu = new FakeMenu(name, ("Fov", "90"));
+        using var link = LaniakeaLink.Connect(name);
+        // The internal test seam, set before the menu's ready can arrive.
+        typeof(LaniakeaLink).GetField("MenuTimeout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(link, TimeSpan.FromMilliseconds(400));
+        Until(() => link.Connected);
+
+        var watch = Stopwatch.StartNew();
+        Until(() => !link.Connected);
+        Assert.True(watch.ElapsedMilliseconds < 5000, $"The silent menu was dropped after {watch.ElapsedMilliseconds} ms");
+    }
+
     // F6 on the old runtime: closing the handle has to end the blocked read here too,
     // and Dispose waits for it, so a hot-reloading plugin leaves no threads behind.
     [Fact]

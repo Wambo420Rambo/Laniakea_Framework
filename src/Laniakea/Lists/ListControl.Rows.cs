@@ -3,8 +3,25 @@ using Laniakea.Rendering;
 namespace Laniakea.Lists;
 
 // Drawing one item's own rows with the normal row renderer.
-internal sealed partial class ListControl<T>
+internal sealed partial class ListControl<T> : IReservesKeys
 {
+    private (Key Menu, Key Panic) _reserved;
+
+    /// <summary>The menu and panic keys, passed to the binds (and inner lists) of every item's rows.</summary>
+    public void Reserve(Key menu, Key panic)
+    {
+        lock (_templateGate) _reserved = (menu, panic);
+        if (Volatile.Read(ref _template) is { } template) ReserveIn(template.AllRows);
+        foreach (var entry in _entries) ReserveIn(entry.Rows);
+    }
+
+    private void ReserveIn(IEnumerable<Model.Row> rows)
+    {
+        if (_reserved is (Key.None, Key.None)) return;
+        foreach (var row in rows)
+            if (row.Control is IReservesKeys keys) keys.Reserve(_reserved.Menu, _reserved.Panic);
+    }
+
     IReadOnlyList<ListEntry> IListItemSource.ForSearch(Model.Row owner)
     {
         var items = owner.Member!.Get<List<T>>();
@@ -74,11 +91,45 @@ internal sealed partial class ListControl<T>
 
     private Laniakea.Layout.RowView? _view;
 
-    /// <summary>On load or a code change: drop null items and trim the list to <c>Max</c>.</summary>
+    /// <summary>
+    /// On load, a config, the bridge or a code change: drop null items, trim the list to <c>Max</c>,
+    /// and keep every item's own values in range (its sliders, dropdowns, nested lists...).
+    /// </summary>
     public override void Sanitize(ref List<T> value)
     {
         if (value is null) return;
         value.RemoveAll(item => item is null);
         if (_max > 0 && value.Count > _max) value.RemoveRange(_max, value.Count - _max);
+        if (value.Count == 0) return;
+
+        // The item rows of one template item, bound to each item in turn. Their controls
+        // are separate from the drawn entries', so sanitizing never touches what is on screen.
+        var rows = Template().AllRows;
+        foreach (var item in value)
+            foreach (var row in rows)
+            {
+                if (row.Member is not { IsMethod: false, Problem: null } member || !row.Control.Saved) continue;
+                Model.MemberBinding binding;
+                try { binding = member.For(item!); }
+                catch (InvalidOperationException) { continue; } // a nested settings object is null
+                row.Control.Sanitize(binding);
+            }
+    }
+
+    private Model.MenuModel? _template;
+    private readonly object _templateGate = new();
+
+    // Built once: a config code is prepared on the caller's thread while the menu thread may load or Set.
+    private Model.MenuModel Template()
+    {
+        if (Volatile.Read(ref _template) is { } built) return built;
+        lock (_templateGate)
+        {
+            if (_template is { } raced) return raced;
+            var template = Model.MenuModel.Build(New()!);
+            ReserveIn(template.AllRows); // a loaded bind loses the menu key here
+            Volatile.Write(ref _template, template);
+            return template;
+        }
     }
 }

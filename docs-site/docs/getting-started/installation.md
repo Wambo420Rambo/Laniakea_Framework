@@ -26,7 +26,7 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The install commands pin the published stable release, **1.5.0**. Use the same
+The install commands pin the published stable release, **1.6.0**. Use the same
 version on the menu and the game side. The site builds from `main`; details
 marked **Unreleased** are not in the stable packages.
 :::
@@ -34,7 +34,7 @@ marked **Unreleased** are not in the stable packages.
 ## 1. Install the template
 
 ```bash
-dotnet new install Laniakea.Templates@1.5.0
+dotnet new install Laniakea.Templates@1.6.0
 ```
 
 This adds the `laniakea` template. Check it with `dotnet new laniakea --help`.
@@ -67,14 +67,14 @@ overlay window; press **Insert** (the default
 The menu app must target `net10.0-windows`:
 
 ```bash
-dotnet add package Laniakea --version 1.5.0
+dotnet add package Laniakea --version 1.6.0
 ```
 
 For the game side of a [bridge](../bridge/overview.mdx), in your mod or plugin
 project (any target that runs `netstandard2.0`):
 
 ```bash
-dotnet add package Laniakea.Bridge --version 1.5.0
+dotnet add package Laniakea.Bridge --version 1.6.0
 ```
 
 ## Updating

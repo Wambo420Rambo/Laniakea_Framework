@@ -128,7 +128,7 @@ internal sealed partial class BridgeServer : IDisposable
         {
             const string problem = "The game plugin didn't start the bridge correctly. Restart the menu and game.";
             _bridge.Failed("Invalid game bridge hello.", problem);
-            writer.WriteLine(Wire.Line(Wire.Error, problem));
+            Refuse(server, Wire.Line(Wire.Error, problem));
             return false;
         }
         // A game from before negotiation sends no minimum: it speaks only its one version.
@@ -137,7 +137,7 @@ internal sealed partial class BridgeServer : IDisposable
         if (version < 0)
         {
             _bridge.OnVersionMismatch(gameVersion);
-            writer.WriteLine(Wire.Line(Wire.Error, Wire.VersionMismatchMessage));
+            Refuse(server, Wire.Line(Wire.Error, Wire.VersionMismatchMessage));
             return false;
         }
 
@@ -148,7 +148,7 @@ internal sealed partial class BridgeServer : IDisposable
         if (real > 0 && processId > 0 && real != processId)
         {
             var problem = $"A program said it is process {processId} but is process {real}, so it was refused.";
-            writer.WriteLine(Wire.Line(Wire.Error, problem));
+            Refuse(server, Wire.Line(Wire.Error, problem));
             _bridge.Failed(problem);
             return false;
         }
@@ -158,7 +158,8 @@ internal sealed partial class BridgeServer : IDisposable
         var outgoing = session.Outgoing;
         using var talking = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         var token = talking.Token;
-        var sender = new Thread(() => Pump(outgoing, writer, () => _bridge.Drained(session), token)) { IsBackground = true, Name = "bridge server send" };
+        var beat = version >= 4 ? BeatInterval : (TimeSpan?)null; // a protocol-3 game doesn't know beat
+        var sender = new Thread(() => Pump(outgoing, writer, () => _bridge.Drained(session), token, beat)) { IsBackground = true, Name = "bridge server send" };
         sender.Start();
         _session = session;
         _bridge.OnConnected(session, processId);

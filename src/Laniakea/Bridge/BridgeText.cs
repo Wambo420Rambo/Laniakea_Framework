@@ -46,6 +46,7 @@ internal static class BridgeText
             else if (type == typeof(Vector2)) parsed = Split(text, 2) is { } a ? new Vector2(a[0], a[1]) : null;
             else if (type == typeof(Vector3)) parsed = Split(text, 3) is { } a ? new Vector3(a[0], a[1], a[2]) : null;
             else if (type == typeof(Vector4)) parsed = Split(text, 4) is { } a ? new Vector4(a[0], a[1], a[2], a[3]) : null;
+            else if (type == typeof(Bind)) parsed = ReadBind(text);
             else if (TypeOps.For(typeof(T)).IsCollection || typeof(IEnumerable).IsAssignableFrom(type))
             {
                 value = JsonSerializer.Deserialize(text, ValueJson.Info<T>(ValueJson.Bridge))!;
@@ -85,6 +86,21 @@ internal static class BridgeText
             TypeCode.DateTime => DateTime.TryParse(text, c, DateTimeStyles.RoundtripKind, out var v) ? v : null,
             _ => null,
         };
+    }
+
+    // "Key:Mode" as LaniakeaBridge.Text writes it and the game's LinkBind reads it; a key alone is Hold.
+    private static Bind? ReadBind(string text)
+    {
+        var colon = text.LastIndexOf(':');
+        var key = colon < 0 ? text : text[..colon];
+        var mode = BindMode.Hold;
+        if (key.Length == 0 || !Enum.TryParse(key.Trim(), ignoreCase: true, out Key parsedKey) || !Enum.IsDefined(parsedKey)
+            || char.IsDigit(key.Trim()[0]))
+            return null;
+        if (colon >= 0 && (!Enum.TryParse(text[(colon + 1)..].Trim(), ignoreCase: true, out mode) || !Enum.IsDefined(mode)
+            || char.IsDigit(text[(colon + 1)..].Trim().FirstOrDefault())))
+            return null;
+        return new Bind(parsedKey, mode);
     }
 
     private static string Join(params float[] axes) =>

@@ -23,6 +23,7 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var user = MenuModel.Build(settings);
         foreach (var row in user.AllRows)
         {
+            if (row.Control is Lists.IReservesKeys keys) keys.Reserve(options.MenuKey, options.PanicKey); // a bind, or a list of them
             if (row.Hotkey is not { Key: var key } hotkey) continue;
             hotkey.Reserve(options.MenuKey, options.PanicKey);
             if (hotkey.Accepts(key)) continue;
@@ -36,7 +37,7 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
         var persisted = user.AllRows.Where(row => row.Member is { Persisted: true }).ToArray();
         var emittedKeys = persisted.Where(row => row.Saved)
             .Select(row => (Key: row.Member!.SavedName, Row: row))
-            .Concat(persisted.Where(row => row.Hotkey is not null)
+            .Concat(user.AllRows.Where(row => row.Member is not null && row.Hotkey is not null) // [NotSaved] rows' hotkeys are saved too
                 .Select(row => (Key: Hotkey.JsonName(row.Member!.SavedName), Row: row)));
         var clash = emittedKeys.GroupBy(entry => (entry.Row.Store, entry.Key))
             .FirstOrDefault(group => group.Count() > 1);
@@ -84,6 +85,7 @@ internal sealed record MenuSetup(MenuModel Model, MenuPages? Pages, Skin Skin, C
     {
         setup.Context.KeyboardNavigationRequested = options.KeyboardNavigation;
         setup.Context.CaptureKeyboardNavigation();
+        setup.Context.ReserveKeys(options.MenuKey, options.PanicKey);
         setup.Context.PicturePrefix = options.EffectiveIdentity.PicturePrefix;
         setup.Context.PictureFolder = options.PictureFolderRoot;
         setup.Context.StorePickedPictures = options.StorePickedPictures;

@@ -18,7 +18,7 @@ public class BridgeQueueTests
 
         var reader = new StreamReader(server, new UTF8Encoding(false));
         var writer = new StreamWriter(server, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = false };
-        Assert.StartsWith("hello\t3", reader.ReadLine());
+        Assert.StartsWith("hello\t" + Wire.Protocol + "\t", reader.ReadLine());
         writer.WriteLine(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
         writer.WriteLine("ready");
         var sent = 25_000;
@@ -47,7 +47,7 @@ public class BridgeQueueTests
 
         using var reader = new StreamReader(server, new UTF8Encoding(false), leaveOpen: true);
         var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true);
-        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        Assert.StartsWith("hello\t" + Wire.Protocol + "\t", await reader.ReadLineAsync(cancellation));
         await writer.WriteLineAsync(Wire.Line(Wire.Hello, Wire.Protocol.ToString()));
         await writer.WriteLineAsync(Wire.Line(Wire.Ready));
         for (var i = 0; i < LaniakeaLinkLimits.MaxQueuedCallbacks + 1; i++)

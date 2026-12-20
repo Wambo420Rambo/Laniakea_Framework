@@ -14,13 +14,43 @@ namespace Laniakea.Bridge
             public static string Write(IEnumerable items)
             {
                 var text = new StringBuilder();
-                Write(text, items, depth: 0);
+                Write(text, items, depth: 0, new HashSet<object>(SameObject.Instance));
                 return text.ToString();
             }
 
-            private static void Write(StringBuilder text, object? value, int depth)
+            // The objects being written right now: one met again is a cycle, written as null.
+            private sealed class SameObject : IEqualityComparer<object>
             {
-                if (depth > 8) { text.Append("null"); return; }
+                public static readonly SameObject Instance = new();
+                public new bool Equals(object? x, object? y) => ReferenceEquals(x, y);
+                public int GetHashCode(object value) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
+            }
+
+            private static void Write(StringBuilder text, object? value, int depth, HashSet<object> open)
+            {
+                // A list, map or object nested deeper than the reader accepts (MaxDepth on both
+                // sides, System.Text.Json's default on the menu), or one that contains itself, is null.
+                if (value is not (null or string) && !IsScalar(value) && (depth >= MaxDepth || (!value.GetType().IsValueType && !open.Add(value))))
+                {
+                    text.Append("null");
+                    return;
+                }
+
+                try
+                {
+                    WriteValue(text, value, depth, open);
+                }
+                finally
+                {
+                    if (value is not null && !value.GetType().IsValueType) open.Remove(value);
+                }
+            }
+
+            private static bool IsScalar(object value) =>
+                value is bool or Enum or char or DateTime or float or double or sbyte or byte or short or ushort or int or uint or long or ulong or decimal;
+
+            private static void WriteValue(StringBuilder text, object? value, int depth, HashSet<object> open)
+            {
                 switch (value)
                 {
                     case null: text.Append("null"); break;
@@ -40,6 +70,9 @@ namespace Laniakea.Bridge
                     case sbyte or byte or short or ushort or int or uint or long or ulong or decimal:
                         text.Append(((IFormattable)value).ToString(null, CultureInfo.InvariantCulture));
                         break;
+                    case IDictionary map:
+                        WriteMap(text, map, depth, open);
+                        break;
                     case IEnumerable items:
                         text.Append('[');
                         var first = true;
@@ -47,51 +80,73 @@ namespace Laniakea.Bridge
                         {
                             if (!first) text.Append(',');
                             first = false;
-                            Write(text, item, depth + 1);
+                            Write(text, item, depth + 1, open);
                         }
 
                         text.Append(']');
                         break;
                     default:
-                        WriteObject(text, value, depth);
+                        WriteObject(text, value!, depth, open);
                         break;
                 }
             }
 
-            private static void WriteObject(StringBuilder text, object value, int depth)
+            // A dictionary as a JSON object, keys as text, the way System.Text.Json writes it.
+            private static void WriteMap(StringBuilder text, IDictionary map, int depth, HashSet<object> open)
             {
                 text.Append('{');
                 var first = true;
-                const BindingFlags Flags = BindingFlags.Public | BindingFlags.Instance;
-                foreach (var field in value.GetType().GetFields(Flags))
+                foreach (DictionaryEntry entry in map)
                 {
-                    if (field.IsStatic || Ignored(field.GetCustomAttributes(false))) continue;
                     if (!first) text.Append(',');
                     first = false;
-                    Quote(text, field.Name);
+                    Quote(text, Format(entry.Key));
                     text.Append(':');
-                    Write(text, field.GetValue(value), depth + 1);
-                }
-
-                foreach (var property in value.GetType().GetProperties(Flags))
-                {
-                    if (!property.CanRead || property.GetIndexParameters().Length > 0 || Ignored(property.GetCustomAttributes(false))) continue;
-                    if (value.GetType().GetField(property.Name, Flags) is not null) continue; // a field already wrote it
-                    if (!first) text.Append(',');
-                    first = false;
-                    Quote(text, property.Name);
-                    text.Append(':');
-                    Write(text, property.GetValue(value, null), depth + 1);
+                    Write(text, entry.Value, depth + 1, open);
                 }
 
                 text.Append('}');
             }
 
-            private static bool Ignored(object[] attributes)
+            private static void WriteObject(StringBuilder text, object value, int depth, HashSet<object> open)
             {
-                foreach (var attribute in attributes)
-                    if (attribute.GetType().Name == "JsonIgnoreAttribute") return true;
-                return false;
+                text.Append('{');
+                var first = true;
+                var written = new HashSet<string>(StringComparer.Ordinal); // one key once: a [JsonPropertyName] can repeat another member's name
+                const BindingFlags Flags = BindingFlags.Public | BindingFlags.Instance;
+                foreach (var field in value.GetType().GetFields(Flags))
+                {
+                    var rule = Rule(field.GetCustomAttributes(false));
+                    if (field.IsStatic || rule == Ignore.Always) continue;
+                    var member = field.GetValue(value);
+                    if (Skips(rule, member, field.FieldType)) continue;
+                    var name = JsonName(field);
+                    if (!written.Add(name)) continue;
+                    if (!first) text.Append(',');
+                    first = false;
+                    Quote(text, name);
+                    text.Append(':');
+                    Write(text, member, depth + 1, open);
+                }
+
+                foreach (var property in value.GetType().GetProperties(Flags))
+                {
+                    if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
+                    var rule = Rule(property.GetCustomAttributes(false));
+                    if (rule == Ignore.Always) continue;
+                    if (value.GetType().GetField(property.Name, Flags) is not null) continue; // a field already wrote it
+                    var member = property.GetValue(value, null);
+                    if (Skips(rule, member, property.PropertyType)) continue;
+                    var name = JsonName(property);
+                    if (!written.Add(name)) continue;
+                    if (!first) text.Append(',');
+                    first = false;
+                    Quote(text, name);
+                    text.Append(':');
+                    Write(text, member, depth + 1, open);
+                }
+
+                text.Append('}');
             }
 
             private static void Quote(StringBuilder text, string value)

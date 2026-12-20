@@ -9,6 +9,7 @@ public sealed partial class Ui
     public bool Number(string label, ref float value, float min = float.MinValue, float max = float.MaxValue, float step = 1f, string? format = null, string suffix = "", string? id = null)
     {
         var widget = Get(id ?? label, "number");
+        if (!(max >= min)) max = min; // an inverted range from code: the value sits on min
         if (Reshape(widget, (min, max, step, format, suffix)) || widget.Control is not NumberControl<float>)
             widget.Control = new NumberControl<float>(new NumberRange(min, max, step, format, suffix));
         var control = (NumberControl<float>)widget.Control!;
@@ -19,6 +20,7 @@ public sealed partial class Ui
     public bool Number(string label, ref int value, int min = int.MinValue, int max = int.MaxValue, int step = 1, string suffix = "", string? id = null)
     {
         var widget = Get(id ?? label, "inumber");
+        if (max < min) max = min;
         if (Reshape(widget, (min, max, step, null, suffix)) || widget.Control is not NumberControl<int>)
             widget.Control = new NumberControl<int>(new NumberRange(min, max, step, null, suffix));
         var control = (NumberControl<int>)widget.Control!;

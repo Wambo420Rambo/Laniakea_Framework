@@ -4,6 +4,7 @@
 // base in ./Laniakea, so every demo looks like the real menu.
 import React, {useEffect, useState} from 'react';
 import clsx from 'clsx';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import {Stage, Card, Row, Toggle, Slider, Dropdown, Keybind, ColorPicker, Button, Window, Readout, VIcon, iconNames, useNotice, useHotkey, laniakeaStyles as s} from './Laniakea';
 import {NumberBox, RangeSlider, TextBox, TextArea, TextList, DatePicker, TimePicker, Progress, Label, Separator, ZonePicker, ListEditor} from './Laniakea/more';
 import {presets, themeVars} from './Showcase';
@@ -412,10 +413,10 @@ export function ButtonDemo() {
   );
 }
 
-// Two sample crosshairs as small drawings, so the thumbnail shows a real picture.
-function CrosshairRing() {
+// Two sample crosshairs: a still drawing (the PNG) and a real animated GIF.
+function CrosshairRing({size = 22}) {
   return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
       <circle cx="12" cy="12" r="7" fill="none" stroke="var(--v-accent)" strokeWidth="1.6" />
       <path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="var(--v-accent)" strokeWidth="1.6" strokeLinecap="round" />
       <circle cx="12" cy="12" r="1.4" fill="var(--v-ink)" />
@@ -423,18 +424,15 @@ function CrosshairRing() {
   );
 }
 
-function CrosshairCross() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      <path d="M12 4v5M12 15v5M4 12h5M15 12h5" stroke="var(--v-ink)" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12" cy="12" r="1.6" fill="var(--v-accent)" />
-    </svg>
-  );
+// A real animated GIF from static/img/picture/, like a file the user would pick.
+function CrosshairGif({size = 22}) {
+  const src = useBaseUrl('/img/picture/crosshair-pulse.gif');
+  return <img src={src} width={size} height={size} alt="" style={{display: 'block', borderRadius: 2}} />;
 }
 
 const pictures = [
   {file: 'laniakea-Crosshair.png', Art: CrosshairRing},
-  {file: 'laniakea-Crosshair.gif', Art: CrosshairCross},
+  {file: 'laniakea-Crosshair.gif', Art: CrosshairGif},
 ];
 
 export function PictureDemo() {
@@ -467,6 +465,22 @@ export function PictureDemo() {
           </span>
         </Row>
       </Card>
+      <div
+        aria-label="OnDraw preview"
+        style={{
+          width: 292,
+          height: 96,
+          borderRadius: 8,
+          border: '1px solid var(--v-line2)',
+          background: 'radial-gradient(circle at 50% 60%, #2a2f3a 0%, #12141a 75%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          position: 'relative',
+        }}>
+        <span style={{position: 'absolute', left: 8, top: 6, fontSize: 11, opacity: 0.6, color: 'var(--v-ink)'}}>OnDraw · game view</span>
+        {picture && <picture.Art size={32} />}
+      </div>
       <Readout values={{Crosshair: picture ? q(picture.file) : 'null'}} />
     </Stage>
   );

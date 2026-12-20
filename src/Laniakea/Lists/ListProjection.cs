@@ -10,7 +10,7 @@ namespace Laniakea.Lists;
 internal enum ListTransfer { Disk = 1, Code = 2, CodeWithoutKeys = 4, Bridge = 8 }
 
 /// <summary>Privacy filters for external ListOf payloads, using the existing JSON names and format.</summary>
-internal sealed class ListProjection
+internal sealed partial class ListProjection
 {
     internal const string LocalOnly = "Lists with local-only or untyped fields cannot be replaced here. Edit the list items in the menu.";
 
@@ -21,6 +21,8 @@ internal sealed class ListProjection
     {
         public readonly Dictionary<string, ListTransfer> Fields = new(StringComparer.Ordinal);
         public readonly HashSet<Type> Children = [];
+        public readonly Dictionary<string, Type> Named = new(StringComparer.Ordinal); // JSON property -> its type
+        public Type? Element;
         public ListTransfer Protected;
     }
 
@@ -31,6 +33,7 @@ internal sealed class ListProjection
 
     public ListProjection(Type type)
     {
+        _root = type;
         try
         {
             Inspect(type);
@@ -64,6 +67,11 @@ internal sealed class ListProjection
     }
 
     public bool Protects(ListTransfer transfer) => (_protected & transfer) != 0;
+
+    /// <summary>True when any item field carries a [NotSaved], [NotShared] or key rule (a plain value type has none).</summary>
+    public bool HasFieldRules => _shapes.Values.Any(shape => shape.Fields.Count > 0);
+
+    private readonly Type _root;
 
     public JsonSerializerOptions For(ListTransfer transfer)
     {
@@ -126,13 +134,16 @@ internal sealed class ListProjection
                     shape.Children.Add(member.ValueType);
             }
 
-        if (info.ElementType is { } element) shape.Children.Add(element);
+        if (info.ElementType is { } element) shape.Children.Add(shape.Element = element);
         if (info.KeyType is { } key) shape.Children.Add(key);
         if (info.PolymorphismOptions is { } polymorphic)
             foreach (var derived in polymorphic.DerivedTypes) shape.Children.Add(derived.DerivedType);
         foreach (var property in info.Properties)
             if (property.Get is not null || property.Set is not null)
+            {
                 shape.Children.Add(property.PropertyType);
+                shape.Named[property.Name] = property.PropertyType;
+            }
         foreach (var child in shape.Children) Inspect(child);
     }
 
@@ -161,33 +172,6 @@ internal sealed class ListProjection
                      _shapes.TryGetValue(property.PropertyType, out var child) && (child.Protected & transfer) != 0)
                 throw Unavailable();
         }
-    }
-
-    // Match System.Text.Json's boxed scalar round-trip without letting an
-    // undeclared runtime DTO (or its converter) bypass a list's projection.
-    private sealed class PrimitiveObject : JsonConverter<object>, IJsonTypeInfoResolver
-    {
-        public JsonTypeInfo? GetTypeInfo(Type type, JsonSerializerOptions options) =>
-            type == typeof(object) ? JsonMetadataServices.CreateValueInfo<object>(options, this) : null;
-
-        public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-        {
-            using var document = JsonDocument.ParseValue(ref reader);
-            var element = document.RootElement;
-            return Scalar(element) ? element.Clone() : throw Unavailable();
-        }
-
-        public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
-        {
-            if (value is JsonElement element && Scalar(element)) element.WriteTo(writer);
-            else if (value is string or char or bool or byte or sbyte or short or ushort or int or uint or
-                       long or ulong or float or double or decimal or Enum or DateTime or Guid)
-                JsonSerializer.Serialize(writer, value, options.GetTypeInfo(value.GetType()));
-            else throw Unavailable();
-        }
-
-        private static bool Scalar(JsonElement value) =>
-            value.ValueKind is JsonValueKind.Null or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Number or JsonValueKind.String;
     }
 
     internal static IOException Unavailable() =>

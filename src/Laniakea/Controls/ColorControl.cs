@@ -53,7 +53,7 @@ internal sealed partial class ColorControl : Control<Vector4>
         var box = new Rect(button.Right + 4f, field.Y, field.W - button.W - 4f, field.H);
         if (context.TextField(box, ref _typed, "#RRGGBB", 9, "hex") && TryParseHex(_typed, out var typed))
         {
-            value = _typed.Trim().TrimStart('#').Length == 8 ? typed : typed with { W = value.W };
+            value = HasAlpha(_typed) ? typed : typed with { W = value.W };
             _shown = value;
             SyncFrom(value);
         }
@@ -139,9 +139,10 @@ internal sealed partial class ColorControl : Control<Vector4>
         if (SmallButton(popup, copy, "Copy", "copy"))
             if (!Clipboard.TrySetText(result.W < 0.995f ? HexWithAlpha(result) : Hex(result)))
                 Host.Notifications.Show("Clipboard unavailable. Nothing copied.", NoticeKind.Error);
-        if (SmallButton(popup, paste, "Paste", "paste") && TryParseHex(Clipboard.GetText(), out var pasted))
+        if (SmallButton(popup, paste, "Paste", "paste") && Clipboard.GetText() is var clipboard && TryParseHex(clipboard, out var pasted))
         {
-            result = pasted;
+            // As in the text box: a code without alpha (#RGB, #RRGGBB) keeps the current opacity.
+            result = HasAlpha(clipboard) ? pasted : pasted with { W = result.W };
             SyncFrom(result);
         }
 

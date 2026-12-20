@@ -93,8 +93,8 @@ internal sealed class SearchBox(Skin skin, MenuModel model, Interaction interact
 
     private bool DrawInput(Rect input)
     {
-        var enter = TextInput.Draw("##search", input, ref _query, 64u, TextStyle.Caption, t.Ink, t.AccentTint,
-            out var active, _focusNextFrame, ImGuiInputTextFlags.EscapeClearsAll);
+        var enter = TextInput.Draw("##search", input, ref _query, 63, TextStyle.Caption, t.Ink, t.AccentTint,
+            out var active, _focusNextFrame, ImGuiInputTextFlags.EscapeClearsAll, editing: _typing);
         _focusNextFrame = false;
         _typing = active;
         interaction.Typing |= active;

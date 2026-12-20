@@ -92,21 +92,30 @@ public sealed class OverlayDesktopTests
         Assert.NotEqual(IntPtr.Zero, overlay);
         Thread.Sleep(150); // let the loop remember the probe as the foreground window
         DesktopProbe.GetCursorPos(out var saved);
-        var screen = DesktopProbe.RectOf(overlay);
-        DesktopProbe.SetCursorPos((int)(screen.X + screen.W / 2f), (int)(screen.Y + screen.H / 2f)); // the centred menu
+        try
+        {
+            var screen = DesktopProbe.RectOf(overlay);
+            DesktopProbe.SetCursorPos((int)(screen.X + screen.W / 2f), (int)(screen.Y + screen.H / 2f)); // the centred menu
 
-        app.Visible = true; // the menu opens, without a target
-        var clickable = DesktopProbe.WaitFor(() =>
-            ((int)DesktopProbe.GetWindowLongPtr(overlay, Native.GWL_EXSTYLE) & Native.WS_EX_NOACTIVATE) == 0);
-        Assert.True(clickable, $"The open menu stayed no-activate (style {DesktopProbe.GetWindowLongPtr(overlay, Native.GWL_EXSTYLE):X}).");
-        DesktopProbe.Click(); // a real click into the menu activates it
-        Assert.True(DesktopProbe.WaitForForeground(overlay), "The open menu didn't take the keyboard.");
+            app.Visible = true; // the menu opens, without a target
+            var clickable = DesktopProbe.WaitFor(() =>
+                ((int)DesktopProbe.GetWindowLongPtr(overlay, Native.GWL_EXSTYLE) & Native.WS_EX_NOACTIVATE) == 0);
+            Assert.True(clickable, $"The open menu stayed no-activate (style {DesktopProbe.GetWindowLongPtr(overlay, Native.GWL_EXSTYLE):X}).");
+            DesktopProbe.Click(); // a real click into the menu activates it
+            Assert.True(DesktopProbe.WaitForForeground(overlay), "The open menu didn't take the keyboard.");
 
-        app.Visible = false; // closes: the probe must get its keyboard back
-        var restored = DesktopProbe.WaitForForeground(probe.Handle);
-        DesktopProbe.SetCursorPos(saved.X, saved.Y);
-        Assert.True(restored, $"Expected the probe window in front, got {DesktopProbe.GetForegroundWindow():X}.");
-        Stop(app);
+            // Foreground changes before Windows finishes dispatching the activating
+            // click. Let its button-up pass through the render thread before closing.
+            var frames = 0;
+            app.Frame += () => Interlocked.Increment(ref frames);
+            Assert.True(DesktopProbe.WaitFor(() => Volatile.Read(ref frames) >= 2));
+
+            app.Visible = false; // closes: the probe must get its keyboard back
+            var restored = DesktopProbe.WaitForForeground(probe.Handle);
+            Assert.True(restored, $"Expected probe {probe.Handle:X} in front, got {DesktopProbe.GetForegroundWindow():X}; overlay={overlay:X}, visible={app.Visible}, error={app.Error}.");
+            Stop(app);
+        }
+        finally { DesktopProbe.SetCursorPos(saved.X, saved.Y); }
     }
 
     [Fact]

@@ -42,9 +42,17 @@ internal sealed partial class Dx11Device : IDisposable
         }
         catch (Exception error) when (error is SharpGenException or COMException)
         {
-            return make(window, width, height, DriverType.Warp);
+            var device = make(window, width, height, DriverType.Warp);
+            device.FallbackHResult = error.HResult;
+            return device;
         }
     }
+
+    /// <summary>
+    /// Set only when <see cref="Create(IntPtr, int, int, Func{IntPtr, int, int, DriverType, Dx11Device})"/> fell
+    /// back to WARP because the hardware device failed: that failure's HRESULT. Null for a device made as WARP on purpose.
+    /// </summary>
+    internal int? FallbackHResult { get; private set; }
 
     public Dx11Device(IntPtr window, int width, int height) : this(window, width, height, DriverType.Hardware)
     {

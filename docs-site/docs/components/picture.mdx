@@ -18,7 +18,14 @@ working when the original moves.
 ## Live demo
 
 Click *Choose* (here it cycles two sample pictures instead of opening a file
-dialog) and ✕ to remove it.
+dialog) and ✕ to remove it. The box below the card shows what `OnDraw` draws
+over the game.
+
+:::tip GIFs animate
+The second sample is a real animated GIF. You pick a GIF exactly like a PNG,
+and Laniakea UI plays it on its own, in the thumbnail and in `draw.Picture`.
+You write no extra code for the animation.
+:::
 
 <PictureDemo />
 
@@ -28,7 +35,7 @@ using Laniakea;
 public sealed class Settings
 {
     [Section("Crosshair", Icon = Icon.Crosshair)]
-    [Picture] public string? Crosshair;
+    [Picture] public string? Crosshair;   // null until the user picks a file (PNG, JPG, BMP or GIF)
 }
 ```
 
@@ -42,6 +49,7 @@ var options = new LaniakeaOptions
     // Draw the picked picture over the middle of the game, 32 × 32 px.
     OnDraw = draw =>
     {
+        // Nothing picked yet: draw nothing. A GIF plays by itself here.
         if (settings.Crosshair is { } file)
             draw.Picture(file, new Rect(draw.Target.Center.X - 16, draw.Target.Center.Y - 16, 32, 32));
     },

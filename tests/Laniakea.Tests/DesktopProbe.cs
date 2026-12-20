@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Laniakea.Overlay;
 using Laniakea.Rendering;
 
 namespace Laniakea.Tests;
@@ -173,6 +174,14 @@ internal static partial class DesktopProbe
         var until = Environment.TickCount64 + milliseconds;
         while (Environment.TickCount64 < until)
         {
+            // The probe belongs to this thread. Windows sends focus messages to it
+            // synchronously when the overlay activates, so sleeping without pumping
+            // leaves both windows waiting for each other.
+            while (Native.PeekMessageW(out var message, IntPtr.Zero, 0, 0, Native.PM_REMOVE))
+            {
+                Native.TranslateMessage(message);
+                Native.DispatchMessageW(message);
+            }
             if (condition()) return true;
             Thread.Sleep(25);
         }

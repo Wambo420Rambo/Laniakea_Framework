@@ -161,6 +161,14 @@ internal sealed partial class LaniakeaContext
     /// </summary>
     public volatile bool KeysAllowed = true;
 
+    private volatile int _menuKey, _panicKey;
+
+    /// <summary>The menu and panic keys: never a bind's key, even one a file or config code brings.</summary>
+    internal void ReserveKeys(Key menu, Key panic) => (_menuKey, _panicKey) = ((int)menu, (int)panic);
+
+    /// <summary>True for the menu or panic key.</summary>
+    internal bool IsReserved(Key key) => key != Key.None && ((int)key == _menuKey || (int)key == _panicKey);
+
     /// <summary>Reads a key's state for binds: the global key state (Windows). Tests put a fake keyboard here.</summary>
     public Func<Key, bool> IsKeyDown = Input.Keyboard.IsDown;
 

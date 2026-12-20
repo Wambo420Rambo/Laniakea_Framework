@@ -104,6 +104,7 @@ internal static class ValueJson
 
         if (bridge)
         {
+            options.TypeInfoResolver = BridgeBytes.Before(options.TypeInfoResolver!).WithAddedModifier(BridgeAliases.Add);
             options.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
             options.PropertyNameCaseInsensitive = true;
             options.NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals;

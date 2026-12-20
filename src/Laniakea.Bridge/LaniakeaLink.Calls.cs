@@ -131,6 +131,9 @@ public sealed partial class LaniakeaLink
     /// changes. If only connection and visibility transitions remain, the oldest
     /// transitions go first, keeping the latest state. The next call says how
     /// many were dropped to <see cref="Log"/>. Pending (not already dequeued) button and change callbacks from a disconnected menu are discarded.
+    /// Settings are eventually consistent: <see cref="Get{T}"/> ends on the menu's newest value, but an
+    /// intermediate value may be skipped. A button press runs at most once; one lost with the connection
+    /// is not run later.
     /// </summary>
     public void Poll()
     {

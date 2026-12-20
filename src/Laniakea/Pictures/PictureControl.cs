@@ -10,6 +10,9 @@ internal sealed class PictureControl : Control<string>
     private readonly TextCache<string?> _path = new(Pictures.PathOf!);
     private string? _baseName;
 
+    // A saved null is "no picture", so it loads (and resets) as null.
+    internal override bool LoadsNull => true;
+
     private const float ThumbWidth = 44f;
     private const float Gap = 6f;
 

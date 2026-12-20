@@ -51,6 +51,8 @@ internal sealed partial class LaniakeaOverlay
 
         public void Idle() => Thread.Sleep(OverlayLoop.IdleSleepMilliseconds);
 
+        public void RunQueuedWork() => overlay.Runtime.RunQueuedWork();
+
         // A high-resolution waitable timer sleeps the rest of the frame without spinning.
         // Older Windows falls back to sleeping the whole milliseconds but the last, then
         // yielding until the time is up: Sleep alone overshoots by up to a timer tick.

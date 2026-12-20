@@ -35,15 +35,14 @@ internal static partial class DataFolder
 
     /// <summary>
     /// The same path as <see cref="Resolve(string, string, bool)"/>, but nothing is written
-    /// or copied (only the exe folder's write check runs): building an app writes
-    /// nothing, starting it does (<c>LaniakeaOptions.SettleFiles</c>).
+    /// or copied, not even a write test (the folder's permissions are asked instead):
+    /// building an app writes nothing, starting it does (<c>LaniakeaOptions.SettleFiles</c>).
     /// </summary>
     public static string Locate(string path, string title) => Locate(path, title, RuntimeIdentity.Default);
 
     /// <inheritdoc cref="Locate(string, string)"/>
     public static string Locate(string path, string title, RuntimeIdentity identity, string? root = null) =>
-        Locate(path, AppContext.BaseDirectory, PerUser(title, identity), folder => IsWritable(folder, identity.WriteProbePrefix),
-            identity.DataMarkerName, root);
+        Locate(path, AppContext.BaseDirectory, PerUser(title, identity), MayCreateFiles, identity.DataMarkerName, root);
 
     internal static string Locate(string path, string exeFolder, string perUserFolder, Func<string, bool> writable) =>
         Locate(path, exeFolder, perUserFolder, writable, MarkerName);

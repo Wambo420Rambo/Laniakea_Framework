@@ -26,6 +26,11 @@ internal sealed partial class SettingsFile
             }
 
             var document = Upgrade(input);
+            // A section of the wrong type ("settings": []) is a damaged file, not an empty
+            // one: read as empty, the next save would replace what it held.
+            foreach (var section in Sections)
+                if (document?[section] is { } node && node is not JsonObject)
+                    throw new JsonException($"\"{section}\" must be a JSON object, not {node.GetValueKind().ToString().ToLowerInvariant()}.");
             var loaded = 0;
             foreach (var store in Stores)
                 if (document?[store] is JsonObject saved)
@@ -35,7 +40,7 @@ internal sealed partial class SettingsFile
             WindowPosition = ReadWindowPosition(window);
             if (document?["values"] is JsonObject values) Values.Read(values);
             _hasFile = true;
-            changes?.Check(ChangeReason.Load);
+            changes?.CheckAndSettle(ChangeReason.Load); // an OnChange's follow-up changes belong to the load too
             return loaded;
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
@@ -115,4 +120,5 @@ internal sealed partial class SettingsFile
     }
 
     private static readonly string[] Stores = [Model.Rows.UserStore, Model.Rows.MenuStore];
+    private static readonly string[] Sections = [.. Stores, "values", "window"];
 }

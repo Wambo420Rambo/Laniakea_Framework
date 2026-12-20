@@ -28,6 +28,15 @@ internal sealed class TextDropdownControl(Func<IEnumerable<string>> items) : Con
 
         DropdownView.Draw(context, _items, ref index);
         if (index >= 0 && index < _items.Count) value = _items[index];
+
+        // Opened by this frame's click: read the items now, not a frame later, and put the
+        // highlight on the selected item in the new list, so Enter picks what is shown.
+        if (!open && context.PopupOpen)
+        {
+            Read(value);
+            _wasOpen = true;
+            context.PopupInput.PopupIndex = Math.Max(0, _items.IndexOf(value ?? ""));
+        }
     }
 
     private void Read(string? current)

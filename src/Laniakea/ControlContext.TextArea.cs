@@ -9,7 +9,7 @@ public readonly partial struct ControlContext
     /// A text box of several lines filling <paramref name="area"/>, in the
     /// theme's field style; Enter starts a new line. Returns true on the
     /// frames the text changed. <paramref name="maxLength"/> is the longest
-    /// text in characters.
+    /// text that can be typed, in characters; a longer value is shown and kept whole.
     /// </summary>
     public bool TextArea(Rect area, ref string text, string placeholder = "", int maxLength = 1000, string part = "")
     {
@@ -27,12 +27,13 @@ public readonly partial struct ControlContext
         if (!Enabled || _interaction.PopupOpen || shown.H < area.H - 0.5f)
         {
             if (active) _interaction.ActiveText = null;
-            if (text.Length > 0) painter.Text(TextStyle.Body, new Rect(area.X + 8f, area.Y + 4f, area.W - 16f, 22f), text.Split('\n')[0], theme.Ink);
+            if (text.Length > 0) painter.Literal(TextStyle.Body, new Rect(area.X + 8f, area.Y + 4f, area.W - 16f, 22f), text.Split('\n')[0], theme.Ink); // the user's text: never translated
             return false;
         }
 
         var before = text;
-        TextInput.DrawMultiline(App.Id("##", id), area, ref text, (uint)Math.Max(1, maxLength) + 1, theme.Ink, theme.AccentTint, out var nowActive);
+        TextInput.DrawMultiline(App.Id("##", id), area, ref text, maxLength, theme.Ink, theme.AccentTint, out var nowActive,
+            editing: active || area.Contains(Mouse));
         if (nowActive)
         {
             _interaction.ActiveText = id;

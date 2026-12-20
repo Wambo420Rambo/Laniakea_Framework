@@ -54,7 +54,7 @@ Type into both boxes. The grey text is the `Placeholder`.
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `Placeholder` | `string` | `""` | Grey hint while the box is empty. |
-| `MaxLength` | `int` | `32` | Longest text, in characters. At least 1. |
+| `MaxLength` | `int` | `32` | Longest text the user can type, in characters. At least 1. A longer value from code, a file or a config is shown and kept whole; typing can't make it longer, deleting works. |
 | `Lines` | `int` | `1` | `1` is a one-line box; more is a tall box under the label where Enter starts a new line. |
 
 Plus the [common properties](./index.mdx#common-properties).
@@ -65,6 +65,10 @@ Plus the [common properties](./index.mdx#common-properties).
   active by design; see [Keybind](./keybind.mdx#behaviour).
 - A one-line box sits in the control column; a box with more lines takes the
   whole card width under its label.
+- **Unreleased:** Showing a value longer than `MaxLength` doesn't change it.
+  Only an edit is held to the limit (the larger of `MaxLength` and the value's
+  current length), and characters are counted, not UTF-8 bytes, so "äöü"
+  counts as 3.
 
 ## Errors at start-up
 

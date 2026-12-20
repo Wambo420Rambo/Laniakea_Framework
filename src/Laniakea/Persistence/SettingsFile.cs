@@ -56,8 +56,8 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
     /// <summary>The <c>values</c> section: every <see cref="Saved{T}"/>.</summary>
     public SavedValues Values { get; } = new();
 
-    /// <summary>The app's panels; their places are saved in <see cref="Values"/>.</summary>
-    public PanelList Panels => _panels ??= new PanelList(Values);
+    /// <summary>The app's panels; their places are saved in <see cref="Values"/>. One list, also when two threads ask first.</summary>
+    public PanelList Panels => LazyInitializer.EnsureInitialized(ref _panels, () => new PanelList(Values));
 
     private PanelList? _panels;
 

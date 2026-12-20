@@ -79,6 +79,28 @@ internal sealed partial class SoundPlayer
         }
     }
 
+    private bool _outputBroken, _outputReported; // sound thread only
+
+    // A device that fails to free its finished sounds must not end the sound thread (an
+    // exception here would take the process down): reported once, every sound stopped,
+    // and the thread sleeps until the next request instead of retrying every 15 ms. It
+    // tries again after each request; a Collect that works ends the broken state.
+    private void Collect()
+    {
+        try
+        {
+            Output.Collect();
+            _outputBroken = _outputReported = false;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (!_outputReported) Failed($"Sound output failed: {error.Message}");
+            _outputBroken = _outputReported = true;
+            try { Output.StopAll(); }
+            catch (Exception stop) when (stop is not OutOfMemoryException) { }
+        }
+    }
+
     private void Loop()
     {
         try
@@ -87,7 +109,7 @@ internal sealed partial class SoundPlayer
             {
                 // While a device is open its buffers need filling every few ms;
                 // otherwise sleep until another request arrives.
-                var wait = Output.Busy ? 15 : Timeout.Infinite;
+                var wait = Output.Busy && !_outputBroken ? 15 : Timeout.Infinite; // a broken device waits for the next request
                 Action? action = null;
                 int dropped;
                 lock (_gate)
@@ -116,7 +138,7 @@ internal sealed partial class SoundPlayer
                     }
                 }
 
-                if (_work is not null) Output.Collect();
+                if (_work is not null) Collect();
             }
         }
         finally

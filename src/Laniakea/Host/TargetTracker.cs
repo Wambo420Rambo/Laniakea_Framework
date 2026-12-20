@@ -108,8 +108,15 @@ internal sealed class TargetTracker
             // Moving and resizing are independent of target discovery. The usual
             // case is one cheap read of a known HWND, not a window enumeration.
             if (!Read(Window)) Lookup(now);
-            else if (_visibility == WindowVisibility.Hidden && _windowProcessId > 0 && LookupDue(now))
-                FollowReplacement(now);
+            else if (_windowProcessId > 0 && LookupDue(now))
+            {
+                // After the game closed, Windows can give its window handle to another program:
+                // checked on the lookup interval, as a handle that is read fine every frame.
+                _lastLookup = now;
+                var owner = _source.ProcessOf(Window);
+                if (owner > 0 && owner != _windowProcessId) Lookup(now);
+                else if (_visibility == WindowVisibility.Hidden) FollowReplacement(now);
+            }
         }
         else if (LookupDue(now))
         {

@@ -18,6 +18,8 @@ internal abstract class ChangeSlot
     internal virtual ControlSnapshot? CurrentSnapshot => null;
     internal virtual ListMembership? OldMembership => null;
 
+    internal virtual bool SameMembership(object? live) => true;
+
     public static ChangeSlot For(Row row)
     {
         var type = row.Member!.Type;
@@ -41,6 +43,13 @@ internal abstract class ChangeSlot
 
         public override bool Refresh(out object? before, out object? now)
         {
+            // A nested settings object set to null: nothing to compare until it is back.
+            if (member.TargetOrNull is null)
+            {
+                before = now = null;
+                return false;
+            }
+
             var value = member.Get<T>();
             if (EqualityComparer<T>.Default.Equals(value, _last))
             {
@@ -69,6 +78,7 @@ internal abstract class ChangeSlot
         internal override ControlSnapshot? OldSnapshot => _oldSnapshot;
         internal override ControlSnapshot CurrentSnapshot => _current;
         internal override ListMembership? OldMembership => _oldMembership;
+        internal override bool SameMembership(object? live) => _membership is null || _membership.Matches((IList?)live);
 
         public JsonSlot(Row row)
         {
@@ -82,6 +92,12 @@ internal abstract class ChangeSlot
         // The JSON is made every check; the copy only when it changed (it is the slow part).
         public override bool Refresh(out object? before, out object? now)
         {
+            if (_row.Member!.TargetOrNull is null)
+            {
+                before = now = null;
+                return false;
+            }
+
             var node = _row.Control.Save(_row.Member!);
             before = _copy;
             now = _row.Member!.Get();

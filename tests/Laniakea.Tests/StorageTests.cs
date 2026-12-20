@@ -201,6 +201,9 @@ public sealed class StorageTests : IDisposable
     [InlineData(@"\\?\C:\x.png")]
     [InlineData("//attacker/share/x.png")]
     [InlineData("file://attacker/x.png")]
+    [InlineData(@"/\attacker\share\x.png")]
+    [InlineData(@"\/attacker\share\x.png")]
+    [InlineData(@"  /\attacker/share/x.png")]
     public void A_network_or_device_picture_path_is_refused(string value)
     {
         Assert.True(PictureFiles.IsRemote(value));

@@ -101,6 +101,75 @@ public sealed class BridgeFormatTests
         return ok;
     }
 
+    public sealed class Link
+    {
+        public int Value;
+        public Link? Next;
+    }
+
+    public sealed class Renamed
+    {
+        public int Score = 1;
+        [System.Text.Json.Serialization.JsonPropertyName("Score")] public int Points { get; set; } = 2;
+    }
+
+    [Fact]
+    public void Game_side_json_keeps_deep_values_and_writes_a_cycle_as_null()
+    {
+        var first = new Link { Value = 0 };
+        var last = first;
+        for (var i = 1; i < 20; i++) last = last.Next = new Link { Value = i };
+        last.Next = first; // back to the start
+
+        using var json = JsonDocument.Parse(Laniakea.Bridge.Values.Format(new List<Link> { first }));
+        var node = json.RootElement[0];
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.Equal(i, node.GetProperty(nameof(Link.Value)).GetInt32());
+            node = node.GetProperty(nameof(Link.Next));
+        }
+        Assert.Equal(JsonValueKind.Null, node.ValueKind);
+    }
+
+    [Fact]
+    public void Game_side_json_stays_within_the_depth_both_readers_accept()
+    {
+        object value = 1;
+        for (var i = 0; i < 100; i++) value = new List<object> { value };
+        // The menu reads with System.Text.Json's default limit of 64; the game's reader has the same.
+        using var json = JsonDocument.Parse(Laniakea.Bridge.Values.Format(value));
+    }
+
+    [Fact]
+    public void Game_side_json_writes_each_name_once()
+    {
+        var text = Laniakea.Bridge.Values.Format(new List<Renamed> { new() });
+        using var json = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        Assert.Equal(1, json.RootElement[0].GetProperty("Score").GetInt32());
+    }
+
+    public sealed class Conditional
+    {
+        [System.Text.Json.Serialization.JsonIgnore] public int Hidden = 1;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Note;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int Count;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
+        public int Kept = 4;
+    }
+
+    [Fact]
+    public void Game_side_json_follows_the_JsonIgnore_condition_like_System_Text_Json()
+    {
+        var empty = new Conditional();
+        var full = new Conditional { Note = "x", Count = 3 };
+        var serializer = new JsonSerializerOptions { IncludeFields = true };
+        foreach (var item in new[] { empty, full })
+            Assert.Equal("[" + JsonSerializer.Serialize(item, serializer) + "]",
+                Laniakea.Bridge.Values.Format(new List<Conditional> { item }));
+    }
+
     // Both values as the settings file would write them: same text, same value.
     private static string Text(object? value) => value is null ? "null" : JsonSerializer.Serialize(value, ValueJson.Options.GetTypeInfo(value.GetType()));
 }

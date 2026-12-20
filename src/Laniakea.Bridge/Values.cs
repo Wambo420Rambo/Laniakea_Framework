@@ -20,6 +20,9 @@ namespace Laniakea.Bridge
             bool flag => flag ? "true" : "false",
             Enum named => named.ToString(),
             DateTime date => date.ToString("O", Invariant),
+            // "R": on .NET Framework and Mono a null format is "G", which drops digits.
+            float number => number.ToString("R", Invariant),
+            double number => number.ToString("R", Invariant),
             IEnumerable items => Json.Write(items),
             _ when Size(value.GetType()) > 0 => Join(value),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
@@ -121,16 +124,31 @@ namespace Laniakea.Bridge
         }
 
         // Lists are JSON and built by reflection, so a type the builder can't make
-        // (no parameterless constructor, say) ends here as "doesn't convert".
+        // (no parameterless constructor, say) ends here as "doesn't convert". Under IL2CPP
+        // a generic list or dictionary type the game never used can be stripped, and
+        // MakeGenericType or Activator then throw: the reason is kept for the warning.
+        [ThreadStatic] private static string? _lastFailure;
+
+        /// <summary>Why the last list conversion on this thread threw, or null; cleared by reading it.</summary>
+        internal static string? TakeLastFailure()
+        {
+            var failure = _lastFailure;
+            _lastFailure = null;
+            return failure;
+        }
+
         private static bool TryCollection(Type type, string text, out object? value)
         {
             value = null;
+            _lastFailure = null;
+            if (type == typeof(byte[]) && !text.TrimStart().StartsWith("[", StringComparison.Ordinal)) return TryBase64(type, text, out value);
             try
             {
                 return Json.TryRead(text, out var node) && Build(type, node, out value);
             }
-            catch (Exception)
+            catch (Exception error)
             {
+                _lastFailure = error.GetType().Name + ": " + error.Message;
                 return false;
             }
         }

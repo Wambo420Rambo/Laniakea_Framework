@@ -24,6 +24,9 @@ internal sealed partial class MenuPages
     /// <summary>Colours being changed in the editor, shown live until saved or thrown away.</summary>
     public Theme? EditedTheme { get; set; }
 
+    /// <summary>The accent when the editor's first change was made: what "Undo changes" puts back.</summary>
+    internal System.Numerics.Vector4 AccentBeforeEdit { get; set; }
+
     /// <summary>Opens the colour editor (set by the runtime, which owns the panels).</summary>
     public Action? OpenEditor { get; set; }
 

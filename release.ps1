@@ -1,13 +1,15 @@
 # Makes one local release of Laniakea, Laniakea.Bridge and Laniakea.Templates.
 #
-#   .\release.ps1                    next patch number (1.2.0 -> 1.2.1)
+#   .\release.ps1                    the version in Directory.Build.props if it has no tag yet,
+#                                    else the next patch number (1.2.0 -> 1.2.1)
 #   .\release.ps1 -Version 1.0.0     exactly this version
 #   .\release.ps1 -NoDesktopTests    explicitly omit interactive desktop qualification
 #
 # Order matters, so every binary names the commit it was built from:
 #   1. the working tree must be clean (everything committed);
 #   2. build and the full test suite on this desktop (stops on any failure);
-#   3. the version is raised and committed ("Release <version>");
+#   3. the version is raised and the CHANGELOG heading "## Unreleased (<version>)" becomes
+#      "## <version> - <date>", both committed ("Release <version>");
 #   4. Laniakea, Laniakea.Bridge and Laniakea.Templates are packed from that commit into packages\
 #      (SourceLink ties the release PDBs to that commit);
 #   5. write release\Laniakea-<version>\ and the zip (+ .sha256); test the extracted zip;
@@ -37,14 +39,26 @@ if ($dirty) { throw "Commit or stash these first:`n$($dirty -join "`n")" }
 $props = Join-Path $root 'Directory.Build.props'
 $current = ([xml](Get-Content $props -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText  # one node, even with several PropertyGroups
 if (-not $Version) {
-    if ($current -notmatch '^(.*?)(\d+)$') { throw "Can't raise '$current' on its own: pass -Version." }
-    $Version = $Matches[1] + ([int]$Matches[2] + 1)
+    # A version already set for the coming release (no tag yet) is that release.
+    if (-not (git tag --list "v$current")) { $Version = $current }
+    elseif ($current -notmatch '^(.*?)(\d+)$') { throw "Can't raise '$current' on its own: pass -Version." }
+    else { $Version = $Matches[1] + ([int]$Matches[2] + 1) }
 }
 if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$') {
     throw 'Package version must be Major.Minor.Patch with an optional prerelease suffix.'
 }
 if (git tag --list "v$Version") { throw "Tag v$Version already exists." }
 Write-Host "Releasing $Version (was $current)"
+
+# The release notes must name this version: "## Unreleased (<version>)" is dated in the
+# release commit, "## <version> - <date>" is already final. Checked before the long tests.
+$changelog = Join-Path $root 'CHANGELOG.md'
+$notes = [IO.File]::ReadAllText($changelog)
+$unreleased = "## Unreleased ($Version)"
+$changelogPending = $notes.Contains("`n$unreleased`n")
+if (-not $changelogPending -and $notes -notmatch ("(?m)^## " + [regex]::Escape($Version) + " - \d{4}-\d{2}-\d{2}$")) {
+    throw "CHANGELOG.md has no '$unreleased' or '## $Version - <date>' heading. Add the release notes first."
+}
 
 Step 'Build and test'
 dotnet build Laniakea.slnx -c Debug --nologo; Check 'Build (Debug)'
@@ -60,22 +74,32 @@ if (!$NoDesktopTests) {
 $dirty = git status --porcelain
 if ($dirty) { throw "The build or tests changed tracked files:`n$($dirty -join "`n")" }
 
-if ($Version -eq $current) {
-    Write-Host "Version $Version is already set; no release commit needed."
+if ($Version -eq $current -and -not $changelogPending) {
+    Write-Host "Version $Version is already set and dated; no release commit needed."
     $commit = (git rev-parse --short HEAD).Trim()
 }
 else {
     Step 'Version commit'
-    $template = Join-Path $root 'templates\Laniakea.Templates\content\laniakea\.template.config\template.json'
-    (Get-Content $props -Raw) -replace '<LaniakeaVersion>[^<]*</LaniakeaVersion>', "<LaniakeaVersion>$Version</LaniakeaVersion>" |
-        Set-Content $props -NoNewline
-    (Get-Content $template -Raw) -replace ('("defaultValue":\s*")' + [regex]::Escape($current) + '"'), ('${1}' + $Version + '"') |
-        Set-Content $template -NoNewline
-    # Stable installation instructions follow the verified public feed independently.
-    $config = Join-Path $root 'docs-site\docusaurus.config.js'
-    $text = [IO.File]::ReadAllText($config).Replace("const laniakeaVersion = '$current'", "const laniakeaVersion = '$Version'")
-    [IO.File]::WriteAllText($config, $text, (New-Object Text.UTF8Encoding $false))
-    git add -- $props $template $config; Check 'git add'
+    $utf8 = New-Object Text.UTF8Encoding $false
+    $changed = @()
+    if ($Version -ne $current) {
+        $template = Join-Path $root 'templates\Laniakea.Templates\content\laniakea\.template.config\template.json'
+        (Get-Content $props -Raw) -replace '<LaniakeaVersion>[^<]*</LaniakeaVersion>', "<LaniakeaVersion>$Version</LaniakeaVersion>" |
+            Set-Content $props -NoNewline
+        (Get-Content $template -Raw) -replace ('("defaultValue":\s*")' + [regex]::Escape($current) + '"'), ('${1}' + $Version + '"') |
+            Set-Content $template -NoNewline
+        # Stable installation instructions follow the verified public feed independently.
+        $config = Join-Path $root 'docs-site\docusaurus.config.js'
+        $text = [IO.File]::ReadAllText($config).Replace("const laniakeaVersion = '$current'", "const laniakeaVersion = '$Version'")
+        [IO.File]::WriteAllText($config, $text, $utf8)
+        $changed += $props, $template, $config
+    }
+    if ($changelogPending) {
+        $dated = "## $Version - $(Get-Date -Format 'yyyy-MM-dd')"
+        [IO.File]::WriteAllText($changelog, $notes.Replace("`n$unreleased`n", "`n$dated`n"), $utf8)
+        $changed += $changelog
+    }
+    git add -- $changed; Check 'git add'
     git commit -q -m "Release $Version"; Check 'git commit'
     $commit = (git rev-parse --short HEAD).Trim()
 }

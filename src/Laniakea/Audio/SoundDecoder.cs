@@ -74,17 +74,50 @@ internal static class SoundDecoder
         return samples;
     }
 
+    /// <summary>
+    /// The longest sound decoded, in samples (all channels): four times the player's cache,
+    /// about 23 minutes of 48 kHz stereo. A small OGG can hold hours of quiet audio; decoding
+    /// it would exhaust memory on the sound thread, so it is refused like any broken file.
+    /// </summary>
+    public const long MaxSamples = 4 * SoundPlayer.CacheSamples;
+
     private static SoundClip Ogg(byte[] bytes)
     {
         using var reader = new NVorbis.VorbisReader(new MemoryStream(bytes), true);
         var channels = reader.Channels;
-        var samples = new List<short>(reader.TotalSamples > 0 ? (int)Math.Min(reader.TotalSamples * channels, 50_000_000) : 1 << 16);
-        var buffer = new float[4096 * channels];
-        int read;
-        while ((read = reader.ReadSamples(buffer, 0, buffer.Length)) > 0)
-            for (var i = 0; i < read; i++) samples.Add(ToShort(buffer[i]));
-        return new SoundClip([.. samples], channels, reader.SampleRate);
+        var samples = ReadAll(reader.TotalSamples, channels, reader.ReadSamples, MaxSamples, reader.SampleRate);
+        return new SoundClip(samples, channels, reader.SampleRate);
     }
+
+    /// <summary>
+    /// Reads decoded float samples until <paramref name="read"/> returns 0. Past
+    /// <paramref name="maxSamples"/> (known ahead from <paramref name="totalSamples"/> per channel,
+    /// or found while reading) it throws <see cref="InvalidDataException"/>.
+    /// </summary>
+    internal static short[] ReadAll(long totalSamples, int channels, Func<float[], int, int, int> read, long maxSamples, int rate = 48_000)
+    {
+        channels = Math.Max(1, channels);
+        rate = Math.Max(1, rate);
+        if (totalSamples > 0 && totalSamples > maxSamples / channels) throw TooLong(maxSamples, channels, rate);
+        // The header's length only sizes the start, capped: a file can claim far more than it holds.
+        var samples = new List<short>(totalSamples > 0 ? (int)Math.Min(Math.Min(totalSamples * channels, maxSamples), InitialCapacity) : 1 << 16);
+        var buffer = new float[4096 * channels];
+        int count;
+        while ((count = read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (samples.Count + (long)count > maxSamples) throw TooLong(maxSamples, channels, rate);
+            for (var i = 0; i < count; i++) samples.Add(ToShort(buffer[i]));
+        }
+
+        return [.. samples];
+    }
+
+    /// <summary>The most samples reserved before any are read (2 MB of shorts); more grows as they arrive.</summary>
+    internal const int InitialCapacity = 1 << 20;
+
+    // The limit in minutes of this file's own rate and channels (whole minutes, rounded down).
+    private static InvalidDataException TooLong(long maxSamples, int channels, int rate) =>
+        new($"the sound is too long (more than {maxSamples / channels / rate / 60} minutes)");
 
     private static short ToShort(float value) => (short)Math.Clamp(value * 32767f, -32768f, 32767f);
 }

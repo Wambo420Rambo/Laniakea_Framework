@@ -513,7 +513,8 @@ public sealed class BridgeTests : IDisposable
     [Fact]
     public void The_bridge_speaks_a_range_of_formats()
     {
-        Assert.Equal(3, Wire.Protocol);
+        Assert.Equal(4, Wire.Protocol); // 4: the menu sends heartbeats too (audit C2)
+        Assert.Equal(3, Wire.MinProtocol); // a protocol-3 game or menu still connects
         Assert.True(Wire.MinProtocol <= Wire.Protocol);
         Assert.True(Wire.TryVersion("3", out var current));
         Assert.True(Wire.Supports(current));
@@ -524,9 +525,10 @@ public sealed class BridgeTests : IDisposable
 
     [Theory]
     [InlineData(3, 3, 3)]     // a game from before negotiation: one version
-    [InlineData(3, 9, 3)]     // a newer game that still speaks this one
+    [InlineData(3, 9, 4)]     // a newer game that still speaks this one
     [InlineData(1, 3, 3)]
-    [InlineData(4, 9, -1)]    // only newer formats
+    [InlineData(4, 9, 4)]     // a newer game whose oldest format is this side's newest
+    [InlineData(5, 9, -1)]    // only newer formats
     [InlineData(1, 2, -1)]    // only older formats
     [InlineData(5, 3, -1)]    // an empty range
     public void Both_sides_agree_on_the_highest_shared_format(int min, int max, int agreed)
@@ -535,7 +537,7 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
-    public void A_newer_game_that_still_speaks_this_format_is_answered_in_it()
+    public async Task A_newer_game_that_still_speaks_this_format_is_answered_in_it()
     {
         var (_, frame, bridge) = Menu();
         using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
@@ -545,8 +547,28 @@ public sealed class BridgeTests : IDisposable
         writer.WriteLine(Wire.Line(Wire.Hello, (Wire.Protocol + 5).ToString(), Environment.ProcessId.ToString(), Wire.MinProtocol.ToString()));
         var first = reader.ReadLineAsync(TestContext.Current.CancellationToken).AsTask();
         Until(() => first.IsCompleted, frame);
-        Assert.Equal(new[] { Wire.Hello, Wire.Protocol.ToString() }, Wire.Split(first.Result!));
+        Assert.Equal(new[] { Wire.Hello, Wire.Protocol.ToString() }, Wire.Split((await first)!));
         Assert.False(bridge.VersionMismatch);
+    }
+
+    // A closing menu still holds the pipe name for a moment: the new menu tries again and takes it over.
+    [Fact]
+    public void A_bridge_takes_over_a_name_that_is_freed_shortly_after()
+    {
+        var holder = new NamedPipeServerStream(Wire.PipeName(_name), PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.FirstPipeInstance);
+        var (_, frame, bridge) = Menu();
+        Thread.Sleep(1500); // the bridge has failed to open at least once
+        holder.Dispose();
+        var link = Link();
+        var deadline = Environment.TickCount64 + 8000;
+        while (!(link.Connected && bridge.Connected))
+        {
+            Frame(frame);
+            link.Poll();
+            Assert.True(Environment.TickCount64 < deadline, "The bridge did not take over the freed name.");
+            Thread.Sleep(10);
+        }
     }
 
     [Theory]
@@ -667,6 +689,95 @@ public sealed class BridgeTests : IDisposable
             bridge.HandshakeTimeout = handshake;
             bridge.ReadTimeout = read;
         }
+    }
+
+    // Audit C1: the refusal is written with a time limit, so a client that never reads it can't hold the listener.
+    [Fact]
+    public void A_refused_client_that_never_reads_does_not_block_the_next_game()
+    {
+        var (_, frame, bridge) = Menu();
+        using var refused = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+        refused.Connect(5000);
+        var writer = new StreamWriter(refused, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        writer.WriteLine("not a hello"); // refused; this client never reads the answer
+
+        using var next = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut);
+        var started = Environment.TickCount64;
+        next.Connect(5000);
+        Assert.InRange(Environment.TickCount64 - started, 0, 2500);
+    }
+
+    // Audit C2: an idle menu sends "beat" to a game that speaks protocol 4, never to a protocol-3 game.
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(3, false)]
+    public void An_idle_menu_beats_only_for_a_game_that_expects_it(int protocol, bool beats)
+    {
+        var (_, frame, bridge) = Menu();
+        bridge.BeatInterval = TimeSpan.FromMilliseconds(100);
+        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
+        pipe.Connect(5000);
+        var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        var reader = new StreamReader(pipe, new UTF8Encoding(false));
+        writer.WriteLine(Wire.Line(Wire.Hello, protocol.ToString(), Environment.ProcessId.ToString(), "3"));
+        var lines = new List<string>();
+        var reading = Task.Run(() =>
+        {
+            while (reader.ReadLine() is { } line) lock (lines) lines.Add(line);
+        }, TestContext.Current.CancellationToken);
+        Until(() => { lock (lines) return lines.Contains(Wire.Ready); }, frame);
+        var until = Environment.TickCount64 + 1000;
+        while (Environment.TickCount64 < until)
+        {
+            Frame(frame);
+            writer.WriteLine(Wire.Beat); // the game's own beat keeps it connected
+            Thread.Sleep(20);
+        }
+
+        lock (lines) Assert.Equal(beats, lines.Contains(Wire.Beat));
+        lock (lines) Assert.Equal(Wire.Line(Wire.Hello, protocol.ToString()), lines[0]);
+    }
+
+    // Fresh review, finding 3 (replaces review V7): "beat" comes from the send thread. A menu that
+    // draws no frames for a while (device recovery, a minimized attached host) keeps beating, so the
+    // game keeps its settings instead of dropping the menu and falling back to the defaults.
+    [Fact]
+    public void A_menu_that_stops_drawing_keeps_beating()
+    {
+        var (_, frame, bridge) = Menu();
+        bridge.BeatInterval = TimeSpan.FromMilliseconds(100);
+        using var pipe = new NamedPipeClientStream(".", Wire.PipeName(_name), PipeDirection.InOut, PipeOptions.Asynchronous);
+        pipe.Connect(5000);
+        var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        var reader = new StreamReader(pipe, new UTF8Encoding(false));
+        writer.WriteLine(Wire.Line(Wire.Hello, Wire.Protocol.ToString(), Environment.ProcessId.ToString(), "3"));
+        var lines = new List<string>();
+        var reading = Task.Run(() =>
+        {
+            while (reader.ReadLine() is { } line) lock (lines) lines.Add(line);
+        }, TestContext.Current.CancellationToken);
+        Until(() => { lock (lines) return lines.Contains(Wire.Ready); }, frame);
+
+        var until = Environment.TickCount64 + 600;
+        while (Environment.TickCount64 < until)
+        {
+            Frame(frame);
+            writer.WriteLine(Wire.Beat);
+            Thread.Sleep(20);
+        }
+
+        int drawing;
+        lock (lines) drawing = lines.Count(line => line == Wire.Beat);
+        Assert.True(drawing > 0); // beats while frames run
+
+        until = Environment.TickCount64 + 1000; // ten intervals with no frame at all
+        while (Environment.TickCount64 < until)
+        {
+            writer.WriteLine(Wire.Beat);
+            Thread.Sleep(20);
+        }
+
+        lock (lines) Assert.True(lines.Count(line => line == Wire.Beat) - drawing >= 3); // ten intervals, no frame: still beating
     }
 
     [Fact]

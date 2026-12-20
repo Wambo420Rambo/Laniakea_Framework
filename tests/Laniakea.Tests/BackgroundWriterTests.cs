@@ -121,7 +121,7 @@ public sealed class BackgroundWriterTests : IDisposable
     }
 
     [Fact]
-    public void A_flush_is_not_held_up_by_writes_queued_after_it()
+    public async Task A_flush_is_not_held_up_by_writes_queued_after_it()
     {
         using var firstStarted = new ManualResetEventSlim();
         using var releaseFirst = new ManualResetEventSlim();
@@ -133,13 +133,13 @@ public sealed class BackgroundWriterTests : IDisposable
         });
 
         writer.Queue("first", "1");
-        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5)));
-        var flush = Task.Run(() => writer.Flush(TimeSpan.FromSeconds(5)));
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        var flush = Task.Run(() => writer.Flush(TimeSpan.FromSeconds(5)), TestContext.Current.CancellationToken);
         Assert.True(SpinWait.SpinUntil(() => writer.WaitingFlushes == 1, TimeSpan.FromSeconds(5)));
         writer.Queue("later", "2"); // a write that keeps the disk busy after the flush started
         releaseFirst.Set();
 
-        Assert.True(flush.Wait(TimeSpan.FromSeconds(6)) && flush.Result);
+        Assert.True(await flush.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken));
         releaseLater.Set();
     }
 }

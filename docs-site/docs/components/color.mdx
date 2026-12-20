@@ -51,9 +51,11 @@ Click a swatch and pick a colour, or type a hex code. The box shows the
 ## Behaviour
 
 - The hex box reads `#RGB`, `#RRGGBB` and `#RRGGBBAA`; the `#` is optional
-  and spaces are ignored. The swatch updates while typing.
+  and spaces around the code are ignored. The swatch updates while typing. A
+  code without opacity keeps the current one.
 - The picker has **Copy** and **Paste** for hex codes (`#7C6BFF`, or
-  `#7C6BFF80` with opacity).
+  `#7C6BFF80` with opacity). Paste keeps the current opacity for a code
+  without one, as typing does.
 - Every channel is clamped to 0–1; a NaN becomes 0.
 - `Theme.Rgb(0xFF5C6C)` builds a `Vector4` from a hex number in code.
 - A `Vector4` is four floats: copy it into a local before use on another

@@ -26,6 +26,8 @@
     <!-- The fake menu speaks the same wire format, from the same source. -->
     <Compile Include="..\..\src\Laniakea.Bridge\Wire.cs" Link="Wire\Wire.cs" />
     <Compile Include="..\..\src\Laniakea.Bridge\LineFramer.cs" Link="Wire\LineFramer.cs" />
+    <!-- The value text, to check its numbers on this runtime. -->
+    <Compile Include="..\..\src\Laniakea.Bridge\Values*.cs" Link="Values\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\WireVectors.cs" Link="Wire\WireVectors.cs" />
     <Compile Include="..\Shared\FakeMenu.cs" Link="Wire\FakeMenu.cs" />
     <Compile Include="..\Shared\TestMenuPipe.cs" Link="Wire\TestMenuPipe.cs" />

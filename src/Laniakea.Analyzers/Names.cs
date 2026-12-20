@@ -62,7 +62,9 @@ internal static class Names
     public static (DiagnosticDescriptor Rule, object[] Arguments)? TitleFrom(AttributeData listOf, string name)
     {
         if (listOf.ConstructorArguments.FirstOrDefault().Value is not INamedTypeSymbol item) return null;
-        var found = PublicInstance(item, name).Any(member => TypeOf(member)?.SpecialType == SpecialType.System_String);
+        // The title is read for every item: a write-only property fails on the first one.
+        var found = PublicInstance(item, name).Any(member => TypeOf(member)?.SpecialType == SpecialType.System_String &&
+            member is IFieldSymbol or IPropertySymbol { GetMethod: not null });
         return found ? null : (Rules.TitleFrom, [name, item.Name]);
     }
 

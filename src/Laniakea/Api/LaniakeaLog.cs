@@ -61,7 +61,12 @@ public sealed partial class LaniakeaLog
         _append = append ?? Append;
     }
 
-    /// <summary>Runs on the thread that writes the line. The final settings-save failure during shutdown is logged without calling subscribers.</summary>
+    /// <summary>
+    /// Runs on the thread that writes the line: often the menu thread, but the bridge writes
+    /// from its pipe threads and a <c>Set</c> from yours, so a handler that touches the UI
+    /// must hand the work over itself. The final settings-save failure during shutdown is
+    /// logged without calling subscribers.
+    /// </summary>
     public event Action<LogEntry>? Written;
 
     /// <summary>Writes an information line.</summary>

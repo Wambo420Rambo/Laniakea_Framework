@@ -18,7 +18,8 @@ internal sealed partial class MenuRuntime
         Add(_options.PanicKey, "Panic");
         foreach (var row in _hotkeyRows) Add(row.Hotkey!.Key, row.Member!.Name);
         foreach (var row in _bindRows)
-            if (row.Member!.Get() is Bind bind && bind.Mode is BindMode.Hold or BindMode.Toggle) Add(bind.Key, row.Member.Name);
+            if (row.Member!.Get() is Bind bind && bind.Mode is BindMode.Hold or BindMode.Toggle && !Context.IsReserved(bind.Key))
+                Add(bind.Key, row.Member.Name);
         if (_pages is not null)
             foreach (var (name, key) in _pages.Configs.Hotkeys) Add(key, name);
 

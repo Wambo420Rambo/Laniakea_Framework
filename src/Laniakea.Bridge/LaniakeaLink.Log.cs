@@ -89,8 +89,9 @@ public sealed partial class LaniakeaLink
         Say($"{call}(\"{name}\"): the menu has no setting with that name, so the fallback is used.{Names.Hint(name, _values.Keys.ToArray())}");
     }
 
-    private void CannotConvert(string call, string name, string type, string text) =>
-        Warn($"convert:{type}:{name}", $"{call}(\"{name}\"): the menu's value \"{LineFramer.Preview(text)}\" doesn't convert to {type}, so the fallback is used.");
+    private void CannotConvert(string call, string name, string type, string text, string? reason = null) =>
+        Warn($"convert:{type}:{name}", $"{call}(\"{name}\"): the menu's value \"{LineFramer.Preview(text)}\" doesn't convert to {type}, so the fallback is used." +
+            (reason is null ? "" : $" ({reason}; under IL2CPP the game may not contain this list type: use an array or a type the game itself uses.)"));
 
     private void Unhandled(string button)
     {

@@ -35,8 +35,9 @@ internal sealed partial class ListControl<T> : Control<List<T>>, IListItemSource
     public ListControl(string? titleFrom, int max)
     {
         if (titleFrom is not null && Model.Shapes.Find(typeof(T), titleFrom,
-                m => m.Kind != Model.MemberKind.Method && m.IsPublic && !m.IsStatic && m.ValueType == typeof(string)) is null)
-            throw new NotSupportedException($"TitleFrom = \"{titleFrom}\", but {typeof(T).Name} has no public string member called {titleFrom}");
+                m => m.Kind != Model.MemberKind.Method && m.IsPublic && !m.IsStatic && m.ValueType == typeof(string) &&
+                     (m.Kind == Model.MemberKind.Field || m.CanRead)) is null) // a title has to be read: a write-only property fails on the first item
+            throw new NotSupportedException($"TitleFrom = \"{titleFrom}\", but {typeof(T).Name} has no public string member called {titleFrom} that can be read");
         _titleFrom = titleFrom;
         _max = max;
         _dragTarget = DragTarget;

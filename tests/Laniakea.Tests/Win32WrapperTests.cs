@@ -120,6 +120,7 @@ public sealed class Win32WrapperTests
     }
 
     [Fact]
+    [Trait(TestCategories.Name, TestCategories.Desktop)]
     public void The_clipboard_round_trips_unicode_text()
     {
         TestCategories.RequireDesktop();
@@ -127,10 +128,10 @@ public sealed class Win32WrapperTests
         try
         {
             const string Text = "Laniakea é中\U0001F600 tab\tline\nend";
-            Clipboard.SetText(Text);
-            Assert.Equal(Text, Clipboard.GetText());
-            Clipboard.SetText("");
-            Assert.Equal("", Clipboard.GetText());
+            Assert.True(Clipboard.TrySetText(Text), "Writing the Windows clipboard failed.");
+            Assert.True(DesktopProbe.WaitFor(() => Clipboard.GetText() == Text), "Reading the Unicode clipboard text failed.");
+            Assert.True(Clipboard.TrySetText(""), "Clearing the Windows clipboard failed.");
+            Assert.True(DesktopProbe.WaitFor(() => Clipboard.GetText() == ""), "Reading the cleared clipboard failed.");
         }
         finally
         {

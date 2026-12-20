@@ -33,7 +33,7 @@ internal static class ThemeEditor
 
     private static void Draw(Ui ui, MenuPages pages)
     {
-        var theme = pages.EditedTheme ?? pages.Picked;
+        var theme = Start(pages);
         ui.Text("Changes show at once. Save keeps them as a theme file you can pick and share.", TextStyle.Caption, ui.Theme.Ink3);
         ui.Spacer(4f);
         var half = (Labels.Length + 1) / 2;
@@ -67,7 +67,12 @@ internal static class ThemeEditor
         }
 
         ui.Same();
-        if (ui.Button("Undo changes")) pages.EditedTheme = null;
+        if (ui.Button("Undo changes") && pages.EditedTheme is not null)
+        {
+            Undo(pages);
+            ui.MarkChanged(); // the accent is a saved setting
+        }
+
         ui.Same();
         if (ui.Button("Close")) pages.CloseEditor?.Invoke();
     }
@@ -78,12 +83,46 @@ internal static class ThemeEditor
         {
             var property = ThemeTokens.Colours[i];
             var colour = (Vector4)property.GetValue(theme)!;
-            if (ui.Color(Labels[i], ref colour))
-            {
-                theme = ThemeTokens.With(theme, property, colour);
-                pages.EditedTheme = theme;
-            }
+            if (ui.Color(Labels[i], ref colour)) theme = Edit(pages, theme, property, colour);
         }
+    }
+
+    /// <summary>The theme the editor shows: the edits so far, else the picked theme with the page's accent (what the menu draws).</summary>
+    internal static Theme Start(MenuPages pages)
+    {
+        if (pages.EditedTheme is { } edited) return edited;
+        var picked = pages.Picked;
+        var accent = pages.Accent with { W = 1f };
+        return accent == picked.Accent with { W = 1f } ? picked : ThemeLook.WithAccent(picked, accent);
+    }
+
+    /// <summary>
+    /// One colour changed in the editor. The accent brings its tints and becomes the Theme
+    /// page's accent too, which the menu puts on top of the edited theme.
+    /// </summary>
+    internal static Theme Edit(MenuPages pages, Theme theme, System.Reflection.PropertyInfo property, Vector4 colour)
+    {
+        if (pages.EditedTheme is null) pages.AccentBeforeEdit = pages.Accent; // the first change since the last save or undo
+        if (property.Name == nameof(Theme.Accent))
+        {
+            theme = ThemeLook.WithAccent(theme, colour with { W = 1f });
+            pages.Accent = theme.Accent;
+        }
+        else
+        {
+            theme = ThemeTokens.With(theme, property, colour);
+        }
+
+        pages.EditedTheme = theme;
+        return theme;
+    }
+
+    /// <summary>Throws the edits away: the colours and the accent the first change replaced.</summary>
+    internal static void Undo(MenuPages pages)
+    {
+        if (pages.EditedTheme is null) return;
+        pages.Accent = pages.AccentBeforeEdit;
+        pages.EditedTheme = null;
     }
 
     private static string FreeName(MenuPages pages, string start)

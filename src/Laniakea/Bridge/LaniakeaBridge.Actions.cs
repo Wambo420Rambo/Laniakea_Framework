@@ -6,6 +6,13 @@ namespace Laniakea;
 // Menu-thread routing for actions explicitly destined for the game.
 public sealed partial class LaniakeaBridge
 {
+    /// <summary>How often an idle menu says "beat" to a game of protocol 4 or newer (the test seam).</summary>
+    internal TimeSpan BeatInterval
+    {
+        get => _server.BeatInterval;
+        set => _server.BeatInterval = value;
+    }
+
     internal bool Pressed(string name)
     {
         if (_session is not { } session || !_server.IsCurrent(session)) return false;
