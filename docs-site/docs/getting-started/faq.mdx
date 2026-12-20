@@ -185,6 +185,9 @@ For this example, follow the [BepInEx 5 / Unity Mono tutorial](./bepinex.mdx).
 - The plugin calls `link.Poll()` every frame.
 - Menu and game run as the same Windows user.
 - `link.LogTraffic = true` and `link.Log` show what crosses the pipe.
+- Only one menu can hold a bridge name. **Since 1.6.0** a name still held by a
+  menu that is just closing is tried again five times, a second apart, before
+  the menu reports that the bridge couldn't open.
 
 ### Can I translate the menu?
 

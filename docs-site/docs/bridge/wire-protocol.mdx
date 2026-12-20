@@ -94,6 +94,12 @@ JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`. In 1.4.0, the game-side
 writer used `null` and the game-side reader did not decode the menu's quoted
 values as floats. Use finite collection values with 1.4.0 game clients.
 
+**Since 1.6.0:** On the game side, `[JsonIgnore]` counts as it does in
+System.Text.Json: without a condition (or `Always`) the member is left out,
+`WhenWritingNull` and `WhenWritingDefault` leave out only a `null` or default
+value, and `Never` keeps it. A `[JsonPropertyName]` that repeats another
+member's name no longer writes the key twice.
+
 Numbers are read with the invariant culture and allow thousands separators:
 `1,000.5` reads as `1000.5`, and `1,5` as `15`, not `1.5`. That is deliberate and
 tested (`BridgeValueParsingTests`); send numbers as the writer above does.

@@ -187,6 +187,13 @@ keep your code safe:
   with the completed frame. Read `Version` first, then `Snapshot()`. If a
   newer frame arrives between those calls, the next version check can cause
   an extra read. The current frame's pending changes appear at its end.
+- **Since 1.6.0:** `Snapshot()` never waits for your code. While the app starts
+  and loads its file, other threads get the copy taken at `Create`: the values from before the
+  start (usually the class defaults), not the loaded file. The loaded values
+  arrive with the first completed frame. Before the start, while a `Set` on another thread
+  runs your change, it returns the copy from before that change. Only when
+  there is no copy at all does it wait, at most 2 s, and then throw
+  `InvalidOperationException`.
 - `Loaded`, and the `Changed` events with `ChangeReason.Load`, run on the
   thread that calls `Start` or `Attach`, before the first frame. Blocking there
   delays `Start`, not a frame.

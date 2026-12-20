@@ -67,7 +67,7 @@ Sound.Play("sounds/hit.wav", 0.8f);       // volume × Sound.Master
 
 Files are read once and kept, up to about 64 MB of decoded sound; past that
 the sound played longest ago is dropped and read again when it plays next.
-**Unreleased:** An OGG longer than about 23 minutes (48 kHz stereo) is
+**Since 1.6.0:** An OGG longer than about 23 minutes (48 kHz stereo) is
 refused like a broken file, and decoding reserves only a little memory up front,
 whatever length the file claims.
 Sounds are silent when there is no audio device.

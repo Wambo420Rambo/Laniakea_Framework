@@ -72,8 +72,9 @@ Plus the [common properties](./index.mdx#common-properties).
 
 - More than ten listed options: pass a `string[]`. C# cannot combine `params`
   with `[CallerLineNumber]`, so there is one constructor per count from 2 to 10.
-- The `[Flags]` form is attribute-only; `ui.Dropdown` on a code page takes an
-  `int` index or a plain enum.
+- **Since 1.6.0:** `ui.Dropdown` on a code page with a `[Flags]` enum gets the
+  same multi-select list as the attribute and keeps combinations. Before
+  1.6.0 the `[Flags]` form was attribute-only.
 
 ## Errors at start-up
 

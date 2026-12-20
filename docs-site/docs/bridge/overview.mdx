@@ -272,6 +272,9 @@ link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
   `link.Log` once per name: `Set("X"): the menu refused it: …`. The menu
   warns once in `menu.Log` too.
 - The menu can turn it off: `bridge.AllowGameChanges = false`.
+- **Since 1.6.0:** A `[Keybind]` can be changed too, as `"Key:Mode"` text or a
+  `LinkBind`: `link.Set("AimKey", new LinkBind("Mouse4", LinkBindMode.Hold))`.
+  A key alone means `Hold`.
 
 ## Reference
 

@@ -60,7 +60,7 @@ rule. See [Saving](./saving.mdx#one-folder-for-everything).
 | `DataMarkerName` | `.app-data` | The per-user folder | The app manages its own marker |
 | `ShippedManifestName` | `.app-shipped` | The per-user themes folder | The app manages its own manifest |
 | `PicturePrefix` | `app` | `app-avatar.png`, `app-<member>.png` | Pictures should carry the app's name |
-| `WriteProbePrefix` | `.app-write-` | The temporary write check when the app starts (**Unreleased:** not when it is built) | A folder watcher ignores other probes |
+| `WriteProbePrefix` | `.app-write-` | The temporary write check when the app starts (**since 1.6.0:** not when it is built) | A folder watcher ignores other probes |
 | `LocalAppDataFolder` | `AppId`, else a technical name (Title, or the exe plus a hash for the neutral default title) | `%LOCALAPPDATA%\<name>` | The folder must not follow the title |
 | `DialogsEnvironmentVariable` | `APP_NO_DIALOGS` | Turns message boxes off with `=1` | CI has its own variable name |
 
