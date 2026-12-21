@@ -2397,7 +2397,13 @@ something changes. Needs a public parameterless constructor on the settings clas
 Treat it as read-only: it is shared, so writing to it changes what every
 later caller gets. Use `Set` to change settings.
 
-- `InvalidOperationException`: The settings class has no public parameterless constructor.
+It never waits for your code: while the app starts and loads its file, other
+threads get the copy from before the start; before the start, while a `Set`
+runs your change, they get the copy from before that change. Only if there is no copy
+at all (the first one failed) does it wait for that change, at most 2 s.
+
+- `InvalidOperationException`: The settings class has no public parameterless constructor,
+or there is no copy yet and a `Set` on another thread kept the settings for over 2 s.
 
 #### `public void Start()`
 
@@ -3365,8 +3371,9 @@ Closes the menu, like the X. The menu key opens it again.
 #### `public void Open(Laniakea.MenuPage page, string? tab = null)`
 
 Opens `page`, on `tab` if given (else on the tab it was left on).
+The tab is found as by `ShowPage`: its exact name first, else the one tab that differs only in capitalization.
 
-- `ArgumentException`: The page does not belong to this menu, or has no tab with that name.
+- `ArgumentException`: The page does not belong to this menu, has no tab with that name, or two tabs match it.
 - `InvalidOperationException`: Called outside the callback.
 
 #### `public Laniakea.MenuPage Page { get; }`
