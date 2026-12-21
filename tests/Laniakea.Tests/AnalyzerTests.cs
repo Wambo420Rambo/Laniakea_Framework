@@ -164,6 +164,19 @@ public class AnalyzerTests
         Assert.Empty(found);
     }
 
+    // Audit N35: a write-only TitleFrom is reported at build time, as the menu refuses it at start.
+    [Fact]
+    public async Task A_write_only_TitleFrom_is_reported()
+    {
+        var found = await Ids("""
+            public class S
+            {
+                [ListOf(typeof(Point), TitleFrom = nameof(Point.Label))] public List<Point> Points = [];
+            }
+            public class Point { public string Label { set { } } }
+            """);
+        Assert.Single(found, d => d.StartsWith("LUI005:"));
+    }
     [Fact]
     public async Task Wrong_names_are_reported_with_the_same_words_as_at_start_up()
     {

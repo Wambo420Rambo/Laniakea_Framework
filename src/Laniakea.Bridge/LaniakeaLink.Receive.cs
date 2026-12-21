@@ -9,6 +9,7 @@ public sealed partial class LaniakeaLink
     private bool Receive(List<string> fields, ref StartupPhase phase, Session session)
     {
         var message = fields.At(0);
+        if (message == Wire.Beat) return true; // a protocol-4 menu is alive; nothing else to do
         // Initial settings and menu visibility may arrive before ready; actions may not.
         if ((phase == StartupPhase.Hello && message != Wire.Hello && message != Wire.Error) ||
             (message == Wire.Hello && phase != StartupPhase.Hello) ||
@@ -35,6 +36,7 @@ public sealed partial class LaniakeaLink
                 }
 
                 // "ready" is what turns the features on.
+                session.MenuVersion = menuVersion;
                 phase = StartupPhase.Settings;
                 _problem = null;
                 break;

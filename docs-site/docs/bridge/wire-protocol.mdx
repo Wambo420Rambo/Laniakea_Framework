@@ -8,7 +8,7 @@ description: The lines the menu and the game send on the bridge's named pipe, a 
 You never write these lines yourself; `LaniakeaLink` and `LaniakeaBridge` do. They
 are documented so you can read a log or build a client in another language.
 
-<p className="ref-header">Internal wire identifier <code>3</code> · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
+<p className="ref-header">Internal wire identifier <code>4</code> (oldest still spoken: <code>3</code>) · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
 
 ## Example: turn on Log test
 
@@ -34,8 +34,9 @@ inside its `Changed` callback. You don't write the wire lines yourself.
   itself (`\\`).
 - The plugin sends the newest and oldest wire format it speaks and its process
   ID; the menu checks the ID and answers with the highest format both speak.
-  This build speaks only format `3`, so today both ends must be on `3`; the
-  range lets a later release keep talking to this one. A plugin from before
+  This build speaks formats `3` and `4`. Format `4` adds the menu's `beat`: a
+  game that agreed on `4` drops a menu it hasn't heard from for 15 s. Between a
+  `3` side and a `4` side both use `3`: no menu beats and no such timeout. A plugin from before
   the range sends no oldest format, which counts as its one format. The
   identifier is internal, not a package version or a settings option. On a mismatch, reinstall both parts from the same mod
   release. Check the connection at runtime with the exact two files you package;
@@ -62,6 +63,7 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 | → menu | `put <name> <value>` | `link.Set`: the game asks for a change. Actual value changes are reflected with `set`; explicit refusals use `no`. There is no per-request acknowledgement. |
 | → game | `no <name> <reason>` | The menu refused a `put`. Written to `link.Log`. |
 | → menu | `beat` | The game is alive; sent when nothing else was sent for `link.Heartbeat` (1 s by default, 50 ms to 5 s). |
+| → game | `beat` | Format 4: the menu's connection is alive; sent by its send thread when nothing else was sent for 5 s, also while the menu draws no frames (device recovery, a minimized attached host), so the game keeps its settings. A game on format 4 drops a menu silent for 15 s: its process or pipe is gone or stuck. |
 
 ## Values
 
@@ -81,8 +83,10 @@ supported value type in both directions; `Wire.cs`, `Names.cs` and
 | `Vector2` / `Vector3` / `Vector4` | Components joined by commas, each round-trip (`R`) | `1,0.5,0,1` |
 | Colour (`[Color]`) | A `Vector4`: red, green, blue, alpha, each 0–1 | `0.85,0.15,0.15,1` |
 | `Bind` (`[Keybind]`) | `Key:Mode`; mode is `Hold`, `Toggle`, `Always` or `Off`. Read with `LinkBind.TryParse` | `Mouse4:Hold` |
-| List or array | JSON. Strings and enum names are quoted; numbers use invariant culture. | `["a","b"]`, `[1,2,3]` |
-| An object inside a list | A JSON object of its public fields and properties | `[{"Name":"A","Fov":30}]` |
+| List, array or set (`HashSet<T>`, `ISet<T>`) | JSON. Strings and enum names are quoted; numbers use invariant culture. | `["a","b"]`, `[1,2,3]` |
+| `byte[]` | A JSON array of numbers (the game also reads Base64 from an older menu) | `[1,2,3]` |
+| An object inside a list | A JSON object of its public fields and properties, named by `[JsonPropertyName]` where set | `[{"Name":"A","fov_value":30}]` |
+| A dictionary inside a list item | A JSON object, keys as text | `[{"Counts":{"kills":7}}]` |
 | `null` | An empty field | `set Target ` |
 
 **Since 1.5.0:** Both sides encode non-finite floats inside collections as
@@ -90,10 +94,21 @@ JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`. In 1.4.0, the game-side
 writer used `null` and the game-side reader did not decode the menu's quoted
 values as floats. Use finite collection values with 1.4.0 game clients.
 
+**Since 1.6.0:** On the game side, `[JsonIgnore]` counts as it does in
+System.Text.Json: without a condition (or `Always`) the member is left out,
+`WhenWritingNull` and `WhenWritingDefault` leave out only a `null` or default
+value, and `Never` keeps it. A `[JsonPropertyName]` that repeats another
+member's name no longer writes the key twice.
+
+Numbers are read with the invariant culture and allow thousands separators:
+`1,000.5` reads as `1000.5`, and `1,5` as `15`, not `1.5`. That is deliberate and
+tested (`BridgeValueParsingTests`); send numbers as the writer above does.
+
 A value the other side can't read as the setting's type is refused (`put`) or
-ignored and the fallback kept (`Get`). On the game side, objects nested deeper
-than 8 levels are written as `null`; nesting deeper than 64 levels is not read
-on either side.
+ignored and the fallback kept (`Get`). Nesting deeper than 64 levels is not
+read on either side, so the game side writes a list, map or object below that
+depth as `null`, and an object that contains itself as `null` where it repeats.
+Before 1.6.0 the game side wrote `null` below 8 levels.
 
 ## A session
 
@@ -101,8 +116,8 @@ on either side.
 sequenceDiagram
     participant G as Game (LaniakeaLink)
     participant M as Menu (LaniakeaBridge)
-    G->>M: hello 3 4812 3
-    M->>G: hello 3
+    G->>M: hello 4 4812 3
+    M->>G: hello 4
     M->>G: set Immortal false
     M->>G: set Speed 1
     M->>G: ready
@@ -129,6 +144,9 @@ sequenceDiagram
 | What | Value |
 |---|---|
 | Heartbeat from the game | after 1 s without another line (`link.Heartbeat`, 50 ms to 5 s) |
+| Heartbeat from the menu (format 4) | after 5 s without another line |
+| Game drops a format-4 menu it hasn't heard from for | 15 s |
+| A refused client must take its `error` line within | 1 s, then the pipe closes |
 | Handshake must finish within | 10 s |
 | Menu drops a game it hasn't heard from for | 15 s |
 | Menu closes when the game left and didn't return within | 3 s (`LaniakeaBridge.GracePeriod`, if `CloseWhenGameExits`) |

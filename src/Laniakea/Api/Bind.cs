@@ -62,8 +62,8 @@ public sealed class Bind
     public bool IsActive => Mode switch
     {
         BindMode.Always => true,
-        BindMode.Hold => !Paused && Owner?.KeysAllowed != false && Key != Key.None && (Owner is { } owner ? owner.IsKeyDown(Key) : Keys.IsDown(Key)),
-        BindMode.Toggle => _toggled && !Paused,
+        BindMode.Hold => !Paused && Owner?.KeysAllowed != false && Usable && (Owner is { } owner ? owner.IsKeyDown(Key) : Keys.IsDown(Key)),
+        BindMode.Toggle => _toggled && !Paused && Usable,
         _ => false,
     };
 
@@ -72,11 +72,14 @@ public sealed class Bind
 
     private bool Paused => Owner?.BindsPaused == true;
 
+    // No key, or the menu or panic key (which a file or config code can still bring), does nothing.
+    private bool Usable => Key != Key.None && Owner?.IsReserved(Key) != true;
+
     /// <summary>Called by the menu once per frame with the key's state.</summary>
     internal void Tick(bool down)
     {
-        if (Mode == BindMode.Toggle && down && !_wasDown && !Paused) _toggled = !_toggled;
-        if (Mode != BindMode.Toggle) _toggled = false;
+        if (Mode == BindMode.Toggle && down && !_wasDown && !Paused && Usable) _toggled = !_toggled;
+        if (Mode != BindMode.Toggle || !Usable) _toggled = false;
         _wasDown = down;
     }
 

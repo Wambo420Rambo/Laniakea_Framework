@@ -106,16 +106,23 @@ public sealed partial class LaniakeaLink
             // over LineFramer.MaxLineBytes throws and the connection is dropped.
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(talking.Token);
             startup.CancelAfter(StartupTimeoutMilliseconds);
+            // A menu of protocol 4 or newer beats while quiet: silence past MenuTimeout means it hangs.
+            using var quiet = CancellationTokenSource.CreateLinkedTokenSource(talking.Token);
             var phase = StartupPhase.Hello;
             while (!_stop.IsCancellationRequested)
             {
                 int read;
                 try
                 {
-                    // Always a cancellable read: Dispose cancels it even where closing the
-                    // handle doesn't end a blocked synchronous read (some Mono builds).
-                    read = pipe.ReadAsync(buffer, 0, buffer.Length, phase == StartupPhase.Ready ? token : startup.Token)
-                        .GetAwaiter().GetResult();
+                    var watched = phase == StartupPhase.Ready && session.MenuVersion >= 4;
+                    if (watched) quiet.CancelAfter(MenuTimeout);
+                    read = Read(pipe, buffer, phase != StartupPhase.Ready ? startup.Token : watched ? quiet.Token : token);
+                }
+                catch (OperationCanceledException) when (quiet.IsCancellationRequested && !talking.IsCancellationRequested)
+                {
+                    _problem = "The menu stopped answering. Reconnecting.";
+                    Warn("menu-silent", _problem);
+                    return;
                 }
                 catch (OperationCanceledException) when (startup.IsCancellationRequested && !talking.IsCancellationRequested)
                 {
@@ -140,36 +147,6 @@ public sealed partial class LaniakeaLink
             sender.Join(RetryMilliseconds);
             // No producer can enqueue after Lose cleared the ready session under _gate.
             if (!sender.IsAlive) session.Outgoing.Dispose();
-        }
-    }
-
-    private void Send(StreamWriter writer, Session session, CancellationToken token)
-    {
-        try
-        {
-            // Waits at most one heartbeat for outgoing lines; when nothing was sent for
-            // that long, says "beat" itself. Independent of Poll: a paused game loop
-            // (loading screen, minimized) must not look like a stalled client.
-            var lastBeat = Environment.TickCount;
-            while (!token.IsCancellationRequested)
-            {
-                var interval = (int)Heartbeat.TotalMilliseconds; // clamped to 50 ms..5 s
-                if (session.Outgoing.TryTake(out var line, interval, token))
-                {
-                    writer.WriteLine(line);
-                    Traffic("→", line);
-                    lastBeat = Environment.TickCount;
-                }
-                else if (ReferenceEquals(_readySession, session) && Environment.TickCount - lastBeat >= interval)
-                {
-                    writer.WriteLine(Wire.Line(Wire.Beat));
-                    lastBeat = Environment.TickCount;
-                }
-            }
-        }
-        catch (Exception)
-        {
-            // Cancelled, or the pipe broke: the reader notices too.
         }
     }
 }

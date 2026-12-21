@@ -49,8 +49,13 @@ internal static class ThemeJson
     {
         if (!SizesArePositive(parent, json, text, problems, "")) return null;
         var theme = parent;
-        if (json["Accent"] is { } accentJson && Colour(accentJson, out var accent))
-            theme = ThemeLook.WithAccent(theme, accent); // the accent's tints follow unless set too
+        // Names are read in any case, so "accent" is the accent too. Its tints follow unless set too;
+        // two spellings of it are a mistake: the last one wins, as it does for the colour itself.
+        var accents = json.Where(p => p.Key.Equals(nameof(Theme.Accent), StringComparison.OrdinalIgnoreCase)).ToList();
+        if (accents.Count > 1)
+            problems.Add($"line {Line(text, accents[^1].Key)}: \"{nameof(Theme.Accent)}\" is set more than once, so the last one is used");
+        if (accents.Count > 0 && accents[^1].Value is { } accentJson && Colour(accentJson, out var accent))
+            theme = ThemeLook.WithAccent(theme, accent);
         return Fill(theme, json, text, problems, "");
     }
 

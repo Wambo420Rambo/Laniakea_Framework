@@ -29,6 +29,17 @@ internal sealed partial class MenuRuntime
         }
     }
 
+    /// <summary>
+    /// The queued work alone, for a loop that can't start a frame (its device is being
+    /// rebuilt). The bridge handshake is queued work: without this it would time out.
+    /// </summary>
+    internal void RunQueuedWork()
+    {
+        if (_shutdown || Error is not null) return;
+        Context.MakeCurrent();
+        RunPosted();
+    }
+
     private static void Guard(Action? handler, string where)
     {
         if (handler is null) return;

@@ -7,11 +7,22 @@ import {CustomControlsDemo} from '@site/src/components/demos';
 
 # Writing a custom component
 
-When none of the [built-in components](../components/index.mdx) fits, write
-your own. A custom component is two small classes: an **attribute** you put on
-a member, and a **control** that draws the value and edits it. Laniakea UI does the
-rest exactly as for its own controls: the row, the label, saving, undo,
-search, configs and the bridge.
+When none of the [built-in components](../components/index.mdx) fits, you can
+write your own. You need **two small classes** and nothing else. Laniakea UI
+then handles the row, the label, saving, undo, search, configs and the bridge
+for you, exactly as for its own controls.
+
+## In three steps
+
+1. **Write the control.** A class that derives from `Control<T>`, where `T` is
+   the type of your setting (`int`, `float`, …). In `Draw` you draw the value
+   and change it when the user clicks.
+2. **Write the attribute.** One line that you can copy as it is. Only the two
+   names change.
+3. **Use it.** Put the attribute on a field of your settings class, like
+   `[Toggle]` or `[Slider]`.
+
+That is all. The rest of this page shows the code and explains each part.
 
 ## Live demo
 
@@ -33,42 +44,81 @@ right shows what your settings object holds.
 
 ## The two pieces
 
+Here is a complete custom component: a number that counts up by one each time
+you click it, up to 99. Put it in its own file, for example `Stepper.cs`.
+
 ```csharp title="Stepper.cs"
 using System;
-using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;   // for [CallerLineNumber] and [CallerFilePath]
 using Laniakea;
 using Laniakea.Rendering;
 
-// 1. The attribute: one line. The caller-info parameters keep rows in source order.
-public sealed class StepperAttribute([CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
-    : ControlAttribute<StepperControl>(line, file);
-
-// 2. The control: made fresh for each row that uses the attribute.
+// Step 1: the control. It draws the value and changes it.
+// "int" is the type of the setting it works on.
 public sealed class StepperControl : Control<int>
 {
     public override void Draw(ControlContext context, ref int value)
     {
+        // Clicked? Count up by one, at most 99.
         if (context.Clicked(context.Bounds, out _, "step")) value = Math.Min(value + 1, 99);
+
+        // Draw the number in the middle of the row.
         context.Painter.Text(TextStyle.Body, context.Bounds, value.ToString(), context.Theme.Ink, Align.Center);
     }
 
+    // Optional: keeps values from a saved file or from code inside 0..99.
     public override void Sanitize(ref int value) => value = Math.Clamp(value, 0, 99);
 }
+
+// Step 2: the attribute. Copy this line and change only the two names:
+// "StepperAttribute" becomes [Stepper], and "StepperControl" is the control above.
+public sealed class StepperAttribute([CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+    : ControlAttribute<StepperControl>(line, file);
 ```
 
-Add this field to your settings class:
+Step 3: put the attribute on a field in your settings class.
 
 ```csharp title="Inside Settings"
 [Stepper(Label = "Burst")] public int Burst = 3;
 ```
 
-`ControlAttribute<TControl>` needs a public parameterless constructor on the
-control and rejects a member whose type is not the control's `T`.
+A few rules Laniakea UI checks for you at start-up:
 
-`line` and `file` are filled in by the compiler; never pass them yourself.
-Rows are ordered by them, so an attribute that drops them puts its rows in
-the wrong place. The analyzer warns about that with `LUI006` (see
+- The field's type must match the control's `T`. `[Stepper]` on a `float`
+  is refused with a clear message.
+- The control needs a public constructor without parameters (a plain class
+  like the one above has one automatically).
+- Each row gets its own control object, so you can keep state in fields of the
+  control.
+
+## What `line` and `file` are for
+
+You will see this in every custom attribute:
+
+```csharp
+([CallerLineNumber] int line = 0, [CallerFilePath] string file = "")
+```
+
+**You never fill these in yourself.** You write `[Stepper]`, and the C#
+compiler fills them in for you, at build time:
+
+- `[CallerLineNumber]` becomes the **line number** where you wrote `[Stepper]`
+  in your settings file, for example `14`.
+- `[CallerFilePath]` becomes the **path of that file**, for example
+  `C:\MyMod\Settings.cs`.
+
+So `[Stepper(Label = "Burst")]` on line 14 really turns into
+`new StepperAttribute(line: 14, file: @"C:\MyMod\Settings.cs") { Label = "Burst" }`.
+
+**Why Laniakea UI needs them:** .NET does not promise to list the fields of a
+class in the order you wrote them. Laniakea UI sorts the rows by this file
+and line, so your menu shows the rows **in exactly the order of your source
+code**, and with a `partial` settings class each file's rows stay together.
+
+**If you leave them out**, your rows can land in the wrong place in the menu.
+The analyzer warns about that with `LUI006` (see
 [Checked when you build](../components/index.mdx#checked-when-you-build)).
+Copy the line as shown and you never have to think about it again.
 
 ## How a row calls your control
 

@@ -62,7 +62,7 @@ Start with the template (.NET 10 SDK on Windows):
 dotnet new install Laniakea.Templates
 dotnet new laniakea -n MyMod
 cd MyMod
-dotnet run
+dotnet run -c Release
 ```
 
 For an existing `net10.0-windows` menu or host project:
@@ -78,7 +78,7 @@ package to the **game plugin** project:
 dotnet add package Laniakea.Bridge
 ```
 
-See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for the current stable version pins, source builds and offline ZIP instructions. When using the Bridge, use matching versions for the menu and game plugin.
+See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for the current stable version pins and project setup. When using the Bridge, use matching versions for the menu and game plugin.
 
 ## Quick start
 
@@ -102,7 +102,7 @@ public sealed class Settings
 
 Press **Insert** to show or hide the menu. Without a target, shortcuts are global.
 For a game, set `Target` to its executable name to scope input to that window.
-The X hides the menu. The sidebar action exits the app (**Exit app** in the 1.5.1 candidate, **Unload** in 1.5.0).
+The X hides the menu. The sidebar action exits the app (**Exit app** since 1.5.1, **Unload** in 1.5.0).
 
 ## Three ways to use it
 
@@ -244,8 +244,7 @@ dotnet build Laniakea.slnx -c Release
 dotnet test --project tests/Laniakea.Tests -c Release
 ```
 
-Use the [local source-build instructions](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation#build-from-source)
-to try the packages. `.\release.ps1` is for maintainers preparing a release:
+`.\release.ps1` is for maintainers preparing a release:
 by default it creates a version commit and a local Git tag, not just packages.
 It does not push or publish them.
 

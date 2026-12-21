@@ -65,6 +65,7 @@ internal sealed class GeneratedValue<TOwner, TValue>(string name, MemberKind kin
             Setter = write && set is not null ? (target, value) => set((TOwner)target, value!) : null,
         });
         property.IsRequired = (flags & ShapeMember.Required) != 0; // C# required: System.Text.Json insists on it too
+        property.AttributeProvider = this; // JSON modifiers can use the generated member without reflection
         return property;
     }
 

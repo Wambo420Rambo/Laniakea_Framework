@@ -7,12 +7,23 @@ namespace Laniakea;
 /// mode button beside it that steps through Hold, Toggle, Always and Off.
 /// A dot on the mode button lights up while the bind is active.
 /// </summary>
-internal sealed class BindControl : Control<Bind>
+internal sealed class BindControl : Control<Bind>, Lists.IReservesKeys
 {
     private const float ModeWidth = 64f;
     private const float Gap = 6f;
 
     private readonly KeybindControl _key = new();
+    private Key _menu, _panic;
+
+    /// <summary>The menu and panic keys, which the chip never takes and a loaded bind loses.</summary>
+    public void Reserve(Key menu, Key panic) => (_menu, _panic) = (menu, panic);
+
+    /// <summary>A bind loaded with the menu or panic key (from a file, Set or a config code) gets no key.</summary>
+    public override void Sanitize(ref Bind value)
+    {
+        if (value is { Key: var key } && key != Key.None && (key == _menu || key == _panic))
+            value = new Bind(Key.None, value.Mode);
+    }
 
     /// <inheritdoc/>
     public override void Draw(ControlContext context, ref Bind value)

@@ -22,6 +22,8 @@ internal sealed partial class ChangeTracker
     private readonly HashSet<Row> _dirty = [];
     private readonly HashSet<Row> _roots;
     private bool _observed;
+    // A copy made before the menu owns the settings: handed out, but remade whole at the next refresh.
+    private bool _provisional;
 
     /// <param name="rows">The developer's rows; buttons, labels and separators have no value slot.</param>
     /// <param name="createCopy">Makes a new settings object for <see cref="Snapshot"/>, or null if the class can't.</param>
@@ -65,6 +67,9 @@ internal sealed partial class ChangeTracker
 
     public bool CanSnapshot => _createCopy is not null;
 
+    /// <summary>A copy exists, so <see cref="Snapshot"/> returns it without copying on the caller's thread.</summary>
+    public bool HasSnapshot => _snapshot is not null;
+
     /// <summary>
     /// A copy of the settings. Safe from any thread: while the menu runs, a
     /// stale copy is only remade on the render thread (<see cref="RefreshSnapshot"/>),
@@ -82,9 +87,10 @@ internal sealed partial class ChangeTracker
             _observed = true;
             if (_snapshot is null)
             {
+                // _dirty belongs to the menu thread (CollectValue, RefreshSnapshot): not cleared here.
+                // Rows left in it are harmless, since _observed makes the next refresh copy everything.
                 _snapshot = Copy();
                 _snapshotStale = false;
-                _dirty.Clear();
             }
             return _snapshot;
         }
@@ -102,15 +108,32 @@ internal sealed partial class ChangeTracker
         }
         lock (_snapshotGate)
         {
-            if (_snapshot is null || _observed)
+            if (_snapshot is null || _observed || _provisional)
                 _snapshot = Copy();
             else
                 foreach (var row in _dirty) CopyRow(row, _snapshot);
-            _observed = false;
+            _observed = _provisional = false;
             Interlocked.Exchange(ref _publishedVersion, Version);
         }
         _dirty.Clear();
         _snapshotStale = false;
+    }
+
+    /// <summary>
+    /// A first copy for <see cref="Snapshot"/> to return before any refresh (taken at Create).
+    /// It stays stale, so the next <see cref="RefreshSnapshot"/> copies everything again:
+    /// code may change the settings directly before the menu starts.
+    /// </summary>
+    public void TakeProvisionalSnapshot()
+    {
+        if (_createCopy is null) return;
+        lock (_snapshotGate)
+        {
+            if (_snapshot is not null) return;
+            _snapshot = Copy();
+            _provisional = true;
+            _snapshotStale = true;
+        }
     }
 
     private object Copy()
@@ -122,6 +145,7 @@ internal sealed partial class ChangeTracker
 
     private void CopyRow(Row row, object copy)
     {
+        if (row.Member!.TargetOrNull is null) return; // its nested object is null: the copy keeps its own
         if (_slots[row].CopyScalar(copy)) return;
         var member = row.Member!;
         var target = member.For(copy);

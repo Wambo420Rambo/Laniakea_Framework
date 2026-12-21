@@ -14,7 +14,7 @@ internal sealed partial class MenuRuntime
         if (_interaction.ResetRequested is { } row)
         {
             _interaction.ResetRequested = null;
-            if (_options.Has(MenuParts.ResetOnRightClick) && _changes.ResetRow(row))
+            if (_options.Has(MenuParts.ResetOnRightClick) && TryReset(row))
             {
                 _file.MarkChanged(Environment.TickCount64);
                 Notice(_options.Has(MenuParts.Undo)
@@ -42,6 +42,20 @@ internal sealed partial class MenuRuntime
 
         _file.MarkChanged(Environment.TickCount64);
         Notice(undone.Length == 1 ? $"Undid {undone[0].Label}" : $"Undid {undone.Length} changes", NoticeKind.Info);
+    }
+
+    // A reset that fails (a custom control's codec, say) is reported like a handler error; the menu stays open.
+    private bool TryReset(Row row)
+    {
+        try
+        {
+            return _changes.ResetRow(row);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Faults.Report($"Resetting {row.Label}", error);
+            return false;
+        }
     }
 
     private void Redo()

@@ -10,8 +10,13 @@ internal enum MemberKind { Field, Property, Method }
 /// source generator (<see cref="Generated.ShapeMember"/>) when the app was built
 /// with it, else from reflection (<see cref="ReflectedMember"/>).
 /// </summary>
-internal abstract class SettingsMember
+internal abstract class SettingsMember : ICustomAttributeProvider
 {
+    object[] ICustomAttributeProvider.GetCustomAttributes(bool inherit) => [.. Attributes];
+    object[] ICustomAttributeProvider.GetCustomAttributes(Type attributeType, bool inherit) =>
+        [.. Attributes.Where(attributeType.IsInstanceOfType)];
+    bool ICustomAttributeProvider.IsDefined(Type attributeType, bool inherit) => Attributes.Any(attributeType.IsInstanceOfType);
+
     public abstract string Name { get; }
     public abstract Type DeclaringType { get; }
     public abstract MemberKind Kind { get; }

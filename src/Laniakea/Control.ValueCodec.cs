@@ -28,7 +28,16 @@ public abstract partial class Control<T>
 
     internal sealed override bool Load(MemberBinding? member, JsonNode? json)
     {
-        if (json is null || member is null) return false;
+        if (member is null) return false;
+        if (json is null)
+        {
+            // An explicit null (a missing key never gets here): a reference or Nullable<T>
+            // value saved as null loads as null; a plain value type keeps its value.
+            if (!LoadsNull) return false;
+            member.Set<T>(default!);
+            Sanitize(member);
+            return true;
+        }
         var value = member.Get<T>();
         try
         {
@@ -96,6 +105,16 @@ public abstract partial class Control<T>
     }
 
     internal virtual void NormalizePreview(ref T value) => Sanitize(ref value);
+
+    /// <summary>
+    /// True when an explicit JSON null is a value this control loads: a <c>Nullable&lt;T&gt;</c> number,
+    /// or a control that says so (<c>[Picture]</c>, where null is "no picture"). A reference such as a
+    /// <c>string</c>, <c>Bind</c> or list keeps its value: app code relies on it not being null, and a
+    /// file or a shared config code must not be able to change that.
+    /// </summary>
+    internal virtual bool LoadsNull => Nullable.GetUnderlyingType(typeof(T)) is not null;
+
+    internal sealed override bool AcceptsNull => LoadsNull;
 
     internal sealed override void Restore(MemberBinding member, object? value)
     {

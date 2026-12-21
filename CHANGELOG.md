@@ -3,7 +3,142 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## Unreleased
+## 1.6.0 - 2026-12-21
+
+### Bridge protocol 4
+
+The menu now sends `beat` while it is quiet (from its
+send thread, so a menu that draws no frames for a while, such as during device
+recovery or in a minimized attached host, keeps the game's settings), and a game
+that agreed on protocol 4 drops a menu it hasn't heard from for 15 s, which
+means its process or pipe is gone or stuck. Protocol 3
+is still spoken both ways: a 1.5.x game with a newer menu (or the reverse)
+agrees on 3, with no menu beats and no such timeout. The version is 1.6.0 for
+this protocol change.
+
+### Fixes
+
+- Config codes without keybinds preserve binds inside dictionaries and omitted
+  nested objects instead of resetting them.
+- List change tracking retains unreported item replacements, reordering and
+  nested sibling edits when settling an item-row change.
+- Bridge compatibility aliases also work with generated JSON metadata and
+  reflection disabled; serialization continues to use the JSON property name.
+- Sliders retain exact integer limits supplied through `Ui.Slider`, clamp a
+  rounded step to the upper limit, reach that limit even when it falls between
+  grid points, and use double precision for intermediate
+  calculations across large finite float ranges. Integer percentage parsing
+  rejects overflowing input.
+- Bridge (game side): `Set` and `Publish` send a `float` or `double` with every
+  digit on .NET Framework and Mono too, where the default number text dropped
+  some. Lists, maps and objects nest up to 64 levels, the limit both sides
+  read, instead of turning into `null` after 8; an object that contains itself
+  is `null` at the repeat. A `[JsonPropertyName]` that repeats another member's
+  name no longer writes the key twice.
+- Loading a config file without the keys of a list's items (an older file, or
+  one edited by hand) keeps that list, as a config code does, instead of
+  resetting the items' keybinds.
+- The colour picker's Paste keeps the current opacity for a code without one
+  (`#RGB`, `#RRGGBB`), as typing it does.
+- The docs site needs Node.js 22.12 or newer.
+- Settings files and configs: a `version` that isn't a whole number from 1 up
+  (`"99"`, `99.5`, `2147483648`) is treated like a newer app's file: the menu
+  says so and never overwrites it, instead of reading it as version 1. A
+  `settings`, `menu`, `values` or `window` section that isn't a JSON object
+  (`"settings": []`) is handled like an unreadable file (kept as
+  `settings.bad.json`) instead of being read as empty and overwritten.
+- Building an app (`Create`) writes nothing, also no temporary write-test file
+  next to the exe; the write test runs when the app starts.
+- A nested settings object set to `null` from code no longer breaks
+  `Set(s => ...)`, autosave or config export: its rows are skipped until it is
+  set again.
+- `Snapshot()` called from another thread while the app is starting waits for
+  the first copy instead of copying the settings while they load.
+- While the overlay rebuilds its GPU device, queued work still runs, so a game
+  connecting at that moment finishes the bridge handshake.
+- A bridge name still held by a menu that is just closing (reported by Windows
+  as in use or as access denied) is tried again five times, a second apart,
+  before the bridge reports that it couldn't open.
+- Sliders and whole-number `[Number]` rows round a value exactly between two
+  steps up (away from zero), not to the even step.
+- `Snapshot()` never waits for your code: during the start it returns the copy
+  from before the start, and before the start, while a `Set` runs your change,
+  the copy from before that change.
+- `menu.Panels` is one list also when two threads use it first.
+- A range slider with both handles on one spot keeps moving the handle the
+  first `+`/`-` picked.
+- `MenuShell.Open` finds a tab the way `ShowPage` does: the exact name, else
+  the one tab that differs only in capitalization.
+- Bridge (menu side): a `required` member with `[JsonPropertyName]` is read
+  under either name from an older game; with neither it is still refused.
+- Bridge (game side): `[JsonIgnore(Condition = ...)]` counts as it does in
+  System.Text.Json (`WhenWritingNull`, `WhenWritingDefault`, `Never`). A list
+  value that can't be built (under IL2CPP, a list type the game doesn't
+  contain) names the reason in the link's warning.
+- Bridge: a refused client (bad hello, wrong version or process id) gets its
+  `error` line with a 1 s limit, so a client that never reads it no longer
+  holds the listener. A send thread that outlived its 1 s join releases its
+  queue when its blocked write ends (menu and game side). The game's 10 s
+  startup limit and the 15 s silence limit also end the connection on .NET
+  Framework, where a pipe read ignored its cancellation and waited forever.
+- Bridge values: `[JsonPropertyName]` is honoured in both directions on the
+  game side; dictionaries inside list items and `HashSet<T>`/`ISet<T>` cross
+  the bridge; `byte[]` is a JSON array of numbers on both sides (the game
+  still reads Base64 from an older menu); `link.Set` can change a `[Keybind]`
+  as `"Key:Mode"` text or a `LinkBind`. A dictionary value that doesn't convert
+  is refused instead of read as empty. The menu still reads member names from
+  a 1.5.x game for members with `[JsonPropertyName]`.
+- Code-page widgets: `ui.Slider` and `ui.Number` accept an empty or inverted
+  range (`max` becomes `min`), so a `ref` value lands on `min` instead of
+  throwing every frame. A `Saved<T>` slider writes a value it had to correct
+  back and reports the change. `Ui.Dropdown` keeps `[Flags]` combinations.
+- Sliders: a narrow track no longer throws; an `int` slider keeps whole numbers
+  above 2^24 exact and refuses limits with no whole number between them (a
+  row error, not a start-up crash). `[Number]` on `int` stays inside fractional
+  limits; `NaN`/`Infinity` aren't accepted as typed numbers and a non-finite
+  `Step` is refused. Range sliders with both handles on one spot can be
+  dragged, and they move with `+`/`-` like the plain slider.
+- Text: `maxLength` counts characters, not UTF-8 bytes, and limits what is
+  typed: a longer value from code, a file or a config is shown and kept whole
+  (typing can't make it longer) instead of being cut when it is drawn. Locked text areas,
+  progress text, graph values and table cells are no longer translated.
+  `[Progress]` on `int`/`double` keeps its precision; a graph of large constant
+  values draws.
+- Lists: values inside `[ListOf]` items are kept in range on load, `Set` and
+  config codes; Reset on an item row works; a full check after an item edit
+  doesn't report the list again, also for an item member with
+  `[JsonPropertyName]` (unless code also changed the list directly: that change
+  is still reported); `TitleFrom` must name a readable member
+  (also LUI005). `[Saved]` lists of objects apply `[NotSaved]`/`[NotShared]`.
+- Settings and configs: an explicit `null` loads and resets where it is a value
+  (nullable numbers and `[Picture]`); a `string`, `Bind`, list or `[Saved]`
+  object keeps its value, also against a config code; a
+  code without keys keeps list-item keybinds; hotkeys of `[NotSaved]` rows are
+  saved; `OnChange` follow-ups of a load settle in the same load; `values`
+  entries without a registered `Saved<T>` survive a save. `Set`/`Setting`
+  refuse read-only rows with an `ArgumentException`, and `Set("Name", 1)`
+  converts into nullable numbers.
+- Keys: a cleared Toggle bind turns off; the menu and panic keys never become
+  a bind's key through a settings file, `Set` or a config code, also inside
+  list items.
+- Themes: `accent` is read in any case (two spellings are reported); an accent
+  edited in the colour editor is the one drawn, and "Undo changes" puts the
+  previous accent back. A dynamic dropdown opens with
+  its highlight on the selected item.
+- Pictures: a path like `/\server\share\x.png` is refused as a network path.
+- Overlay: a fallback from a failed GPU to software rendering (WARP) is
+  reported once per app, with its HRESULT in the log. A window handle reused by
+  another process after the game closed is no longer followed.
+- Audio: an OGG longer than about 23 minutes (48 kHz stereo; the message gives the file's own limit) is refused like a broken file
+  instead of exhausting memory, and the length a file claims no longer decides
+  how much is reserved up front; a failing audio device is reported once and
+  stops its sounds instead of ending the process; the sound thread then waits
+  for the next request instead of retrying every 15 ms.
+- Docs: the thread contract of `menu.Settings`, `Setting` handles for hot
+  loops, the order of bridge events, the thread `Log.Written` runs on, and
+  the bridge's thousands separators.
+
+## 1.5.1 - 2026-12-19
 
 - Report the final settings write only after the writer retires: a timeout is
   not a disk error, and a newer settings schema remains a load-only warning.

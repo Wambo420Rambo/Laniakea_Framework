@@ -44,10 +44,16 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the tags, for the version check
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
+
+      - name: Version not behind the newest release tag
+        shell: pwsh
+        run: ./tests/version-check.ps1
 
       - name: Read the version and check the tag
         id: version

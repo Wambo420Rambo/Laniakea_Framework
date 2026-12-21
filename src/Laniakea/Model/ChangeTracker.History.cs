@@ -98,12 +98,28 @@ internal sealed partial class ChangeTracker
     /// </summary>
     public bool ResetRow(Row row)
     {
-        if (_createCopy is null || !_slots.ContainsKey(row)) return false;
-        _defaults ??= _createCopy();
-        row.Control.Load(row.Member!, row.Control.Save(row.Member!.For(_defaults)));
+        if (!_slots.ContainsKey(row) || row.Member is not { } member) return false;
+        object defaults;
+        if (row.OwningList is not null)
+        {
+            // A list item's row is bound to its item, not to the settings object:
+            // its default is the same member on a new item of that class.
+            if (member.RootOrNull is not { } item || !Shapes.CanCreate(item.GetType())) return false;
+            _itemDefaults ??= [];
+            if (!_itemDefaults.TryGetValue(item.GetType(), out defaults!))
+                _itemDefaults[item.GetType()] = defaults = Shapes.Create(item.GetType());
+        }
+        else
+        {
+            if (_createCopy is null) return false;
+            defaults = _defaults ??= _createCopy();
+        }
+        row.Control.Load(member, row.Control.Save(member.For(defaults)));
         CheckAndSettle(ChangeReason.Reset, [row]);
         return true;
     }
+
+    private Dictionary<Type, object>? _itemDefaults;
 
     // One edit can cause several passes, including changes to the same row.
     // Keep the first old value of each field and of each separate hotkey.

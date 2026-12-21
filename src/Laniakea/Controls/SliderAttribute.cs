@@ -34,8 +34,10 @@ public sealed class SliderAttribute(float min, float max, [CallerLineNumber] int
         RequireType(valueType, typeof(float), typeof(int), typeof(System.Numerics.Vector2));
         if (!(Max > Min))
             throw new NotSupportedException($"Max ({Max}) must be greater than Min ({Min})");
-        if (Step < 0)
-            throw new NotSupportedException($"Step can't be negative ({Step})");
+        if (!float.IsFinite(Step) || Step < 0)
+            throw new NotSupportedException($"Step must be a finite number of 0 or more ({Step})");
+        if (valueType == typeof(int) && MathF.Ceiling(Min) > MathF.Floor(Max))
+            throw new NotSupportedException($"has no whole number between Min ({Min}) and Max ({Max})");
 
         var range = new SliderRange(Min, Max, Step, Format, Suffix ?? "");
         if (valueType == typeof(System.Numerics.Vector2)) return new RangeSliderControl(range);

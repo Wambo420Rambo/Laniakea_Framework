@@ -65,8 +65,9 @@ text, which the game can't read back into the object; send a string, number,
   binds only with `includeKeys: true`.
 - Import replaces a list as a whole; items have no stable identity to match
   across reordered copies. Named config loads skip lists with `[NotSaved]`
-  fields, and share-code imports and `link.Set` skip or refuse lists with
-  either exclusion. Other valid settings can still apply. Edit those list
+  fields, and (**since 1.6.0**) lists whose items lack their key binds, as in an
+  older or hand-edited file, so those binds aren't reset. Share-code imports
+  and `link.Set` skip or refuse lists with either exclusion. Other valid settings can still apply. Edit those list
   items in the menu instead. The game can still read the shared fields.
 
 Use typed JSON item fields. If the framework cannot safely filter a list's
@@ -134,7 +135,7 @@ var options = new LaniakeaOptions
 ### When the file can't be read
 
 If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI tries to move
-the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. **Unreleased:** The menu reports new load or save problems in the log and shows
+the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. **Since 1.5.1:** The menu reports new load or save problems in the log and shows
 an error notice while running. After shutdown it reports a save failure only if
 the final write still failed. Settings > Log shows the storage category and can copy the resolved path.
 See [Troubleshooting](./log.mdx#troubleshoot-a-menu). The footer shows the storage status. The raw log, when enabled, explains the failure and
@@ -150,8 +151,22 @@ theme file over 256 KB is reported and skipped.
 preserves invalid settings as a `.bad` copy when possible; it refuses an invalid
 config or share code without applying it.
 
+**Since 1.6.0:** A `version` that isn't a whole number from 1 up (`"2"`, `2.5`,
+`0`) counts like a newer schema: the file is left untouched and saving is
+disabled. A file without `version` is version 1. A `settings`, `menu`,
+`values` or `window` entry that isn't a JSON object (`"settings": []`) counts
+as invalid JSON and is moved aside.
+
 A single value that can't be read (its control's `FromJson` fails or throws)
 keeps its default; the other values still load.
+
+**Since 1.6.0:** An explicit `null` in the settings file, a saved config or a
+share code loads only where `null` is a value: a nullable number (`float?`,
+`int?`) and a [`[Picture]`](../components/picture.mdx) ("no picture"). Every
+other row (`string`, a `Bind`, a list, a `[Saved]` object) keeps its value, so
+a hand-edited file or a code from someone else can't set a member your code
+expects to be non-null to `null`. (`Saved<T>` values follow their own rule
+below.)
 
 ## One folder for everything
 

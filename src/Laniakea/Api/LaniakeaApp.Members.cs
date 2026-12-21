@@ -10,13 +10,14 @@ public sealed partial class LaniakeaApp<TSettings>
     /// Changes one setting by its member name, without the settings type:
     /// <c>app.Set("Fov", 60f)</c> or <c>app.Set("Aim.Smooth", true)</c> for a
     /// nested settings card. Same rules as <see cref="Set(Action{TSettings})"/>:
-    /// kept in range, reported as <see cref="ChangeReason.Code"/>, then saved.
+    /// kept in range, reported as <see cref="ChangeReason.Code"/>, then saved. A display row that isn't
+    /// saved (a <c>[Progress]</c> field) is only written: it isn't reported, kept in history or saved.
     /// </summary>
     /// <exception cref="ArgumentException">Not an editable member of the menu, or the value doesn't fit its type.</exception>
     public void Set(string member, object? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(member);
-        var rows = RowsFor(member);
+        var rows = Writable(member, RowsFor(member), nameof(member));
         var binding = rows[0].Member!;
         var converted = Coerce(binding.Type, value);
         OnMenuThreadLatest(rows[0], () =>
@@ -58,6 +59,13 @@ public sealed partial class LaniakeaApp<TSettings>
         return rows;
     }
 
+    // A row the menu can't write (a get-only [Label] or [Progress], a readonly field) is an argument error
+    // up front, as documented, not an exception later inside the queued change.
+    internal static IReadOnlyList<Row> Writable(string name, IReadOnlyList<Row> rows, string parameter) =>
+        rows.Count > 0 && rows[0].Member!.Problem is { } problem
+            ? throw new ArgumentException($"{name} {problem}, so it can't be set.", parameter)
+            : rows;
+
     private static object? Coerce(Type type, object? value)
     {
         if (value is null)
@@ -67,6 +75,8 @@ public sealed partial class LaniakeaApp<TSettings>
             return null;
         }
 
+        if (type.IsInstanceOfType(value)) return value;
+        type = Nullable.GetUnderlyingType(type) ?? type; // 1 into a float?: convert to float, boxed it is a float? too
         if (type.IsInstanceOfType(value)) return value;
         try
         {

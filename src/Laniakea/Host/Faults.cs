@@ -23,6 +23,12 @@ internal static class Faults
         /// <summary>The app's log (<c>menu.Log.Error</c>), set by the app.</summary>
         public Action<string, Exception>? Logged;
 
+        /// <summary>The app's log for a warning that isn't an error (<c>menu.Log.Warn</c>), set by the app.</summary>
+        public Action<string>? Warned;
+
+        /// <summary>1 once the switch to software rendering was reported (once per app: not again after a device recovery).</summary>
+        public int SoftwareRenderingReported;
+
         /// <summary>The app's error file and <c>ErrorReported</c> event; null outside an app (tests).</summary>
         public ErrorSink? Errors;
 

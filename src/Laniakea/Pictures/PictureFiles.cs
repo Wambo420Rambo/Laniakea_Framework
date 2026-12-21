@@ -38,12 +38,24 @@ internal static class PictureFiles
         return File.Exists(legacy) ? legacy : current;
     }
 
-    /// <summary>True for a UNC, device or URL-like path: anything not a plain local file.</summary>
+    /// <summary>
+    /// True for a UNC, device or URL-like path: anything not a plain local file.
+    /// Windows reads <c>/</c> as <c>\</c>, so <c>/\server\share</c> is a UNC path too.
+    /// </summary>
     internal static bool IsRemote(string path)
     {
         var text = path.Trim();
-        return text.StartsWith(@"\\", StringComparison.Ordinal) || text.StartsWith("//", StringComparison.Ordinal)
-            || text.Contains("://", StringComparison.Ordinal);
+        if (text.Contains("://", StringComparison.Ordinal)) return true;
+        text = text.Replace('/', '\\');
+        if (text.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+        try
+        {
+            return Path.IsPathRooted(text) && Path.GetFullPath(text).StartsWith(@"\\", StringComparison.Ordinal);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return true; // not a path Windows can open as a local file
+        }
     }
 
     internal static string? KeepProfile(string source) => KeepSnapshot(source, Avatar);

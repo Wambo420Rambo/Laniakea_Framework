@@ -25,3 +25,8 @@ TestResults/
 
 # Pictures only for this computer (may belong to someone else)
 samples/Laniakea.Customization.Sample/Assets/Local/
+
+# Local review and audit notes (not part of the repository)
+/BUG_AUDIT_*.md
+/CODE_REVIEW_*.md
+/reviews/

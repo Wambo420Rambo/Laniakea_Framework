@@ -12,14 +12,14 @@ namespace Laniakea.Bridge;
 /// <c>put name value</c> (please change a setting), <c>beat</c>.</para>
 /// <para>Menu → game: <c>hello version</c> (the highest protocol both speak), <c>set name value</c>, ..., <c>ready</c>,
 /// <c>menu open|closed</c>, <c>press name</c>, <c>no name reason</c> (a
-/// <c>put</c> was refused), <c>error text</c>. The game is connected on
+/// <c>put</c> was refused), <c>error text</c>, and from protocol 4 <c>beat</c> when it has been quiet. The game is connected on
 /// <c>ready</c>, after every setting has arrived.</para>
 /// <para>A game and menu whose ranges don't overlap are refused before any setting is sent.</para>
 /// </summary>
 internal static class Wire
 {
     /// <summary>The newest protocol this side speaks: raised when the format changes.</summary>
-    public const int Protocol = 3;
+    public const int Protocol = 4;
 
     /// <summary>The oldest protocol this side still speaks. Raised only when support for an old format is dropped.</summary>
     public const int MinProtocol = 3;

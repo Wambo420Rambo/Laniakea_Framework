@@ -216,6 +216,12 @@ replace `LogSettings` and the button's log with your own game code.
   IL2CPP plugin with an IL2CPP game. The Mono plugin isn't an IL2CPP template.
   Check connection, `Changed`, one button, `MenuLost`, and that unloading the
   plugin leaves no `bridge` thread behind.
+- **Lists under IL2CPP need types the game keeps.** The link builds a list
+  or dictionary value with reflection (`MakeGenericType`,
+  `Activator.CreateInstance`). IL2CPP strips generic types the game never
+  uses, so `Get<List<MyItem>>` can fail there and return the fallback. The
+  warning then names the reason. Prefer arrays (`MyItem[]`), which need no
+  generic list type, or a list type the game itself already uses.
 - **The pipe trusts the Windows account.** It does not authenticate a
   particular plugin running under that account. See
   [Security → The bridge pipe](../features/security.md#the-bridge-pipe).
@@ -266,6 +272,9 @@ link.Set("Fov", 60f);       // the game's own hotkey for a setting, for example
   `link.Log` once per name: `Set("X"): the menu refused it: …`. The menu
   warns once in `menu.Log` too.
 - The menu can turn it off: `bridge.AllowGameChanges = false`.
+- **Since 1.6.0:** A `[Keybind]` can be changed too, as `"Key:Mode"` text or a
+  `LinkBind`: `link.Set("AimKey", new LinkBind("Mouse4", LinkBindMode.Hold))`.
+  A key alone means `Hold`.
 
 ## Reference
 

@@ -23,7 +23,7 @@ cd MyFirstMenu
 Run the template as it is:
 
 ```powershell
-dotnet run
+dotnet run -c Release
 ```
 
 You should see the starter overlay. Press **Insert** if it is hidden. Once you
@@ -39,7 +39,7 @@ Do not delete or replace any files.
 public float WarmupSeconds = 15;
 ```
 
-Run `dotnet run` again. Under **Main → General**, **Warm-up** should show
+Run `dotnet run -c Release` again. Under **Main → General**, **Warm-up** should show
 **15 seconds**. Change it, press **End**, then run again. The new value should
 still be there because the template turns on AutoSave. It does not change any
 game settings yet.

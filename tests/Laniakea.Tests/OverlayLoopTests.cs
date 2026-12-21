@@ -86,6 +86,9 @@ public sealed class OverlayLoopTests
 
         public void Idle() => Idles++;
 
+        public int QueuedRuns;
+        public void RunQueuedWork() => QueuedRuns++;
+
         public readonly List<double> Waits = [];
         public void Wait(double seconds) => Waits.Add(seconds);
     }
@@ -202,6 +205,7 @@ public sealed class OverlayLoopTests
         Assert.Equal(1, host.Fonts);
         Assert.Equal(1, host.Begins);
         Assert.Equal(1, host.Draws);
+        Assert.Equal(1, host.QueuedRuns); // queued work (a bridge handshake) doesn't wait for the device
     }
 
     [Fact]

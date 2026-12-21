@@ -13,6 +13,7 @@ internal interface IListTransfer
     JsonNode? ExternalJson(MemberBinding member, ListTransfer transfer);
     bool TryLoadDisk(MemberBinding member, JsonNode json);
     bool TryBridgeText(MemberBinding member, out string value);
+    bool LacksKeys(JsonNode json);
 }
 
 internal sealed partial class ListControl<T> : IListTransfer
@@ -20,6 +21,11 @@ internal sealed partial class ListControl<T> : IListTransfer
     private static readonly Lazy<ListProjection> Projection = new(() => new(typeof(List<T>)));
 
     bool IListTransfer.Protects(ListTransfer transfer) => Projection.Value.Protects(transfer);
+
+    bool IListTransfer.LacksKeys(JsonNode json) => Projection.Value.LacksKeys(json);
+
+    // A null list from a file or code keeps the list: the editor always works on one.
+    internal override bool LoadsNull => false;
 
     JsonNode? IListTransfer.ExternalJson(MemberBinding member, ListTransfer transfer)
     {

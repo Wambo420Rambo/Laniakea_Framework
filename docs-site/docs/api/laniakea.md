@@ -617,7 +617,7 @@ Stops waiting for a key (started with `StartKeyCapture`).
 A text box of several lines filling `area`, in the
 theme's field style; Enter starts a new line. Returns true on the
 frames the text changed. `maxLength` is the longest
-text in characters.
+text that can be typed, in characters; a longer value is shown and kept whole.
 
 #### `public bool TextField(Laniakea.Rendering.Rect area, ref string text, string placeholder = "", int maxLength = 64, string part = "")`
 
@@ -625,7 +625,8 @@ A one-line text box in `area`, drawn in the theme's
 field style. Returns true on the frames the text changed. While it
 has the keyboard the menu key types like any other key (the panic key
 still closes the app). `placeholder` shows while empty.
-`maxLength` is the longest text in characters.
+`maxLength` is the longest text that can be typed, in characters;
+a longer value is shown and kept whole.
 
 #### `public Laniakea.Theme Theme { get; }`
 
@@ -2309,7 +2310,8 @@ calls in a second write one WARN line to the log.
 Changes one setting by its member name, without the settings type:
 `app.Set("Fov", 60f)` or `app.Set("Aim.Smooth", true)` for a
 nested settings card. Same rules as `Set`:
-kept in range, reported as `Code`, then saved.
+kept in range, reported as `Code`, then saved. A display row that isn't
+saved (a `[Progress]` field) is only written: it isn't reported, kept in history or saved.
 
 - `ArgumentException`: Not an editable member of the menu, or the value doesn't fit its type.
 
@@ -2325,6 +2327,10 @@ and `Changed` fires once for it).
 menu.Set(s => s.Fov, 60);
             menu.Set(s => s.Aim.Smooth, true); // a nested settings card
 ```
+
+Each call builds the expression and a closure; in a loop that runs every frame,
+make a `menu.Setting(s => s.X)`
+handle once and call its `Set` instead.
 
 - `ArgumentException`: Not a member of the settings object, or not a row in the menu.
 
@@ -2343,6 +2349,12 @@ var fov = menu.Setting(s => s.Fov);
 #### `public TSettings Settings { get; }`
 
 The settings object the menu edits.
+
+The menu changes it on its own thread (the render thread, or yours with `Attach`).
+Read and write it there, or inside `Set` and `OnChange`. From any other thread,
+reading or writing its members races the menu: use `Snapshot` for related
+values, a `menu.Setting(s => s.X)`
+handle for one value, and `Set` to change it.
 
 #### `public void ShowIf<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue?>> setting, Func<TSettings, bool> condition)`
 
@@ -2385,7 +2397,13 @@ something changes. Needs a public parameterless constructor on the settings clas
 Treat it as read-only: it is shared, so writing to it changes what every
 later caller gets. Use `Set` to change settings.
 
-- `InvalidOperationException`: The settings class has no public parameterless constructor.
+It never waits for your code: while the app starts and loads its file, other
+threads get the copy from before the start; before the start, while a `Set`
+runs your change, they get the copy from before that change. Only if there is no copy
+at all (the first one failed) does it wait for that change, at most 2 s.
+
+- `InvalidOperationException`: The settings class has no public parameterless constructor,
+or there is no copy yet and a `Set` on another thread kept the settings for over 2 s.
 
 #### `public void Start()`
 
@@ -2665,7 +2683,10 @@ Writes a line.
 
 #### `public event Action<Laniakea.LogEntry>? Written`
 
-Runs on the thread that writes the line. The final settings-save failure during shutdown is logged without calling subscribers.
+Runs on the thread that writes the line: often the menu thread, but the bridge writes
+from its pipe threads and a `Set` from yours, so a handler that touches the UI
+must hand the work over itself. The final settings-save failure during shutdown is
+logged without calling subscribers.
 
 ## Laniakea.LaniakeaMenu
 
@@ -3350,8 +3371,9 @@ Closes the menu, like the X. The menu key opens it again.
 #### `public void Open(Laniakea.MenuPage page, string? tab = null)`
 
 Opens `page`, on `tab` if given (else on the tab it was left on).
+The tab is found as by `ShowPage`: its exact name first, else the one tab that differs only in capitalization.
 
-- `ArgumentException`: The page does not belong to this menu, or has no tab with that name.
+- `ArgumentException`: The page does not belong to this menu, has no tab with that name, or two tabs match it.
 - `InvalidOperationException`: Called outside the callback.
 
 #### `public Laniakea.MenuPage Page { get; }`
@@ -4711,6 +4733,8 @@ thread; kept in range, reported as `Code`, saved.
 While a nested settings object is `null`, it does nothing. While a change
 waits for the menu thread, a newer one replaces it: the newest value wins.
 
+- `ArgumentException`: The member can't be written (a get-only property or a readonly field).
+
 #### `public string ToString()`
 
 _Inherited documentation (`<inheritdoc/>`)._
@@ -5809,7 +5833,7 @@ Puts the next widget to the right of the last one, on the same line.
 
 #### `public bool Slider(string label, Laniakea.Saved<float> value, float min, float max, float step = 0, string? format = null, string suffix = "", string? id = null)`
 
-A slider that saves itself.
+A slider that saves itself. A saved value outside the range is pulled in and saved that way too.
 
 #### `public bool Slider(string label, ref float value, float min, float max, float step = 0, string? format = null, string suffix = "", string? id = null)`
 

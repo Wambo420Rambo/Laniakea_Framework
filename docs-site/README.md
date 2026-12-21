@@ -9,7 +9,7 @@ npm start          # live preview at http://localhost:3000/Laniakea_Framework/
 npm run build      # static site in build/
 ```
 
-Use Node.js 22 (the same version as CI). `laniakeaVersion` in
+Use Node.js 22.12 or newer (CI uses the latest 22). `laniakeaVersion` in
 `docusaurus.config.js` is the version this checkout documents.
 `stable-version.txt` is the version already available on NuGet.
 

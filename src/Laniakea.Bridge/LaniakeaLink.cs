@@ -85,7 +85,13 @@ public sealed partial class LaniakeaLink : IDisposable
     private sealed class Session
     {
         public readonly BufferedLines Outgoing = new(OutgoingLimit);
+
+        /// <summary>The protocol the menu answered with: from 4 on it sends "beat" while quiet.</summary>
+        public int MenuVersion;
     }
+
+    /// <summary>How long a menu of protocol 4 or newer may send nothing before it is taken for hung (the test seam).</summary>
+    internal TimeSpan MenuTimeout = TimeSpan.FromSeconds(15);
     private int _droppedCallbacks;
     private readonly CancellationTokenSource _stop = new CancellationTokenSource();
     private readonly Thread _thread;

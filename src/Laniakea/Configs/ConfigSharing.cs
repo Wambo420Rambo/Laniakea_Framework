@@ -96,9 +96,15 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         foreach (var row in Shared(includeKeys: true))
         {
             var member = row.Member!;
-            if (row.Saved && SettingsJson.Find(settings, member, "", out var json) && json is not null)
+            if (row.Saved && member.Persisted && member.TargetOrNull is not null && SettingsJson.Find(settings, member, "", out var json))
             {
-                if (row.Control is IListTransfer list && list.Protects(ListTransfer.Code)) blockedLists.Add(row);
+                if (json is null)
+                {
+                    if (row.Control.AcceptsNull) edits.Add(new Edit(row, null, false, null)); // an explicit null is a value too
+                }
+                else if (row.Control is IListTransfer list &&
+                    (list.Protects(ListTransfer.Code) || (list.Protects(ListTransfer.CodeWithoutKeys) && list.LacksKeys(json))))
+                    blockedLists.Add(row); // a code without keys would reset the items' keybinds
                 else if (row.Control.TryPrepare(json, out var value, out var normalized))
                     edits.Add(new Edit(row, value, false, normalized));
             }
@@ -134,9 +140,10 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         return count;
     }
 
+    // A [NotSaved] row's hotkey is still saved (NotSavedAttribute), so it is shared with keys too.
     private IEnumerable<Row> Shared(bool includeKeys) => rows().Where(row =>
-        row.Member is { Shared: true, Persisted: true } &&
-        ((row.Saved && (includeKeys || !IsKey(row))) || (includeKeys && row.Hotkey is not null)));
+        row.Member is { Shared: true } member &&
+        ((row.Saved && member.Persisted && (includeKeys || !IsKey(row))) || (includeKeys && row.Hotkey is not null)));
 
     private static bool IsKey(Row row) => row.Control is KeybindControl or BindControl || row.Member!.Type == typeof(Key);
 }

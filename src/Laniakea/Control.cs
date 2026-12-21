@@ -57,6 +57,9 @@ public abstract partial class Control
     /// <summary>The member's value as JSON, for the settings file.</summary>
     internal abstract JsonNode? Save(MemberBinding? member);
 
+    /// <summary>True when an explicit JSON null is a value this row loads (see <c>Control&lt;T&gt;.LoadsNull</c>).</summary>
+    internal virtual bool AcceptsNull => false;
+
     /// <summary>Puts a saved value back, kept in range. False if it doesn't fit (the member keeps its value).</summary>
     internal abstract bool Load(MemberBinding? member, JsonNode? json);
 

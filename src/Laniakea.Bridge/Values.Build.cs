@@ -13,7 +13,8 @@ namespace Laniakea.Bridge
             if (type.IsArray) return type.GetElementType();
             if (type.IsGenericType && type.GetGenericTypeDefinition() is var generic &&
                 (generic == typeof(List<>) || generic == typeof(IList<>) || generic == typeof(IReadOnlyList<>) ||
-                 generic == typeof(ICollection<>) || generic == typeof(IReadOnlyCollection<>) || generic == typeof(IEnumerable<>)))
+                 generic == typeof(ICollection<>) || generic == typeof(IReadOnlyCollection<>) || generic == typeof(IEnumerable<>) ||
+                 generic == typeof(HashSet<>) || generic == typeof(ISet<>)))
                 return type.GetGenericArguments()[0];
             foreach (var contract in type.GetInterfaces())
                 if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IList<>))
@@ -78,12 +79,14 @@ namespace Laniakea.Bridge
                 return true;
             }
 
+            if (type == typeof(byte[]) && node is string) return TryBase64(type, node, out value);
             var element = CollectionType(type);
             if (element is not null)
             {
                 if (node is not List<object?> items) return false;
                 var listType = typeof(List<>).MakeGenericType(element);
-                if (!type.IsArray && !type.IsAssignableFrom(listType)) return false;
+                var set = IsSet(type, element);
+                if (!type.IsArray && !set && !type.IsAssignableFrom(listType)) return false;
                 var list = (IList)Activator.CreateInstance(listType)!;
                 foreach (var item in items)
                 {
@@ -98,30 +101,18 @@ namespace Laniakea.Bridge
                     list.CopyTo(array, 0);
                     value = array;
                 }
-                else value = list;
+                else value = set ? MakeSet(element, list) : list;
 
                 return true;
             }
 
+            if (DictionaryTypes(type) is { } types) return TryDictionary(type, types, node, out value);
             if (node is not Dictionary<string, object?> map) return false;
             var instance = Activator.CreateInstance(type)!;
             foreach (var pair in map)
             {
-                const BindingFlags Flags = BindingFlags.Public | BindingFlags.Instance;
-                var field = type.GetField(pair.Key, Flags | BindingFlags.IgnoreCase);
-                if (field is not null && !field.IsInitOnly)
-                {
-                    if (!Build(field.FieldType, pair.Value, out var fieldValue)) return false;
-                    field.SetValue(instance, fieldValue);
-                    continue;
-                }
-
-                var property = type.GetProperty(pair.Key, Flags | BindingFlags.IgnoreCase);
-                if (property is not null && property.CanWrite && property.GetIndexParameters().Length == 0)
-                {
-                    if (!Build(property.PropertyType, pair.Value, out var propertyValue)) return false;
-                    property.SetValue(instance, propertyValue);
-                }
+                // By JSON name ([JsonPropertyName]), as the menu writes it; an unknown name is skipped.
+                if (MemberFor(type, pair.Key) is { } member && !Fill(instance, member, pair.Value)) return false;
             }
 
             value = instance;

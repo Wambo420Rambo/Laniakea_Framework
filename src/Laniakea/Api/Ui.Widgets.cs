@@ -23,18 +23,20 @@ public sealed partial class Ui
     public bool Slider(string label, ref float value, float min, float max, float step = 0f, string? format = null, string suffix = "", string? id = null)
     {
         var widget = Get(id ?? label, "slider");
+        if (!(max > min)) max = min; // an empty or inverted range from code: the value sits on min
         if (Reshape(widget, (min, max, step, format, suffix)) || widget.Control is not FloatSliderControl)
             widget.Control = new FloatSliderControl(new SliderRange(min, max, step, format, suffix));
         var control = (FloatSliderControl)widget.Control!;
         return Draw(label, widget, control, ref value);
     }
 
-    /// <summary>A slider that saves itself.</summary>
+    /// <summary>A slider that saves itself. A saved value outside the range is pulled in and saved that way too.</summary>
     public bool Slider(string label, Saved<float> value, float min, float max, float step = 0f, string? format = null, string suffix = "", string? id = null)
     {
         var v = value.Value;
-        if (!Slider(label, ref v, min, max, step, format, suffix, id)) return false;
-        value.Value = v;
+        var moved = Slider(label, ref v, min, max, step, format, suffix, id);
+        if (!moved && v.Equals(value.Value)) return false;
+        value.Value = v; // moved, or corrected into the range before drawing
         return true;
     }
 
@@ -42,8 +44,9 @@ public sealed partial class Ui
     public bool Slider(string label, ref int value, int min, int max, string suffix = "", string? id = null)
     {
         var widget = Get(id ?? label, "islider");
+        if (max < min) max = min;
         if (Reshape(widget, (min, max, 1, null, suffix)) || widget.Control is not IntSliderControl)
-            widget.Control = new IntSliderControl(new SliderRange(min, max, 1f, null, suffix));
+            widget.Control = new IntSliderControl(new SliderRange(min, max, 1f, null, suffix), min, max);
         var control = (IntSliderControl)widget.Control!;
         return Draw(label, widget, control, ref value);
     }
@@ -62,9 +65,17 @@ public sealed partial class Ui
     public bool Dropdown<TEnum>(string label, ref TEnum value, string? id = null) where TEnum : struct, Enum
     {
         var widget = Get(id ?? label, "enum");
-        var control = widget.Control as EnumDropdownControl<TEnum> ?? (EnumDropdownControl<TEnum>)(widget.Control =
-            new EnumDropdownControl<TEnum>(Enum.GetNames<TEnum>().Select(Model.Labels.FromName).ToList()));
+        if (widget.Control is not Control<TEnum> control)
+            widget.Control = control = MakeEnumDropdown<TEnum>();
         return Draw(label, widget, control, ref value);
+    }
+
+    // A [Flags] enum gets the multi-select list, as [Dropdown] does; a plain one picks a single value.
+    private static Control<TEnum> MakeEnumDropdown<TEnum>() where TEnum : struct, Enum
+    {
+        if (typeof(TEnum).IsDefined(typeof(FlagsAttribute), false) && DropdownAttribute.FlagValues(typeof(TEnum)) is { Count: > 0 } flags)
+            return new FlagsDropdownControl<TEnum>(flags.Select(flag => Model.Labels.FromName(Enum.GetName(typeof(TEnum), flag)!)).ToList());
+        return new EnumDropdownControl<TEnum>(Enum.GetNames<TEnum>().Select(Model.Labels.FromName).ToList());
     }
 
     /// <summary>A colour swatch that opens a picker.</summary>

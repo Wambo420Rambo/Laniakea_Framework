@@ -57,6 +57,7 @@ public sealed class WarpDeviceTests
                 Assert.Equal([DriverType.Hardware, DriverType.Warp], tried);
                 Assert.Equal(DriverType.Warp, device.Driver);
                 Assert.False(device.Lost);
+                Assert.NotNull(device.FallbackHResult); // audit B4: the reason the hardware device failed is kept
             }
         }
     }
@@ -192,6 +193,7 @@ public sealed class WarpDeviceTests
             using (device)
             {
                 Assert.True(device.Flip);
+                Assert.Null(device.FallbackHResult); // WARP chosen on purpose: no software-rendering notice (audit B4)
                 for (var frame = 0; frame < 3; frame++)
                 {
                     device.Begin();

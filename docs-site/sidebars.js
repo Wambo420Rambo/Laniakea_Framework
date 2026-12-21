@@ -26,8 +26,9 @@ const sidebars = {
       type: 'category',
       label: 'Components',
       collapsed: false,
-      link: {type: 'doc', id: 'components/index'},
+      // No link: clicking "Components" only opens or closes the category.
       items: [
+        {type: 'doc', id: 'components/index', label: 'Overview'},
         {
           type: 'category',
           label: 'Structure',

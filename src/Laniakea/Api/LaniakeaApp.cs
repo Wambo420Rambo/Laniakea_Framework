@@ -60,8 +60,10 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         // Errors in your handlers, OnDraw, panels and controls are reported, logged and survived (Host/Faults.cs).
         setup.Changes.Fault = (where, error) => Faults.Report(setup.Context.Faults, where, error);
         setup.Context.Faults.Logged = (where, error) => Log.Error(where + " failed", error);
+        setup.Context.Faults.Warned = Log.Warn;
         if (options.LogPage)
             Pages.Add(Builtin.LogPage.Name, new Builtin.LogPage(Log, _file, () => _runtime, () => _bridge).Draw, Icon.Layers, "Settings");
+        TakeFirstSnapshot();
     }
 
     /// <summary>Pages made from code: add and remove them at any time.</summary>
@@ -77,6 +79,13 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
     public ConfigCodes Config { get; }
 
     /// <summary>The settings object the menu edits.</summary>
+    /// <remarks>
+    /// The menu changes it on its own thread (the render thread, or yours with <c>Attach</c>).
+    /// Read and write it there, or inside <c>Set</c> and <c>OnChange</c>. From any other thread,
+    /// reading or writing its members races the menu: use <see cref="Snapshot"/> for related
+    /// values, a <c>menu.Setting(s =&gt; s.X)</c>
+    /// handle for one value, and <c>Set</c> to change it.
+    /// </remarks>
     public TSettings Settings { get; }
 
     /// <summary>The built menu, for tests.</summary>

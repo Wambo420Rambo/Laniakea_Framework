@@ -41,7 +41,7 @@ internal sealed partial class ListControl<T>
             if (list![i] is null) { list[i] = New(); replaced = true; }
             var item = (object)list[i]!;
             var entry = previous.TryGetValue(item, out var matches) && matches.TryDequeue(out var old)
-                ? old : new ListEntry(item, owner, fallbackId, _serial++, _titleFrom) { Open = _openNew };
+                ? old : NewEntry(item, owner, fallbackId);
             entry.Fallback = $"Item {i + 1}";
             _entries.Add(entry);
         }
@@ -52,5 +52,12 @@ internal sealed partial class ListControl<T>
                 _itemRows.Add(row);
         _openNew = false;
         return replaced;
+    }
+
+    private ListEntry NewEntry(object item, Model.Row? owner, string fallbackId)
+    {
+        var entry = new ListEntry(item, owner, fallbackId, _serial++, _titleFrom) { Open = _openNew };
+        ReserveIn(entry.Rows); // its binds can't take the menu key
+        return entry;
     }
 }

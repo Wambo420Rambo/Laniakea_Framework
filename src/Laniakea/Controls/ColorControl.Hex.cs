@@ -18,6 +18,9 @@ internal sealed partial class ColorControl
     public static string HexWithAlpha(Vector4 colour) =>
         Hex(colour) + ((int)MathF.Round(Math.Clamp(colour.W, 0f, 1f) * 255f)).ToString("X2");
 
+    // #RRGGBBAA: the only form that carries its own opacity.
+    internal static bool HasAlpha(string? text) => (text ?? "").Trim().TrimStart('#').Length == 8;
+
     /// <summary>Reads "#RGB", "#RRGGBB" or "#RRGGBBAA" (the # is optional, spaces are ignored).</summary>
     public static bool TryParseHex(string? text, out Vector4 colour)
     {

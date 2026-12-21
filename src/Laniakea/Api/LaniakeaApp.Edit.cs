@@ -60,8 +60,8 @@ public sealed partial class LaniakeaApp<TSettings>
         {
             change(Settings);
             foreach (var row in Setup.Model.AllRows)
-                if (row.Member is not null && row.Control.Saved && !row.Member.IsMethod)
-                    row.Control.Sanitize(row.Member);
+                if (row.Member is { TargetOrNull: not null } && row.Control.Saved && !row.Member.IsMethod)
+                    row.Control.Sanitize(row.Member); // a row of a nested object set to null has nothing to check
             Setup.Changes.CheckAndSettle(ChangeReason.Code);
         }
 
@@ -76,6 +76,9 @@ public sealed partial class LaniakeaApp<TSettings>
     /// and <see cref="Changed"/> fires once for it).
     /// <code>menu.Set(s =&gt; s.Fov, 60);
     /// menu.Set(s =&gt; s.Aim.Smooth, true); // a nested settings card</code>
+    /// Each call builds the expression and a closure; in a loop that runs every frame,
+    /// make a <c>menu.Setting(s =&gt; s.X)</c>
+    /// handle once and call its <c>Set</c> instead.
     /// </summary>
     /// <exception cref="ArgumentException">Not a member of the settings object, or not a row in the menu.</exception>
     public void Set<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, TValue value)
@@ -83,6 +86,7 @@ public sealed partial class LaniakeaApp<TSettings>
         var (name, rows) = SelectedRows(setting);
         if (rows.Count == 0)
             throw new ArgumentException($"{name} isn't a row in the menu: use Set(s => ...) for other members.", nameof(setting));
+        Writable(name, rows, nameof(setting));
 
         if (rows[0].Member!.Type != typeof(TValue))
             throw new ArgumentException($"{name} must be selected without a value conversion.", nameof(setting));
@@ -160,29 +164,6 @@ public sealed partial class LaniakeaApp<TSettings>
             change();
         }
     }
-
-    /// <summary>True when the settings class has the public parameterless constructor <see cref="Snapshot"/> needs.</summary>
-    public bool CanSnapshot => Setup.Changes.CanSnapshot;
-
-    /// <summary>
-    /// A copy of every setting in the menu, taken between frames, so the values
-    /// belong together. Safe from any thread; the same copy comes back until
-    /// something changes. Needs a public parameterless constructor on the settings class.
-    /// Treat it as read-only: it is shared, so writing to it changes what every
-    /// later caller gets. Use <see cref="Set"/> to change settings.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The settings class has no public parameterless constructor.</exception>
-    public TSettings Snapshot()
-    {
-        if (IsRunning) return (TSettings)Setup.Changes.Snapshot();
-        lock (_life.LateGate)
-        {
-            if (!IsRunning) Setup.Changes.RefreshSnapshot();
-            return (TSettings)Setup.Changes.Snapshot();
-        }
-    }
-
-    object ILaniakeaApp.Snapshot() => Snapshot();
 
     /// <summary>
     /// A value saved in the settings file without a field in the settings class

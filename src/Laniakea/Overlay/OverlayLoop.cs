@@ -59,6 +59,12 @@ internal interface IOverlayLoopHost
     /// <summary>Waits a little when there is nothing to draw.</summary>
     void Idle();
 
+    /// <summary>
+    /// Runs the menu's queued work while no frame can start (device recovery pending):
+    /// a bridge handshake or a <c>Set</c> must not wait for the GPU.
+    /// </summary>
+    void RunQueuedWork();
+
     /// <summary>Waits about <paramref name="seconds"/> so a drawn frame doesn't come sooner than the frame-rate cap allows.</summary>
     void Wait(double seconds);
 }
@@ -94,6 +100,7 @@ internal sealed class OverlayLoop(IOverlayLoopHost host, IOverlayClock clock, in
             if (!host.RecoverDevice() || !host.ApplyFonts()) // recover failures raised during Follow before any frame
             {
                 lastFrameEmpty = false;
+                host.RunQueuedWork();
                 host.Idle();
                 clock.Restart();
                 continue;

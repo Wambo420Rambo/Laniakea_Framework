@@ -11,7 +11,8 @@ internal static class SettingsJson
     {
         var json = new JsonObject();
         var transfer = shareLists ? (hotkeys ? ListTransfer.Code : ListTransfer.CodeWithoutKeys) : ListTransfer.Disk;
-        foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted))
+        // A row of a nested object set to null has no value: it is left out, and loading keeps the default.
+        foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted && r.Member.TargetOrNull is not null))
         {
             var member = row.Member!;
             if (row.Control is not IListTransfer list || !list.Protects(transfer))
@@ -23,7 +24,8 @@ internal static class SettingsJson
                     // Unknown serializers must not get a second unfiltered chance.
                 }
         }
-        foreach (var row in rows.Where(r => hotkeys && r.Hotkey is not null && r.Member is { Persisted: true }))
+        // A hotkey is saved even for a [NotSaved] row: only its value stays out (NotSavedAttribute).
+        foreach (var row in rows.Where(r => hotkeys && r.Hotkey is not null && r.Member is not null))
             json[Hotkey.JsonName(row.Member!.SavedName)] = row.Hotkey!.Key.ToString();
         return json;
     }
@@ -33,15 +35,18 @@ internal static class SettingsJson
         Action? blockedLiveConfigList = null)
     {
         var loaded = 0;
-        foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted))
+        foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted && r.Member.TargetOrNull is not null))
         {
             if (!Find(saved, row.Member!, "", out var json)) continue;
-            if (json is not null && row.Control is IListTransfer list && list.Protects(ListTransfer.Disk))
+            if (json is not null && row.Control is IListTransfer list && (list.Protects(ListTransfer.Disk)
+                || (blockedLiveConfigList is not null && list.Protects(ListTransfer.CodeWithoutKeys) && list.LacksKeys(json))))
             {
                 if (blockedLiveConfigList is not null)
                 {
                     // A config must not replace live transient fields. There
-                    // is no stable item identity to safely merge them.
+                    // is no stable item identity to safely merge them. Nor may
+                    // a config without the items' keys (an older file, or one
+                    // edited by hand) reset their keybinds, as a code can't.
                     configHistory?.UseListBeforeConfig(row, configHistory.CaptureListBeforeConfig(row));
                     blockedLiveConfigList();
                     continue;
@@ -54,7 +59,7 @@ internal static class SettingsJson
             configHistory?.UseListBeforeConfig(row, before);
             loaded++;
         }
-        foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is { Persisted: true }))
+        foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is not null))
             if (Find(saved, row.Member!, Hotkey.JsonName(""), out var json)
                 && json?.GetValueKind() == System.Text.Json.JsonValueKind.String
                 && Enum.TryParse<Key>(json.GetValue<string>(), out var key) && Enum.IsDefined(key) && row.Hotkey!.Accepts(key))

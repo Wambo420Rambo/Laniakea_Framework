@@ -91,7 +91,7 @@ public sealed partial class Ui
             for (var i = 0; i < columns.Count; i++)
             {
                 var cell = new Rect(lefts[i], line.Y, lefts[i + 1] - lefts[i], Line);
-                Painter.Text(TextStyle.Body, Cell(cell, columns[i].AlignRight), columns[i].Text(rows[index]), t.Ink, columns[i].AlignRight ? Align.Right : Align.Left);
+                Painter.Literal(TextStyle.Body, Cell(cell, columns[i].AlignRight), columns[i].Text(rows[index]), t.Ink, columns[i].AlignRight ? Align.Right : Align.Left); // cells are data: not translated
             }
         }
         Painter.PopClip();
@@ -146,7 +146,7 @@ public sealed partial class Ui
         var area = Next(height + 20f);
         Painter.Text(TextStyle.Caption, new Rect(area.X, area.Y, area.W, 18f), label, t.Ink2);
         if (values.Length > 0)
-            Painter.Text(TextStyle.Caption, new Rect(area.X, area.Y, area.W, 18f), state.Text.Get((values[^1], format, suffix)), t.Ink, Align.Right);
+            Painter.Literal(TextStyle.Caption, new Rect(area.X, area.Y, area.W, 18f), state.Text.Get((values[^1], format, suffix)), t.Ink, Align.Right);
         var box = new Rect(area.X, area.Y + 20f, area.W, height);
         Painter.Fill(box, t.Surface2, t.FrameRadius);
         Painter.Border(box, t.Line, t.FrameRadius);
@@ -174,6 +174,12 @@ public sealed partial class Ui
         Painter.CircleFill(last, 2.5f, t.Accent2);
     }
 
-    private static Vector2 Point(Rect inner, float step, int i, float value, float low, float high) =>
-        new(inner.X + i * step, inner.Bottom - Math.Clamp((value - low) / (high - low), 0f, 1f) * inner.H);
+    // Worked out in double: at 1e8 a float ±1 changes nothing (0/0), and ±3e38 overflows. A flat or unreadable span draws mid-height.
+    private static Vector2 Point(Rect inner, float step, int i, float value, float low, float high)
+    {
+        var span = (double)high - low;
+        var ratio = span > 0d ? ((double)value - low) / span : 0.5d;
+        if (!double.IsFinite(ratio)) ratio = 0.5d;
+        return new Vector2(inner.X + i * step, inner.Bottom - (float)Math.Clamp(ratio, 0d, 1d) * inner.H);
+    }
 }

@@ -71,7 +71,8 @@ public sealed partial class LaniakeaLink
     // Under _queueGate; preserve the same priorities under either limit.
     private void TrimCallbacks()
     {
-        while (_callbacks.Count > MaxQueuedCallbacks || _callbackBytes > CallbackByteLimit)
+        // An empty queue holds no bytes; the count check only guards DropOne against a miscount.
+        while (_callbacks.Count > 0 && (_callbacks.Count > MaxQueuedCallbacks || _callbackBytes > CallbackByteLimit))
         {
             DropOne();
             Interlocked.Increment(ref _droppedCallbacks);

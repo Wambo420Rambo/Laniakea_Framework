@@ -42,20 +42,47 @@ internal sealed partial class BridgeServer
         }
     }
 
-    // Writes the queued lines; tells the bridge each time the queue runs empty (it re-sends after an overflow).
-    private static void Pump(BufferedLines outgoing, StreamWriter writer, Action drained, CancellationToken token)
+    /// <summary>
+    /// How long the menu stays silent before it sends "beat" to a game of protocol 4 or newer,
+    /// which drops a menu it hasn't heard from for 15 seconds. The test seam.
+    /// </summary>
+    internal TimeSpan BeatInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Writes the queued lines; tells the bridge each time the queue runs empty (it re-sends after an overflow).
+    /// With <paramref name="beat"/>, an idle connection gets a "beat" line that often. It doesn't wait
+    /// for the menu thread: a menu that draws no frames for a while (device recovery, an attached host
+    /// that is minimized) is still the menu, and the game keeps its settings instead of falling back
+    /// to the defaults. The game does the same for its own paused loop.
+    /// </summary>
+    internal static void Pump(BufferedLines outgoing, StreamWriter writer, Action drained, CancellationToken token, TimeSpan? beat)
     {
+        var wait = beat is { } interval ? (int)Math.Clamp(interval.TotalMilliseconds, 1, int.MaxValue) : Timeout.Infinite;
         try
         {
-            while (outgoing.TryTake(out var line, Timeout.Infinite, token))
+            while (!token.IsCancellationRequested)
             {
-                writer.WriteLine(line);
-                if (outgoing.Count == 0) drained();
+                if (outgoing.TryTake(out var line, wait, token))
+                {
+                    writer.WriteLine(line);
+                    if (outgoing.Count == 0) drained();
+                }
+                else if (beat is not null && !token.IsCancellationRequested)
+                {
+                    writer.WriteLine(Wire.Beat);
+                }
             }
         }
         catch (Exception error) when (error is OperationCanceledException or IOException or ObjectDisposedException)
         {
             // Closing, or the game went away: the reader notices too.
+        }
+        finally
+        {
+            // Talk waits only a second for this thread. A write that blocked longer ends here
+            // (the pipe was closed), so the queue is released now; only once the connection is
+            // over, never while a producer could still mistake it for a slow game.
+            if (token.IsCancellationRequested) outgoing.Dispose();
         }
     }
 }

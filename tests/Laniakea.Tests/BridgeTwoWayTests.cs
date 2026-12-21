@@ -141,11 +141,36 @@ public sealed class BridgeTwoWayTests : IDisposable
         Assert.Equal(1, presses);
     }
 
+    public sealed class KeySettings
+    {
+        [Keybind] public Bind Trigger = new(Key.Mouse4, BindMode.Toggle);
+    }
+
+    // Audit N12: the game sets a keybind as "Key:Mode" text or as a LinkBind.
+    [Fact]
+    public void The_game_sets_a_keybind_as_text_or_as_a_LinkBind()
+    {
+        var (app, frame, _) = Menu(new KeySettings());
+        var link = Link(out var logged);
+        UntilLink(() => link.Connected, frame, link);
+
+        link.Set("Trigger", "F:Hold");
+        UntilLink(() => link.GetBind("Trigger").Key == "F" || logged.Any(line => line.Contains("refused")), frame, link);
+        Assert.Equal((Key.F, BindMode.Hold), (app.Settings.Trigger.Key, app.Settings.Trigger.Mode));
+
+        link.Set("Trigger", new LinkBind("G", LinkBindMode.Toggle));
+        UntilLink(() => link.GetBind("Trigger").Key == "G" || logged.Any(line => line.Contains("refused")), frame, link);
+        Assert.Equal((Key.G, BindMode.Toggle), (app.Settings.Trigger.Key, app.Settings.Trigger.Mode));
+        Assert.Equal(LinkBindMode.Toggle, link.GetBind("Trigger").Mode);
+    }
+
     // ---- Helpers ----------------------------------------------------------
 
-    private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu()
+    private (LaniakeaApp<Settings> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu() => Menu(new Settings());
+
+    private (LaniakeaApp<T> App, LaniakeaFrame Frame, LaniakeaBridge Bridge) Menu<T>(T settings) where T : class
     {
-        var app = LaniakeaMenu.Create(new Settings(), new LaniakeaOptions
+        var app = LaniakeaMenu.Create(settings, new LaniakeaOptions
         {
             Title = "twoway-" + Guid.NewGuid().ToString("N"),
             ConfigsFolder = _folder,

@@ -11,7 +11,8 @@ internal sealed partial class SettingsFile
         foreach (var store in Stores)
             if (store == Model.Rows.UserStore || Rows(store).Any(row => row.Saved))
                 document[store] = SettingsJson.Write(Rows(store));
-        if (Values.Count > 0) document["values"] = Values.Write();
+        // Values read from the file whose Saved<T> isn't made yet count too (SavedValues.Write keeps them).
+        if (Values.Write() is { Count: > 0 } values) document["values"] = values;
         var window = new JsonObject();
         if (WindowSize is { } size)
         {

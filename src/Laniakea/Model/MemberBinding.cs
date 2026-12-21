@@ -101,6 +101,15 @@ internal sealed class MemberBinding
         return _member.GetValue(target);
     }
 
+    /// <summary>The object the binding starts from: the settings object, or a list item for an item's row.</summary>
+    internal object? RootOrNull => _owner is null ? _target : _owner.RootOrNull;
+
+    /// <summary>
+    /// The JSON path from the root to this member, using each member's JSON name.
+    /// </summary>
+    internal string[] JsonPath => [.. _owner?.JsonPath ?? [],
+        _member.Attribute<System.Text.Json.Serialization.JsonPropertyNameAttribute>()?.Name ?? _member.Name];
+
     /// <summary>The same member on another object of the same class (for snapshots).</summary>
     public MemberBinding For(object other)
     {

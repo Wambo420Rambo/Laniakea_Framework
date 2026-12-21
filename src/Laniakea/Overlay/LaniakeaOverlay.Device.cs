@@ -48,9 +48,15 @@ internal sealed partial class LaniakeaOverlay
     }
 
     // The factory (tests swap it), unless the app asked for the flip-model swap chain.
-    private Dx11Device MakeDevice() => _options.FlipModelSwapChain
-        ? Dx11Device.Create(_window!.Handle, _window.Width, _window.Height, flip: true)
-        : Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
+    // A fallback from a failed GPU to software rendering is said once per app.
+    private Dx11Device MakeDevice()
+    {
+        var device = _options.FlipModelSwapChain
+            ? Dx11Device.Create(_window!.Handle, _window.Width, _window.Height, flip: true)
+            : Dx11Device.Factory(_window!.Handle, _window.Width, _window.Height);
+        if (device.FallbackHResult is { } failure) SoftwareRendering.Report(Runtime.Context.Faults, failure);
+        return device;
+    }
 
     // A new device and renderer for the same window. Pictures load again on their next use; the fonts are rebuilt.
     private bool Recover()

@@ -303,7 +303,7 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         var reader = new StreamReader(server, new UTF8Encoding(false));
         var writer = new StreamWriter(server, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
-        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        Assert.StartsWith("hello\t" + Wire.Protocol + "\t", await reader.ReadLineAsync(cancellation));
         // The refusal comes on hello; no "ready" after it. On Windows the link has
         // already hung up then, and writing it would throw "Pipe is broken".
         await writer.WriteLineAsync(Wire.Line(Wire.Hello, offered));
@@ -364,7 +364,7 @@ public sealed class BridgeRobustnessTests : IDisposable
         var cancellation = TestContext.Current.CancellationToken;
         await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
         var reader = new StreamReader(server, new UTF8Encoding(false));
-        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        Assert.StartsWith("hello\t" + Wire.Protocol + "\t", await reader.ReadLineAsync(cancellation));
         await server.WriteAsync(Encoding.UTF8.GetBytes("hello\t3\nready\n"), cancellation);
         var deadline = Environment.TickCount64 + 10_000;
         while (!link.Connected && Environment.TickCount64 < deadline) await Task.Delay(10, cancellation);
@@ -388,7 +388,7 @@ public sealed class BridgeRobustnessTests : IDisposable
         await server.WaitForConnectionAsync(cancellation).WaitAsync(TimeSpan.FromSeconds(10), cancellation);
 
         var reader = new StreamReader(server, new UTF8Encoding(false));
-        Assert.StartsWith("hello\t3", await reader.ReadLineAsync(cancellation));
+        Assert.StartsWith("hello\t" + Wire.Protocol + "\t", await reader.ReadLineAsync(cancellation));
         var junk = Encoding.UTF8.GetBytes("hello\t3\nset\tBig\t" + new string('x', LineFramer.MaxLineBytes + 10));
         try
         {

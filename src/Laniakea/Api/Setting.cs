@@ -46,7 +46,10 @@ public sealed class Setting<TValue>
     /// While a nested settings object is <c>null</c>, it does nothing. While a change
     /// waits for the menu thread, a newer one replaces it: the newest value wins.
     /// </summary>
-    public void Set(TValue value) => _onMenuThread(() =>
+    /// <exception cref="ArgumentException">The member can't be written (a get-only property or a readonly field).</exception>
+    public void Set(TValue value) => _onMenuThread(_member.Problem is { } problem
+        ? throw new ArgumentException($"{Name} {problem}, so it can't be set.", nameof(value))
+        : () =>
     {
         if (_member.TargetOrNull is null) return;
         _member.Set(value);

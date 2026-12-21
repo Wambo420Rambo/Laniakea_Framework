@@ -13,7 +13,8 @@ public readonly partial struct ControlContext
     /// field style. Returns true on the frames the text changed. While it
     /// has the keyboard the menu key types like any other key (the panic key
     /// still closes the app). <paramref name="placeholder"/> shows while empty.
-    /// <paramref name="maxLength"/> is the longest text in characters.
+    /// <paramref name="maxLength"/> is the longest text that can be typed, in characters;
+    /// a longer value is shown and kept whole.
     /// </summary>
     public bool TextField(Rect area, ref string text, string placeholder = "", int maxLength = 64, string part = "")
     {
@@ -42,8 +43,8 @@ public readonly partial struct ControlContext
         }
 
         var before = text;
-        TextInput.Draw(App.Id("##", id), inner, ref text, (uint)Math.Max(1, maxLength) + 1, TextStyle.Body, theme.Ink, theme.AccentTint,
-            out var nowActive);
+        TextInput.Draw(App.Id("##", id), inner, ref text, maxLength, TextStyle.Body, theme.Ink, theme.AccentTint,
+            out var nowActive, editing: active || hovered);
         if (nowActive)
         {
             _interaction.ActiveText = id;
@@ -96,8 +97,8 @@ public readonly partial struct ControlContext
         var focus = _interaction.InlineFocus;
         _interaction.InlineFocus = false;
         var inner = new Rect(area.X + 6f, area.Y, area.W - 12f, area.H);
-        var enter = TextInput.Draw("##" + id + ".type", inner, ref text, (uint)Math.Max(1, maxLength) + 1, TextStyle.Body, theme.Ink, theme.AccentTint,
-            out var active, focus, ImGuiNET.ImGuiInputTextFlags.AutoSelectAll);
+        var enter = TextInput.Draw("##" + id + ".type", inner, ref text, maxLength, TextStyle.Body, theme.Ink, theme.AccentTint,
+            out var active, focus, ImGuiNET.ImGuiInputTextFlags.AutoSelectAll, editing: true);
         _interaction.InlineText = text;
         _interaction.InlineFrames++;
         if (active)

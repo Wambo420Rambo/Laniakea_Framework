@@ -11,7 +11,8 @@ internal sealed partial class ChangeTracker
     /// With <paramref name="only"/>, only those rows are looked at (the rows a user edited).
     /// </summary>
     public IReadOnlyList<SettingChange> Check(ChangeReason reason, IReadOnlyCollection<Row>? only = null) =>
-        Record(reason, CheckPass(reason, only, null, false, out _));
+        Record(reason, SettleOwners(CheckPass(reason, only, null, false, out _)));
+
 
     /// <summary>
     /// <see cref="Check"/> once, then full passes with the same reason until the
@@ -33,7 +34,7 @@ internal sealed partial class ChangeTracker
     {
         var settle = new Settle();
         var first = CheckPass(reason, only, settle, valuesOnly, out var hadOnChange);
-        if (first.Count == 0 || !hadOnChange) return Record(reason, first);
+        if (first.Count == 0 || !hadOnChange) return Record(reason, SettleOwners(first));
 
         var all = new List<SettingChange>(first);
         var exhausted = true;
@@ -59,7 +60,7 @@ internal sealed partial class ChangeTracker
         }
 
         if (settle.Late is { Count: > 0 } late) all.AddRange(ReportFinal(reason, settle, late));
-        return Record(reason, all);
+        return Record(reason, SettleOwners(all));
     }
 
     private List<SettingChange> CheckPass(ChangeReason reason, IReadOnlyCollection<Row>? only,

@@ -35,7 +35,9 @@ public sealed class NumberAttribute([CallerLineNumber] int line = 0, [CallerFile
     {
         RequireType(valueType, typeof(int), typeof(float), typeof(double));
         if (!(Max > Min)) throw new NotSupportedException($"Max ({Max}) must be greater than Min ({Min})");
-        if (!(Step > 0)) throw new NotSupportedException($"Step must be above 0 ({Step})");
+        if (!(Step > 0) || !double.IsFinite(Step)) throw new NotSupportedException($"Step must be a finite number above 0 ({Step})");
+        if (valueType == typeof(int) && Math.Ceiling(Min) > Math.Floor(Max))
+            throw new NotSupportedException($"has no whole number between Min ({Min}) and Max ({Max})");
         var range = new NumberRange(Min, Max, Step, Format, Suffix ?? "");
         if (valueType == typeof(int)) return new NumberControl<int>(range);
         return valueType == typeof(float) ? new NumberControl<float>(range) : new NumberControl<double>(range);
@@ -94,16 +96,24 @@ internal sealed class NumberControl<T>(NumberRange range) : Control<T> where T :
     public override void Sanitize(ref T value) => value = Clamp(double.CreateChecked(value));
 
     /// <summary>Reads typed text (either culture's decimal point); false while it isn't a number yet.</summary>
+    /// <remarks>NaN and infinity (also an overflowing "1e400") are not numbers a user means: false.</remarks>
     public static bool TryRead(string text, out double value) =>
-        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-        || double.TryParse(text.Trim(), NumberStyles.Float, Host.LaniakeaContext.Current.DisplayCulture, out value)
-        || double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+        (double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+         || double.TryParse(text.Trim(), NumberStyles.Float, Host.LaniakeaContext.Current.DisplayCulture, out value)
+         || double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value))
+        && double.IsFinite(value);
 
     private T Clamp(double value)
     {
         if (double.IsNaN(value)) value = range.Min > double.MinValue ? range.Min : 0;
-        value = Math.Clamp(value, range.Min, range.Max);
-        if (typeof(T) == typeof(int)) value = Math.Round(value);
+        var (min, max) = (range.Min, range.Max);
+        if (typeof(T) == typeof(int))
+        {
+            // Round first, then keep to the whole numbers inside the range: [0.2, 1.8] allows only 1.
+            (min, max) = (Math.Ceiling(min), Math.Floor(max));
+            value = Math.Round(value, MidpointRounding.AwayFromZero);
+        }
+        value = Math.Clamp(value, min, Math.Max(min, max));
         return T.CreateSaturating(value);
     }
 

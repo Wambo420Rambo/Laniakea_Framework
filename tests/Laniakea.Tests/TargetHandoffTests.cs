@@ -107,6 +107,26 @@ public sealed class TargetHandoffTests
         Assert.Equal(old.Handle, tracker.Window);
     }
 
+    // Audit B6: after the game closed, Windows gave its window handle to another program.
+    [Fact]
+    public void A_window_handle_reused_by_another_process_is_not_followed()
+    {
+        var old = new Window(101);
+        var source = new Windows(old);
+        var tracker = new TargetTracker(new LaniakeaOptions { TargetProcessId = GameProcess }, source);
+        var lost = 0;
+        tracker.Lost += () => lost++;
+        tracker.Update(0);
+        Assert.Equal(old.Handle, tracker.Window);
+
+        source.Open[0] = new Window(101, Process: 9999); // same handle, another owner
+        tracker.Update(1);
+        Assert.Equal(old.Handle, tracker.Window); // the owner is checked on the lookup interval, not every frame
+        tracker.Update(500);
+        Assert.False(tracker.Found);
+        Assert.Equal(1, lost);
+    }
+
     private sealed record Window(nint Handle, int Process = GameProcess, string Class = GameClass, int Width = 1280)
     {
         public bool Hidden, Minimized;

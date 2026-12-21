@@ -86,4 +86,14 @@ public class VersionTests
         Assert.True(Version.Parse(StableVersion()) <= Version.Parse(version.Split('-')[0]));
         Assert.Contains("Requires 1.4.0 or later", File.ReadAllText(Path.Combine(Root(), "docs-site/docs/features/options.mdx")));
     }
+
+    // release.ps1 dates "## Unreleased (<version>)" in the release commit and refuses a version without notes.
+    [Fact]
+    public void The_changelog_opens_with_the_version_being_built()
+    {
+        var props = File.ReadAllText(Path.Combine(Root(), "Directory.Build.props"));
+        var version = Regex.Match(props, "<LaniakeaVersion>([^<]+)</LaniakeaVersion>").Groups[1].Value;
+        var first = File.ReadLines(Path.Combine(Root(), "CHANGELOG.md")).First(line => line.StartsWith("## ", StringComparison.Ordinal));
+        Assert.Matches("^## (Unreleased \\(" + Regex.Escape(version) + "\\)|" + Regex.Escape(version) + " - \\d{4}-\\d{2}-\\d{2})$", first);
+    }
 }

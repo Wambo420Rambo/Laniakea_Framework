@@ -28,6 +28,17 @@ replaces the waiting one. `Set(s => ...)` queues every call.
 `menu.Setting(...).Value` reads the live member with the same thread rules as
 reading the field directly; use `menu.Snapshot()` for related values.
 
+`menu.Settings` itself belongs to `render`: read and write its members there,
+in `Set` or in `OnChange`. From any other thread that is a data race with the
+menu: read with `menu.Snapshot()` and change with `Set` or a `menu.Setting(...)`
+handle's `Set`. A handle's `Value` is a live read, not a safe one. In a loop
+that runs every frame, make the `Setting` handle once: `Set(s => s.X, v)` builds
+an expression and a closure on each call.
+
+`menu.Log.Written` runs on the thread that writes the line: the bridge logs from
+its pipe thread (`bridge server`), so a handler hands UI work to `render`
+itself.
+
 **Tests:** `LatestChangeTests`, `LifecycleTests`, `BackgroundWriterTests`,
 `BridgeRobustnessTests`.
 

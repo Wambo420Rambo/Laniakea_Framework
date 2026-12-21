@@ -105,7 +105,7 @@ public sealed partial class LaniakeaLink
         }
 
         if (ok) return value;
-        CannotConvert("Get", name, typeof(T).Name, text);
+        CannotConvert("Get", name, typeof(T).Name, text, Values.TakeLastFailure());
         return fallback;
     }
 
@@ -161,7 +161,7 @@ public sealed partial class LaniakeaLink
         }
 
         if (ok) return value;
-        CannotConvert("Setting", handle.Name, typeof(T).Name, text);
+        CannotConvert("Setting", handle.Name, typeof(T).Name, text, Values.TakeLastFailure());
         return handle.Fallback;
     }
 }

@@ -5,10 +5,15 @@ namespace Laniakea.Bridge;
 // The listening loop: one pipe instance per game, again and again until the menu closes.
 internal sealed partial class BridgeServer
 {
+    // A name still held by a closing menu: tried this often, this far apart, before giving up.
+    internal const int OpenAttempts = 5;
+    internal const int OpenRetryMilliseconds = 1000;
+
     private void Run()
     {
         long? restartDeadline = null;
         var failures = 0;
+        var openAttempts = 0;
         while (!_stop.IsCancellationRequested)
         {
             NamedPipeServerStream server;
@@ -23,6 +28,14 @@ internal sealed partial class BridgeServer
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 // Most likely another menu (or another program) already has a pipe with this name.
+                // A menu that is just closing frees it within moments: try a few times first. With
+                // FirstPipeInstance, Windows reports a taken name as access denied, so both count.
+                if (++openAttempts < OpenAttempts)
+                {
+                    if (_stop.Token.WaitHandle.WaitOne(OpenRetryMilliseconds)) return;
+                    continue;
+                }
+
                 _bridge.Failed($"The bridge \"{_pipe}\" couldn't open: {error.Message}", "Could not start the game connection.");
                 return;
             }
@@ -34,6 +47,7 @@ internal sealed partial class BridgeServer
                 return;
             }
 
+            openAttempts = 0;
             using (server)
             {
                 try
