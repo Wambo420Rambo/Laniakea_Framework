@@ -3,7 +3,7 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
-## Unreleased (1.7.0)
+## 1.7.0 - 2026-12-22
 
 The last planned release. Laniakea UI is no longer maintained after 1.7.0.
 
