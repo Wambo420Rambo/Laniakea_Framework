@@ -11,8 +11,8 @@ internal interface ISavedValue
     /// <summary>The value as JSON.</summary>
     JsonNode? Write();
 
-    /// <summary>Puts a saved value back; one that doesn't fit is ignored.</summary>
-    void Read(JsonNode? json);
+    /// <summary>Puts a saved value back; false keeps the original JSON for the next save.</summary>
+    bool Read(JsonNode? json);
 }
 
 /// <summary>
@@ -25,6 +25,15 @@ internal sealed class SavedValues
     private readonly Dictionary<string, ISavedValue> _values = [];
     private readonly List<ISavedValue> _list = [];
     private JsonObject _loaded = [];
+
+    // Bound to a non-notifying log sink. Never run user callbacks under _gate.
+    internal Action<string>? Unreadable { get; set; }
+
+    private void Restore(string key, ISavedValue saved)
+    {
+        if (_loaded.TryGetPropertyValue(key, out var json) && !saved.Read(json))
+            Unreadable?.Invoke(key);
+    }
 
     public int Count
     {
@@ -44,7 +53,7 @@ internal sealed class SavedValues
                 return existing as Saved<T> ?? throw new InvalidOperationException(
                     $"\"{key}\" is already a saved value of another type. Use one key per value.");
             var saved = new Saved<T>(key, defaultValue);
-            if (_loaded.TryGetPropertyValue(key, out var json)) ((ISavedValue)saved).Read(json);
+            Restore(key, saved);
             _values[key] = saved;
             _list.Add(saved);
             return saved;
@@ -57,7 +66,7 @@ internal sealed class SavedValues
         {
             _loaded = values;
             foreach (var (key, value) in _values)
-                if (values.TryGetPropertyValue(key, out var json)) value.Read(json);
+                Restore(key, value);
         }
     }
 
@@ -66,7 +75,8 @@ internal sealed class SavedValues
         lock (_gate)
         {
             var json = new JsonObject();
-            foreach (var (key, json2) in _loaded) json[key] = json2?.DeepClone(); // values whose Saved isn't made yet stay in the file
+            foreach (var (key, node) in _loaded)
+                if (!_values.ContainsKey(key)) json[key] = node?.DeepClone();
             foreach (var (key, value) in _values) json[key] = value.Write();
             return json;
         }

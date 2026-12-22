@@ -54,7 +54,7 @@ internal sealed class TopBar(Skin skin, bool closeButton = true)
         var closed = closeButton && DrawClose(p, close, bar);
 
         var lineY = bar.Y + t.TopBarHeight;
-        p.Line(new Vector2(bar.X, lineY), new Vector2(bar.Right, lineY), t.Line);
+        p.Divider(new Vector2(bar.X, lineY), new Vector2(bar.Right, lineY), t.Line);
         return closed;
     }
 

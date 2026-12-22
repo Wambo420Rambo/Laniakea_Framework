@@ -20,7 +20,7 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
     private const float KeyWidth = 58f;
 
     private string _name = "";
-    private string? _armed;
+    private string? _armed, _deleteRevision;
     private long _armedUntil;
 
     public override bool Wide => true;
@@ -115,13 +115,20 @@ internal sealed partial class ConfigsControl : Control<ConfigList>
         {
             if (!armed)
             {
+                try { _deleteRevision = list.Store.Revision(config.Name); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    _armed = null;
+                    Notifications.Show(error.Message, NoticeKind.Error);
+                    return;
+                }
                 _armed = config.Name;
                 _armedUntil = Environment.TickCount64 + ArmMilliseconds;
             }
             else
             {
                 _armed = null;
-                if (!Report(Delete(list, config.Name), $"Deleted config \"{config.Name}\"")) return;
+                if (!Report(Delete(list, config.Name, _deleteRevision), $"Deleted config \"{config.Name}\"")) return;
                 context.Changed();
             }
         }

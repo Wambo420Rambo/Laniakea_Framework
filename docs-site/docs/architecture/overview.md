@@ -52,7 +52,7 @@ See [When to use it](../bridge/overview.mdx#when-to-use-it).
 | `src/Laniakea/Rendering/` | `Painter`, `Rect`, text styles (public); skin, textures, text cache (internal) | partly |
 | `src/Laniakea/Persistence/`, `Configs/`, `Theming/` | Settings file, configs and share codes, themes | no |
 | `src/Laniakea.Bridge/` | Game side: `LaniakeaLink`, `LinkBind` | yes |
-| `src/Laniakea.Analyzers/` | Compile-time checks (`LUI001`–`LUI007`) and the source generator that describes settings classes (trimming, Native AOT), shipped inside the `Laniakea` package | no API |
+| `src/Laniakea.Analyzers/` | Compile-time checks (`LUI001`–`LUI008`) and the source generator that describes settings classes (trimming, Native AOT), shipped inside the `Laniakea` package | no API |
 
 The public surface is frozen in `tests/Laniakea.Tests/PublicApi.txt`.
 

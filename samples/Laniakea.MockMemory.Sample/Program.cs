@@ -5,13 +5,13 @@ using Laniakea.Rendering;
 // A menu wired to a pretend memory hook. The pieces, and how they talk:
 //
 //   Settings.cs    the menu: toggles and sliders the user changes
-//   GameHook.cs    one method per feature: Esp(), Aimbot(), GodMode()...
+//   GameHook.cs    one method per feature: Esp(), Aimbot(), Immortality()...
 //   MockProcess.cs pretend process memory: Attach / Read<T> / Write<T>, all in a dictionary
 //   MockGame.cs    a pretend game that lives in that dictionary
 //
 // Two loops call the features:
 //   - the overlay's OnDraw, every frame: Esp() reads positions and draws boxes;
-//   - a hook thread, TickRate times a second: Tick() runs Aimbot(), GodMode() and the rest.
+//   - a hook thread, TickRate times a second: Tick() runs Aimbot(), Immortality() and the rest.
 // The menu never calls the game itself; it only changes settings that the features read.
 // Everything is simulated inside this program; nothing outside it is opened or changed.
 

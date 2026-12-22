@@ -129,7 +129,7 @@ internal static class Icons
                 }
                 break;
 
-            case Icon.Cog:
+            case Icon.Gear:
                 p.Circle(P(10, 10), 2.6f * s, colour, stroke);
                 p.Circle(P(10, 10), 5.6f * s, colour, stroke);
                 for (var i = 0; i < 8; i++)

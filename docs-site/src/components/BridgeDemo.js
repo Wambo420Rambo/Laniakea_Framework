@@ -2,7 +2,7 @@ import React, {useRef, useState} from 'react';
 import {Stage} from './Laniakea';
 import b from './BridgeDemo.module.css';
 
-const defaults = {LogTest: false, Speed: 1};
+const defaults = {Immortality: false, Speed: 1};
 
 export function BridgeDemo() {
   const [values, setValues] = useState(defaults);
@@ -31,13 +31,14 @@ export function BridgeDemo() {
       append([['×', 'Connection closed. Game uses defaults.']]);
       return;
     }
-    const {LogTest, Speed} = latest.current;
+    const {Immortality, Speed} = latest.current;
     append([
-      ['←', 'hello\t3\t4812'],
-      ['→', 'hello\t3'],
-      ['→', `set\tLogTest\t${LogTest}`],
+      ['←', 'hello\t4\t4812\t3'],
+      ['→', 'hello\t4'],
+      ['→', `set\tImmortality\t${Immortality}`],
       ['→', `set\tSpeed\t${Speed}`],
       ['→', 'ready'],
+      ['→', 'menu\topen'],
     ]);
   }
 
@@ -48,8 +49,8 @@ export function BridgeDemo() {
         <section className={b.panel}>
           <h3>Menu settings</h3>
           <label className={b.row}>
-            <span>Log test</span>
-            <input type="checkbox" checked={values.LogTest} onChange={(e) => change('LogTest', e.target.checked)} />
+            <span>Immortality</span>
+            <input type="checkbox" checked={values.Immortality} onChange={(e) => change('Immortality', e.target.checked)} />
           </label>
           <label className={b.speed}>
             <span className={b.row}>Speed <strong>{values.Speed}×</strong></span>
@@ -67,7 +68,7 @@ export function BridgeDemo() {
         <section className={b.panel}>
           <h3>Game sees</h3>
           <p className={b.status}>{connected ? 'Connected' : 'Disconnected · defaults'}</p>
-          <div className={b.row}>Log test <strong>{game.LogTest ? 'On' : 'Off'}</strong></div>
+          <div className={b.row}>Immortality <strong>{game.Immortality ? 'On' : 'Off'}</strong></div>
           <div className={b.row}>Speed <strong>{game.Speed}×</strong></div>
           <button type="button" onClick={toggleConnection}>{connected ? 'Disconnect' : 'Reconnect'}</button>
         </section>

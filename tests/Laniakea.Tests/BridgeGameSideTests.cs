@@ -281,10 +281,31 @@ public sealed class BridgeGameSideTests : IDisposable
         menu.Send(Wire.Menu, Wire.Open);
         Until(() => visible, link); // queued after both setting messages
 
+        Assert.True(link.Connected);
+        Assert.Contains("incomplete", link.Problem!);
+        Until(() => menu.Heard.Any(fields => fields.Count == 1 && fields[0] == "partial"), link);
         Assert.Equal(("Entry0", "2"), Assert.Single(changes));
         Assert.Equal(2, link.Get<int>("Entry0"));
         Assert.Equal(-1, link.Get("Extra", -1));
         Assert.Single(logged, line => line.Contains("new setting names are ignored."));
+    }
+
+    [Fact]
+    public void Partial_sync_reports_stale_values_only_for_the_current_connection()
+    {
+        using var link = LaniakeaLink.Connect(_name);
+        using (var menu = new FakeMenu(_name, ("Count", "1")))
+        {
+            Until(() => link.Connected, link);
+            menu.Send("partial");
+            Until(() => link.Problem?.Contains("incomplete") == true, link);
+            Assert.Equal(1, link.Get("Count", 0));
+        }
+        Until(() => !link.Connected, link);
+        using var next = new FakeMenu(_name, ("Count", "2"));
+        Until(() => link.Connected, link);
+        Assert.Null(link.Problem);
+        Assert.Equal(2, link.Get("Count", 0));
     }
 
     [Fact]

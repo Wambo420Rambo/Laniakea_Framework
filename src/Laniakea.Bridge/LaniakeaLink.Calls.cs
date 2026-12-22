@@ -69,54 +69,33 @@ public sealed partial class LaniakeaLink
     /// <see cref="Changed"/> callbacks. Setting the current value is not acknowledged separately.
     /// Dropped while not connected. A refusal (no such setting, a value that doesn't
     /// fit, or the menu turned this off) is written to <see cref="Log"/> once per name.
+    /// A value that cannot be formatted, or exceeds the line limit, is not sent.
     /// </summary>
     public void Set(string name, object? value)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
         if (_readySession is not { } session || !CheckName(name, "Set")) return;
-        Send(session, Wire.Line(Wire.Put, name, Values.Format(value)), "Set", name);
+        SendValue(session, Wire.Put, name, value, "Set");
     }
 
     /// <summary>
     /// Sends a live value to the menu (read there with <c>menu.Bridge.Value</c>). Dropped while not connected.
-    /// A value over 1 MB as text is not sent (the menu would drop the connection); <see cref="Log"/> says so once per name.
+    /// A value that cannot be formatted, or exceeds the 1 MB line limit, is not sent;
+    /// <see cref="Log"/> says so once per name. The connection stays open.
     /// </summary>
     public void Publish(string name, object? value)
     {
         if (_readySession is { } session && CheckName(name, "Publish"))
-            Send(session, Wire.Line(Wire.Publish, name, Values.Format(value)), "Publish", name, name);
+            SendValue(session, Wire.Publish, name, value, "Publish", name);
     }
 
     /// <summary>Shows a notification in the menu. Dropped while not connected, and when the text is over 1 MB.</summary>
     public void Note(string text, LinkNotice kind = LinkNotice.Info)
     {
-        if (_readySession is { } session) Send(session, Wire.Line(Wire.Note, kind.ToString(), text), "Note", null);
-    }
-
-    private bool CheckName(string name, string call)
-    {
-        if (LineFramer.ValidName(name)) return true;
-        Warn("invalid-name:" + call, call + ": a bridge setting name is empty or too long.");
-        return false;
-    }
-
-    // One line for the menu, unless it is longer than the menu takes. The warning's
-    // texts are built only when there is something to warn about.
-    private void Send(Session session, string line, string call, string? name, string? latestKey = null)
-    {
-        if (LineFramer.TooLong(line) is var bytes and > 0)
-        {
-            var key = name is null ? "too-long:" + call : "too-long:" + call + ":" + name;
-            Warn(key, $"{(name is null ? call : call + "(\"" + name + "\")")}: the text is {bytes / 1024} KB, more than the bridge's {LineFramer.MaxLineBytes / 1024} KB line limit, so it isn't sent.");
-            return;
-        }
-
-        lock (_gate)
-        {
-            if (!ReferenceEquals(_readySession, session) || session.Outgoing.TryAdd(line, latestKey)) return;
-        }
-
-        QueueFull();
+        if (_readySession is not { } session) return;
+        if (Wire.TryBoundedLine(Wire.Note, kind.ToString(), text, out var line, out var bytes))
+            Send(session, line, "Note", null);
+        else WarnTooLong("Note", null, bytes);
     }
 
     /// <summary>

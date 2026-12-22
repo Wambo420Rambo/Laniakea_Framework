@@ -170,6 +170,7 @@ public sealed partial class LaniakeaLink
             _values.Clear();
             _settingBytes = 0;
             _saidSettingLimit = false;
+            _incomplete = false;
             _generation++;
             _menuOpen = false;
             if (_readySession is null) return;

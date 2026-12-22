@@ -140,7 +140,9 @@ $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
 Step 'Verify the exact release zip'
 $pwsh = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue
 if (!$pwsh) { throw 'PowerShell 7 (pwsh) is required to verify the release zip before tagging.' }
-& $pwsh.Source -NoProfile -File "$root/tests/package-smoke.ps1" -ReleaseZip $zip
+$localChecks = @()
+if (!$NoDesktopTests) { $localChecks = @('-AotRestartCheck', '-DesktopExitCheck') }
+& $pwsh.Source -NoProfile -File "$root/tests/package-smoke.ps1" -ReleaseZip $zip @localChecks
 Check 'Exact release zip smoke'
 if (git status --porcelain) { throw 'Package verification changed tracked files; no tag was created.' }
 

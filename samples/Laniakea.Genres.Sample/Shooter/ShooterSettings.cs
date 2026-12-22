@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Laniakea.Genres.Shooter;
 
 // A tactical 5v5 shooter menu ("Arctic Ops" theme). UI only: the fields are what
-// a mod would read. Shows: groups, tabs, EnableIf/ShowIf, OptionsOf (the cog),
+// a mod would read. Shows: groups, tabs, EnableIf/ShowIf, OptionsOf (the gear),
 // keybinds, hotkeys, ranges, flags dropdowns, zone picker, lists, buttons, labels.
 public sealed class ShooterSettings
 {
@@ -73,7 +73,7 @@ public sealed class ShooterSettings
     [Page("Players", Group = "Visuals", Icon = Icon.Eye)]
     [Section("Boxes", Icon = Icon.Eye)]
     [Color]                                    public Vector4 EnemyColor = new(1.00f, 0.30f, 0.37f, 1);
-    [Toggle(Label = "Boxes", Description = "The cog opens the box options.")]
+    [Toggle(Label = "Boxes", Description = "The gear opens the box options.")]
                                                public bool    Boxes = true;
     [Dropdown(OptionsOf = nameof(Boxes))]      public BoxKind BoxKind = BoxKind.Corners;
     [Toggle(Label = "Filled", OptionsOf = nameof(Boxes))] public bool BoxFilled;
@@ -126,7 +126,7 @@ public sealed class ShooterSettings
 
     // ── Misc ────────────────────────────────────────────────────────────
 
-    [Page("Utility", Group = "Misc", Icon = Icon.Cog)]
+    [Page("Utility", Group = "Misc", Icon = Icon.Gear)]
     [Section("Movement", Icon = Icon.Move)]
     [Toggle(Label = "Bunny hop")]              public bool BunnyHop;
     [Toggle(Label = "Auto strafe")]            public bool AutoStrafe;

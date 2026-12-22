@@ -29,6 +29,9 @@ integrity checks or detection systems. Using it in multiplayer games or games
 protected by anti-cheat can get your account banned.
 :::
 
+Whether a mod is allowed at all is up to the game's rules and terms of
+service. Read them before you use any mod online.
+
 ## The overlay and the game
 
 ### Does the menu show in OBS, Discord or screenshots?
@@ -65,7 +68,7 @@ that is, and moves with it. Without one, it covers the main monitor. Set
 ### Why is there no taskbar button or Alt+Tab entry?
 
 The overlay is a tool window, so it doesn't clutter the taskbar over a game.
-Open it with the menu key. Exit with the sidebar button (**Exit app** since 1.5.1, **Unload** in 1.5.0) or the panic key.
+Open it with the menu key. Exit with **Exit app** in the sidebar or the panic key.
 `ShowInTaskbar = true` gives it a taskbar button and an Alt+Tab entry.
 
 ### Does the overlay cost FPS?
@@ -165,13 +168,13 @@ data or actions with the game. A compatible .NET 10 Windows host that loads
 typically use a separate menu. For that setup:
 
 ```csharp
-// Menu app
+// Menu app: opens the bridge
 menu.OpenBridge("MyGame");
 
-// BepInEx plugin
-var link = LaniakeaLink.Connect("MyGame");   // Awake
+// BepInEx plugin: joins it, by the same name
+var link = LaniakeaLink.Connect("MyGame"); // Awake
 link.Poll();                               // Update, every frame
-var god = link.Get("GodMode", false);      // any setting, by member name
+var immortality = link.Get("Immortality", false);      // any setting, by member name
 ```
 
 For the decision and threading rules, see [When to use it](../bridge/overview.mdx#when-to-use-it).
@@ -185,7 +188,7 @@ For this example, follow the [BepInEx 5 / Unity Mono tutorial](./bepinex.mdx).
 - The plugin calls `link.Poll()` every frame.
 - Menu and game run as the same Windows user.
 - `link.LogTraffic = true` and `link.Log` show what crosses the pipe.
-- Only one menu can hold a bridge name. **Since 1.6.0** a name still held by a
+- Only one menu can hold a bridge name. A name still held by a
   menu that is just closing is tried again five times, a second apart, before
   the menu reports that the bridge couldn't open.
 
@@ -231,12 +234,6 @@ start values. `ThemePageParts` shows only some of its cards. See
 | `PanicKey` can't be Delete or Backspace | They delete text and are too easy to hit. |
 | VSync on the overlay | It paces the overlay's own window, not the game, and keeps it from burning a GPU core. |
 | The panel names "Watermark" and "Notifications" | Laniakea UI's own panels use them. |
-
-### Can I use it for online games?
-
-Laniakea UI is a UI framework for your own mods and tools. Whether a mod is allowed
-in a game is up to that game's rules and terms of service; read them before
-you use any mod online.
 
 ## Next
 

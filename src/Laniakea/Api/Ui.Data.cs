@@ -67,7 +67,7 @@ public sealed partial class Ui
             }
             Painter.Text(TextStyle.Caption, text, columns[i].Title, hovered ? t.Ink : t.Ink3, columns[i].AlignRight ? Align.Right : Align.Left);
         }
-        Painter.Line(new Vector2(area.X, area.Y + Head), new Vector2(area.Right, area.Y + Head), t.Line);
+        Painter.Divider(new Vector2(area.X, area.Y + Head), new Vector2(area.Right, area.Y + Head), t.Line);
 
         Sort(state, rows, columns);
         var body = new Rect(area.X, area.Y + Head, area.W, area.H - Head);

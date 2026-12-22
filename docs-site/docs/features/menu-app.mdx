@@ -50,6 +50,7 @@ menu.Closed.Wait();    // call menu.Run() instead of these two lines to start an
 | `Error` | `Exception?` | The error that closed the menu, a final settings-save failure, or `null`. |
 | `Translate` | `Func<string,string?>?` | Runtime translator. See [language switching](./options.mdx#switching-the-language-while-the-menu-runs). |
 | `NotificationCorner` | `ScreenCorner` | Runtime notification position. |
+| `KeyboardNavigation` | `bool` | Turns arrow-key and Tab navigation on or off while the menu runs. Starts as [`LaniakeaOptions.KeyboardNavigation`](./options.mdx#keys-and-window). Not saved by itself. |
 | `Theme` | `Theme` | The app's theme. Set it from any thread to [change the look while the menu runs](./themes.mdx#changing-the-theme-while-the-menu-runs). |
 | `Pages` | `PageList` | [Code pages](./code-pages.mdx). |
 | `Panels` | `PanelList` | [Panels and HUDs](./panels.mdx). |
@@ -82,6 +83,7 @@ menu.Closed.Wait();    // call menu.Run() instead of these two lines to start an
 | `Load` | The settings file at start-up. |
 | `Reset` | Reset, or a right-click on a row's label. |
 | `Config` | A config that was loaded or imported. |
+| `Redo` | Ctrl+Y or Ctrl+Shift+Z, which brings back what Ctrl+Z took back. |
 | `Undo` | Ctrl+Z. Undo covers user changes and resets, plus config loads and imports. See [Search, undo and reset](./search-undo-reset.md). |
 | `Game` | The game, through the bridge (`link.Set`). See [Laniakea.Bridge](../bridge/overview.mdx#changing-settings-from-the-game). Not undone by Ctrl+Z. |
 
@@ -112,6 +114,10 @@ menu.Set("Fov", 30f);                            // by name, for scripts and too
 `Set` is safe from any thread. While the menu runs, the change is applied on
 its thread between frames, so it never races the user. Values are put back in
 range, `Changed` fires with `ChangeReason.Code`, and the settings are saved.
+Waiting single-member changes (both name and expression forms, and setting
+handles) coalesce to the latest value per member, but never across a queued
+`Set(s => ...)` action. The action observes earlier changes; later keyed
+changes apply after it.
 
 ### A setting handle for hot paths
 
@@ -158,7 +164,7 @@ frame. Rows only, not `[Section]` cards.
 Before `Start` and after the menu closed, `Set` runs at once on your thread,
 and so do `Changed`, `Watch` and `OnChange`. A `Set` that comes while the menu
 is closing waits until the final save is done, then is applied and saved too.
-**Since 1.5.0:** Late changes to `Translate`, `NotificationCorner`, `Theme` and
+Late changes to `Translate`, `NotificationCorner`, `Theme` and
 `Pages` also wait for the final save. While the menu runs, they are queued
 between frames. A `Set` after the old menu retires can change its in-memory
 settings but does not write its settings file.
@@ -175,7 +181,7 @@ keep your code safe:
 
 | Runs on the menu (render) thread | Safe from any thread |
 |---|---|
-| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive`, `Translate`, `NotificationCorner`, `Theme` |
+| `Changed`, `OnChange`, `Watch` handlers, `ShowIf`/`EnableIf` code conditions, `Frame`, `Closing`, `Shown`, `Hidden`, `ButtonPressed`, `TargetFound`, `TargetLost`, `ExclusiveFullscreen`, `[Button]` methods, custom `Draw` | `menu.Set`, `Setting.Set`, `menu.Snapshot()`, `Visible`, `ShowPage`, `Pages`, `Panels`, `Saved<T>`, `Log`, `LaniakeaMenu.Notify`, `Bind.IsActive`, `Translate`, `NotificationCorner`, `KeyboardNavigation`, `Theme` |
 
 - `Setting.Value` directly reads the live member. A local variable cannot make a
   multi-part read atomic. Copying a list reference still shares the same list.
@@ -187,7 +193,7 @@ keep your code safe:
   with the completed frame. Read `Version` first, then `Snapshot()`. If a
   newer frame arrives between those calls, the next version check can cause
   an extra read. The current frame's pending changes appear at its end.
-- **Since 1.6.0:** `Snapshot()` never waits for your code. While the app starts
+- `Snapshot()` never waits for your code. While the app starts
   and loads its file, other threads get the copy taken at `Create`: the values from before the
   start (usually the class defaults), not the loaded file. The loaded values
   arrive with the first completed frame. Before the start, while a `Set` on another thread

@@ -50,7 +50,7 @@ is opt-in and must be passed to both sides.
 | Picture | 16 MB, local files only | A network path (`\\server\…`, `//…`) or URL (`…://…`) is refused. |
 | A game's change request (`link.Set`) | Only settings the game can read, and not while the menu shows them locked (`EnableIf`) | Refused with a reason; `bridge.AllowGameChanges = false` refuses all. |
 
-**Since 1.5.0:** The game also checks that the Windows pipe owner is its own
+The game also checks that the Windows pipe owner is its own
 account and does not permit the server to impersonate it. This is not a
 separate identity boundary for programs running as that same account. Each
 send queue also caps estimated retained data at 8 MiB; the callback queue

@@ -25,6 +25,7 @@ namespace Laniakea.Bridge
             double number => number.ToString("R", Invariant),
             IEnumerable items => Json.Write(items),
             _ when Size(value.GetType()) > 0 => Join(value),
+            _ when UnityText(value) is { } unity => unity,
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? "",
         };

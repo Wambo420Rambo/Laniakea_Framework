@@ -6,7 +6,7 @@ namespace Laniakea.Shell;
 
 /// <summary>
 /// Sidebar button that closes the whole app. The first click arms it for
-/// three seconds ("Confirm exit"); a second click while armed closes.
+/// three seconds ("Confirm exit"); a second click after 300 ms while armed closes.
 /// </summary>
 internal sealed class UnloadButton(Skin skin, Key panicKey)
 {
@@ -15,11 +15,31 @@ internal sealed class UnloadButton(Skin skin, Key panicKey)
     private Theme t => skin.Theme;
 
     private const long ArmMilliseconds = 3000;
+    private const long ConfirmDelayMilliseconds = 300;
     private long _armedUntil;
 
     public bool Armed => _armedUntil != 0;
 
     public void Disarm() => _armedUntil = 0;
+
+    // An early double click is ignored, without shortening or extending the
+    // original confirmation window. Use the same clock for expiry and clicks.
+    internal bool Click(long now)
+    {
+        Expire(now);
+        if (!Armed)
+        {
+            _armedUntil = now + ArmMilliseconds;
+            return false;
+        }
+
+        return now >= _armedUntil - ArmMilliseconds + ConfirmDelayMilliseconds;
+    }
+
+    private void Expire(long now)
+    {
+        if (Armed && now > _armedUntil) Disarm();
+    }
 
     /// <summary>
     /// Draws the button with a divider above it. Returns true when the user
@@ -28,18 +48,15 @@ internal sealed class UnloadButton(Skin skin, Key panicKey)
     public bool Draw(Painter p, Rect area, bool blocked)
     {
         var now = Environment.TickCount64;
-        if (Armed && now > _armedUntil) Disarm();
+        Expire(now);
 
-        p.Line(area.Min, new Vector2(area.Right, area.Y), t.Line);
+        p.Divider(area.Min, new Vector2(area.Right, area.Y), t.Line);
         var button = new Rect(area.X, area.Y + (area.H - t.ButtonHeight), area.W, t.ButtonHeight);
 
         var confirmed = false;
         var hovered = false;
         if (!blocked && Interact.Released("##unload", button, button, out hovered))
-        {
-            if (Armed) confirmed = true;
-            else _armedUntil = now + ArmMilliseconds;
-        }
+            confirmed = Click(now);
 
         if (hovered)
         {

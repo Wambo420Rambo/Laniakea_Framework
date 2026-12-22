@@ -72,7 +72,7 @@ Plus the [common properties](./index.mdx#common-properties).
   as soon as it is a number.
 - A value from a file, config, share code or `menu.Set` is clamped into
   `[min, max]`.
-- **Since 1.6.0:** `NaN` and `Infinity` (also an overflowing `1e400`) are not
+- `NaN` and `Infinity` (also an overflowing `1e400`) are not
   accepted as typed numbers. On an `int`, the value stays inside fractional
   limits (`[Number(0.5, 9.5)]` allows only 1 to 9), and a value exactly between
   two steps rounds up, away from zero.
@@ -93,7 +93,7 @@ ui.Number("Scale", ref scale, 0.5f, 2f, step: 0.1f, format: "0.0");
 ```
 
 `ui.Number` takes a `float` (with `format`) or an `int` (without). It has no
-`double` form, unlike the attribute. **Since 1.6.0:** An empty or inverted
+`double` form, unlike the attribute. An empty or inverted
 range from code doesn't throw: `max` becomes `min`.
 
 ## See also

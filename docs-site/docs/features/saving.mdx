@@ -16,15 +16,14 @@ every start uses the class defaults. With `ConfigsPage = true` the user also
 gets named configs and short share codes. A few attributes decide what goes
 where.
 
-The settings path is finalized at the first successful startup load. If a
-backend fails after that load and you retry the same app, it keeps that path and
-the accepted edits rather than reading a different location. An explicit
-absolute `SettingsFile` path is always used as given.
+This page covers what you need for a normal menu. What happens to a broken
+file, the size limits and the backup switch are on
+[Saving: limits and recovery](./saving-recovery.mdx).
 
 ## Live demo
 
 Change all three rows, then press *Restart the app*. *Field of view* and
-*Log folder* come back from the file; *Immortal* is `[NotSaved]`, so it
+*Log folder* come back from the file; *Immortality* is `[NotSaved]`, so it
 starts off again. The share code never holds the log folder, because it is
 `[NotShared]`.
 
@@ -33,7 +32,7 @@ starts off again. The share code never holds the log folder, because it is
 ```csharp
 [Section("Player", Icon = Icon.User)]
 [Slider(0, 180, Format = "0°", Label = "Field of view")] public float  Fov = 42;
-[Toggle, NotSaved]                                        public bool   Immortal;
+[Toggle, NotSaved]                                        public bool   Immortality;
 [Text, NotShared]                                         public string LogFolder = @"C:\Logs";
 ```
 
@@ -48,38 +47,45 @@ starts off again. The share code never holds the log folder, because it is
 | Key bind settings | yes | yes | only with `includeKeys` | yes |
 | Row hotkeys | yes | yes | only with `includeKeys` | no |
 
-Laniakea UI's own Theme and Configs rows are never sent over the bridge. A
-`[Saved]` record or other object goes over the bridge as its `ToString()`
-text, which the game can't read back into the object; send a string, number,
-`bool`, enum, vector or list instead.
+- Laniakea UI's own Theme and Configs rows stay out of the bridge.
+- A row's hotkey is separate from its value. A `[NotSaved]` row can still share
+  its hotkey when keys are included. Add `[NotShared]` to exclude both.
+- The game gets a `[Saved]` list, or an object with excluded fields, as JSON.
+  Another object may arrive as its `ToString()` text. For values the game reads,
+  use simple types or typed lists.
 
 ### Excluded fields inside `[ListOf]`
 
-**Since 1.5.0:** These rules also apply to fields inside nested list items:
+`[NotSaved]` and `[NotShared]` also work on a single field of a list item, at
+any depth:
 
-- `[NotSaved]` fields stay out of settings files, named configs, share codes
-  and the Bridge. The settings file no longer restores their values from
-  older files.
-- `[NotShared]` fields stay in local settings and named config files, but are
-  left out of share codes and the Bridge. Share codes include nested key
-  binds only with `includeKeys: true`.
-- Import replaces a list as a whole; items have no stable identity to match
-  across reordered copies. Named config loads skip lists with `[NotSaved]`
-  fields, and (**since 1.6.0**) lists whose items lack their key binds, as in an
-  older or hand-edited file, so those binds aren't reset. Share-code imports
-  and `link.Set` skip or refuse lists with either exclusion. Other valid settings can still apply. Edit those list
-  items in the menu instead. The game can still read the shared fields.
+- A `[NotSaved]` field stays out of the settings file, configs, share codes and
+  the bridge.
+- A `[NotShared]` field is saved in the settings file and in configs, but stays
+  out of share codes and the bridge.
+- Nested key binds are in a share code only with `includeKeys: true`.
 
-Use typed JSON item fields. If the framework cannot safely filter a list's
-JSON, it refuses the affected transfer rather than including excluded values.
-In 1.4.0 the attributes do not filter inside items; mark the **whole list**
-`[NotShared]` to keep it out of sharing. Old share codes are not rewritten;
-export a new code if you need the new filtering.
+Loading replaces a list as a whole, so a list with such fields would lose them.
+To prevent that:
+
+| Coming from | A list that is skipped |
+|---|---|
+| A saved config | One with `[NotSaved]` fields, or whose items lack their key binds |
+| A share code | One with `[NotSaved]` or `[NotShared]` fields, or whose items lack their key binds |
+| The game (`link.Set`) | One with `[NotSaved]` or `[NotShared]` fields; the request is refused |
+
+The other settings still load. Edit those list items in the menu instead. The
+game can still read their shared fields. If a list's JSON can't be filtered
+safely, it isn't sent or exported at all. Codes exported earlier keep what they
+contained.
 
 ## `[Saved]`
 
-Saves a member without showing a row: lists, dictionaries, records, anything
-System.Text.Json can write.
+Saves a member without showing a row. Use concrete types: `List<Waypoint>`, not
+`List<object>`. `[NotSaved]` and `[NotShared]` fields inside the value are left
+out as they are in lists, which needs the real type. If Laniakea UI can't filter
+a value safely, it doesn't share it and leaves it out of the settings file. The
+other settings are still saved, and the log names the key. See [AOT support](./performance.md) for published apps.
 
 ```csharp
 [Saved] public List<Waypoint> Points = [];
@@ -93,7 +99,7 @@ so every start begins from the class default. For switches that should never
 come back on by themselves. A hotkey on the row is still saved.
 
 ```csharp
-[Toggle, NotSaved] public bool Immortal;
+[Toggle, NotSaved] public bool Immortality;
 ```
 
 ## `[NotShared]`
@@ -112,7 +118,7 @@ and in saved configs.
 has the setting under the member's own name is read too.
 
 ```csharp
-[Toggle, SavedAs("god_mode")] public bool Invincible;   // was: public bool god_mode;
+[Toggle, SavedAs("immortal")] public bool Immortality;   // was: public bool immortal;
 ```
 
 For bigger changes, raise `SettingsVersion` and upgrade the old file in
@@ -132,41 +138,8 @@ var options = new LaniakeaOptions
 };
 ```
 
-### When the file can't be read
-
-If the settings file is not valid JSON, or `OnMigrate` throws, Laniakea UI tries to move
-the file aside and starts from the class defaults. If the move fails, the original is kept and saving is disabled for this session. A file from a newer settings schema is left untouched, also with saving disabled. **Since 1.5.1:** The menu reports new load or save problems in the log and shows
-an error notice while running. After shutdown it reports a save failure only if
-the final write still failed. Settings > Log shows the storage category and can copy the resolved path.
-See [Troubleshooting](./log.mdx#troubleshoot-a-menu). The footer shows the storage status. The raw log, when enabled, explains the failure and
-names the copy. The first copy is `settings.bad.json`; if that exists
-already, the next is `settings.bad-20261207-153000.json` (date and
-time), with a numeric suffix if needed to avoid overwriting a copy. `OnMigrate` must not throw.
-
-A settings file over 16 MB is not read either and is moved aside the same
-way; the raw log reports its size. A config file over 4 MB can't be loaded, and a
-theme file over 256 KB is reported and skipped.
-
-**Since 1.5.0:** A document with duplicate JSON keys is invalid. The menu
-preserves invalid settings as a `.bad` copy when possible; it refuses an invalid
-config or share code without applying it.
-
-**Since 1.6.0:** A `version` that isn't a whole number from 1 up (`"2"`, `2.5`,
-`0`) counts like a newer schema: the file is left untouched and saving is
-disabled. A file without `version` is version 1. A `settings`, `menu`,
-`values` or `window` entry that isn't a JSON object (`"settings": []`) counts
-as invalid JSON and is moved aside.
-
-A single value that can't be read (its control's `FromJson` fails or throws)
-keeps its default; the other values still load.
-
-**Since 1.6.0:** An explicit `null` in the settings file, a saved config or a
-share code loads only where `null` is a value: a nullable number (`float?`,
-`int?`) and a [`[Picture]`](../components/picture.mdx) ("no picture"). Every
-other row (`string`, a `Bind`, a list, a `[Saved]` object) keeps its value, so
-a hand-edited file or a code from someone else can't set a member your code
-expects to be non-null to `null`. (`Saved<T>` values follow their own rule
-below.)
+`OnMigrate` must not throw or return `null`: the old file then counts as broken.
+See [When the file can't be read](./saving-recovery.mdx#when-the-file-cant-be-read).
 
 ## One folder for everything
 
@@ -241,9 +214,16 @@ bridge or Reset. A change is noticed by comparing values, so changing a list
 in place is not saved; assign a new list. Until the file has loaded, `Value`
 is the default.
 
-**Since 1.5.0:** An explicit JSON `null` loads as `null` for reference and
+An explicit JSON `null` loads as `null` for reference and
 nullable value types. The final save also checks for pending `Saved<T>`
 changes if closing skips the next frame.
+
+If a stored value cannot be decoded, the log identifies its
+key. The current value stays available to your code. Saving a different
+setting preserves the original JSON value, including an invalid `null` for
+a non-nullable number. To reset it deliberately, assign
+`volume.Value = volume.Default`. This replaces the stored value even if
+the default is already visible. Keep a separate backup before migrations.
 
 Only `ui.Toggle` and the float `ui.Slider` take a `Saved<T>` directly. For
 another type, read `.Value` into a local, draw it, and write it back:
@@ -259,13 +239,15 @@ if (ui.Slider("Count", ref value, 0, 10)) count.Value = value;
 The built-in **Configs** page (under "Settings") saves, loads and deletes named
 configs as `.json` files in `ConfigsFolder`, and shares settings as one short
 code: `CFG1-<app>-<data>-<checksum>`. Import shows what a code would change
-before it is applied. The same codes work from code:
+before it is applied. [Share codes](./share-codes.mdx) walks through that page,
+with privacy rules and troubleshooting. The same codes work from code:
 
 ```csharp
 var code = menu.Config.ToCode(includeKeys: false);
+var labels = menu.Config.Preview(text);     // inspect before applying
+// After the user confirms the incoming text
 var result = menu.Config.FromCode(text);
 if (!result.Applied) LaniakeaMenu.Notify(result.Problem!, NoticeKind.Error);
-var labels = menu.Config.Preview(text);     // the rows it would change
 ```
 
 | Member | Meaning |
@@ -280,56 +262,15 @@ var labels = menu.Config.Preview(text);     // the rows it would change
 |---|---|---|
 | `Applied` | `bool` | `true` for an accepted code, including queued work. |
 | `Problem` | `string?` | What is wrong, or `null` when it worked. |
-| `ToString()` | `string` | `Problem` or the status. See below. |
+| `ToString()` | `string` | `Problem` or the status. See [Imports](./saving-recovery.mdx#imports). |
 
-The `<app>` part comes from `Identity.AppId` when it is set, otherwise from the
-menu's `Title` (case and outer spaces ignored). When it comes from `Title`,
-**changing `Title` makes every code shared so far invalid**: they are refused
-with "That code is for a different app." Set
-[`Identity.AppId`](./runtime-identity.mdx) once if your codes must survive a
-rename. Saved configs are files and keep working either way.
-
-### Import and storage details
-
-- Preview compares normalized values with the current settings. Use the arrows
-  to inspect more than four changes. Lists and objects are summarized by entry count. A rebind
-  counts even if its toggle stays unchanged. Codes with no valid matching
-  settings are rejected. Unknown or invalid fields in a mixed code are skipped.
-- `Applied` reports acceptance. When running, the change is queued on the
-  menu thread. Inspect the same result later for `Queued`, `Unchanged`,
-  `Applied`, applied and skipped counts, or a failure message. `Changed`
-  reports actual value changes. A successful import is one undo step.
-- `ToCode` throws `InvalidOperationException` for an empty export, above 65,536 characters or
-  1 MiB of uncompressed JSON. The UI reports a failed export or clipboard
-  write. Named configs are limited to 4 MiB and settings to 16 MiB.
-- Saving over an existing named config requires confirmation in the UI.
-- **Since 1.5.0:** Existing config entries use their exact validated filename,
-  including dots within the name. Cleanup applies only to a newly typed name.
-  Creating a config won't overwrite a file that appears in the meantime.
-  A confirmed overwrite won't recreate a file that disappears.
-  A newer schema blocks loading and overwriting. Update the app or open
-  the file with the version that created it. If backing up a broken file
-  fails, automatic writes are blocked for that session.
-- The footer distinguishes a missing file, edits, a pending write, completion,
-  errors and read-only files. Unchanged values no longer postpone a save.
-  Continuous changes trigger a write after five seconds at the next tick.
-  In 1.4.0, `Closed` completes after its bounded save attempt even if the disk is
-unavailable. **Since 1.5.0:** On close, a write that is still queued or preparing
-is canceled and reported. If the atomic file replacement has already started,
-`Closed` waits for it; the closed menu cannot write over a new menu's settings.
-
-## Behaviour
-
-- A failed write retries every 2 s; the JSON is built on the render thread
-  and written on a background thread.
-- A save is flushed to disk before the old file is replaced, so a power loss
-  can't leave an empty file.
-- A config named after a Windows device (`con`, `nul`, `com1`, ...) gets a
-  trailing `_`, so it can be saved.
-- Values from a file, config or code go through each control's `Sanitize`,
-  so a slider value is put back in range.
-- `AutoSave` is off by default: every start uses the class defaults. `AutoSave = true` turns the file on.
+The app identifier comes from [`Identity.AppId`](./runtime-identity.mdx)
+or the technical name. A custom title supplies that name. With the default
+title, executable identity also matters. Set a stable identifier before
+distributing codes. Renaming a title used for the identifier can invalidate
+old codes.
 
 ## See also
 
+- [Saving: limits and recovery](./saving-recovery.mdx) · [Share codes](./share-codes.mdx)
 - [Options](./options.mdx#files-and-built-in-pages) · [The menu app](./menu-app.mdx#writing-settings-from-code)

@@ -3,6 +3,7 @@ namespace Laniakea.Persistence;
 // Publication and retirement: flush a temporary file, then replace the destination while it is still owned.
 internal sealed partial class BackgroundWriter
 {
+    internal bool KeepPrevious { get; init; }
     private readonly object _publishGate = new();
     private volatile bool _retired;
     private long _lastPublished; // covered by _publishGate, set only after rename succeeds
@@ -32,7 +33,12 @@ internal sealed partial class BackgroundWriter
         lock (_publishGate)
         {
             if (_retired) throw new OperationCanceledException("The settings writer has retired.");
-            File.Move(temporary, path, overwrite);
+            if (KeepPrevious && overwrite)
+            {
+                if (File.Exists(path)) File.Replace(temporary, path, path + ".laniakea.bak");
+                else File.Move(temporary, path, overwrite: false);
+            }
+            else File.Move(temporary, path, overwrite);
             // This worker owns the in-flight slot until it leaves the write.
             _lastPublished = _inFlight.GetValueOrDefault();
             // The retirement gate must observe publication and its success together.

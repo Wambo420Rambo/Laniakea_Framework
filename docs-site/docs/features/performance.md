@@ -123,7 +123,7 @@ What the generator covers:
   `TimeOnly`, `TimeSpan`, `Guid`, `Vector2/3/4`, `Quaternion`, any nullable of
   those (`long?`, `Speed?`, `Vector2?`), classes and records (a public
   parameterless constructor, or exactly one public constructor), and
-  `List<T>`, `T[]`, `HashSet<T>`, `IList<T>`, `IReadOnlyList<T>`,
+  `List<T>`, `T[]`, `Queue<T>`, `HashSet<T>`, `IList<T>`, `IReadOnlyList<T>`,
   `ICollection<T>`, `ISet<T>`, `IEnumerable<T>`, `Dictionary<K, V>`,
   `IDictionary<K, V>` and `IReadOnlyDictionary<K, V>` of those.
 - `menu.Saved<T>(...)` and `Control<T>` of any of these types.
@@ -158,6 +158,27 @@ for an external settings class. Build that assembly with the generator and
 check that the menu opens in the published app. The warning does not cover
 every unsupported saved member type.
 
+LUI008 checks generic containers and array ranks on `[Saved]`
+members and direct `menu.Saved` calls, including nested collection arguments.
+It follows public fields and properties of supported local data classes and
+records, skips unconditional `[JsonIgnore]` members and flags custom structs
+without generated support.
+It cannot prove that every property of a record is serializable or determine
+the concrete type supplied to a generic helper. With reflection disabled,
+registering a saved key whose type has no metadata raises
+`NotSupportedException` with that key. Test the published app with real data.
+
+For a recent-items queue, assign a new value so the change is tracked.
+Editing the existing queue in place does not call the saved value setter.
+
+```csharp
+var recent = menu.Saved("recent", new Queue<string>());
+var next = new Queue<string>(recent.Value);
+next.Enqueue("Settings");
+while (next.Count > 10) next.Dequeue();
+recent.Value = next;
+```
+
 What still needs the fallback:
 
 | Needs reflection | Instead |
@@ -165,9 +186,9 @@ What still needs the fallback:
 | A settings class the generated code can't name: a `private` nested class, a generic class, a struct. | Make it `public` or `internal`, non-generic. |
 | An `init` property with a Laniakea UI attribute in a generic base class. | Use `set`. |
 | A saved class using `System.Text.Json` attributes other than `[JsonIgnore]` and `[JsonPropertyName]` (for example `[JsonInclude]`, `[JsonConverter]`, `[JsonConstructor]`), or with more than one public constructor and none without parameters. | Drop the attribute, or give the class a public parameterless constructor. |
-| A saved value of another type (for example `Queue<T>`, a tuple, a struct of your own). | Use one of the types above, or override `ToJson` and `FromJson` in your control. |
+| A saved value of another type (for example `Stack<T>`, a tuple, a struct of your own). | Use one of the types above, or override `ToJson` and `FromJson` in your control. |
 
-**Since 1.5.0:** When a settings class derives from a type in another
+When a settings class derives from a type in another
 assembly, build that assembly with the generator as well if a base-class
 setting uses a private `OnChange` method. The menu can use generated callbacks
 from the base assembly; normal builds can fall back to reflection. In a

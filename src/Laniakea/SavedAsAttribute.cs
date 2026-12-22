@@ -4,7 +4,7 @@ namespace Laniakea;
 /// The name a setting is saved under in the settings file and in configs,
 /// instead of the member's own name. Rename a field and keep its old name here,
 /// and users keep their setting:
-/// <code>[Toggle, SavedAs("god_mode")] public bool Invincible;</code>
+/// <code>[Toggle, SavedAs("immortal")] public bool Immortality;</code>
 /// A file that still has the setting under the member's own name is read too.
 /// </summary>
 [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, AllowMultiple = false)]

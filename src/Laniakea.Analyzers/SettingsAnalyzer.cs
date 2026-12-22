@@ -18,7 +18,7 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        ImmutableArray.Create(Rules.Condition, Rules.OnChange, Rules.OptionsOf, Rules.ItemsFrom, Rules.TitleFrom, Rules.CallerInfo, Rules.SettingsRoot);
+        ImmutableArray.Create(Rules.Condition, Rules.OnChange, Rules.OptionsOf, Rules.ItemsFrom, Rules.TitleFrom, Rules.CallerInfo, Rules.SettingsRoot, Rules.SavedContainer);
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -35,9 +35,30 @@ public sealed class SettingsAnalyzer : DiagnosticAnalyzer
             if (PublishWithoutFallback(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions)
                 && start.Compilation.GetTypeByMetadataName("Laniakea.LaniakeaMenu") is { } menu
                 && ShapeContext.For(start.Compilation) is { } shapes)
-                start.RegisterOperationAction(op => CheckSettingsRoot(op, menu, shapes), OperationKind.Invocation);
+            {
+                start.RegisterOperationAction(op =>
+                {
+                    CheckSettingsRoot(op, menu, shapes);
+                    var method = ((IInvocationOperation)op.Operation).TargetMethod;
+                    if (method.Name == "Saved" && method.TypeArguments.Length == 1
+                        && SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, menu.ContainingAssembly)
+                        && SavedTypes.Unsupported(shapes, method.TypeArguments[0]) is { } problem)
+                        op.ReportDiagnostic(ContainerDiagnostic(problem, op.Operation.Syntax.GetLocation()));
+                }, OperationKind.Invocation);
+                if (start.Compilation.GetTypeByMetadataName("Laniakea.SavedAttribute") is { } saved)
+                    start.RegisterSymbolAction(symbol =>
+                    {
+                        if (MemberType(symbol.Symbol) is { } type
+                            && symbol.Symbol.GetAttributes().Any(attr => SymbolEqualityComparer.Default.Equals(attr.AttributeClass, saved))
+                            && SavedTypes.Unsupported(shapes, type) is { } problem)
+                            symbol.ReportDiagnostic(ContainerDiagnostic(problem, symbol.Symbol.Locations[0]));
+                    }, SymbolKind.Field, SymbolKind.Property);
+            }
         });
     }
+
+    private static Diagnostic ContainerDiagnostic(ITypeSymbol problem, Location location) =>
+        Diagnostic.Create(Rules.SavedContainer, location, problem.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
 
     private static bool PublishWithoutFallback(AnalyzerConfigOptions options) =>
         Enabled(options, "PublishTrimmed") || Enabled(options, "PublishAot");

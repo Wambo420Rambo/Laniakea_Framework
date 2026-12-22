@@ -27,12 +27,15 @@ public class GeneratorDriverTests
     public void The_generated_code_compiles_for_records_nullables_sets_dictionaries_and_saved_calls()
     {
         var compilation = Compile(Tree("""
+            public record Deep(int N);
             public record Point(string Name, int Count = 3) { public required float Weight { get; set; } }
             public class Data { public HashSet<string> Tags = []; public long? Big; public Dictionary<int, Point> ById = []; }
             public class S
             {
                 [Saved] public List<Point> Points = [];
+                [Saved] public List<List<List<List<List<List<List<Deep>>>>>>> Nested = new();
                 [Saved] public Data More = new();
+                [Saved] public Queue<Point> Recent = new();
                 [Toggle] public bool On { get; init; }
             }
             public static class Use { public static void Run(ILaniakeaApp app) => app.Saved("x", new List<Data>()); }
@@ -43,9 +46,11 @@ public class GeneratorDriverTests
         Assert.True(errors.Count == 0, string.Join("\n", errors));
         var generated = string.Join("\n", output.SyntaxTrees.Skip(1).Select(tree => tree.ToString()));
         Assert.Contains("LaniakeaShapes.Add<global::S>", generated);
+        Assert.Contains("LaniakeaShapes.Add<global::Deep>", generated);
         Assert.Contains("LaniakeaShapes.Constructor(typeof(global::Point)", generated);
         Assert.Contains("LaniakeaShapes.Items<long?, long>", generated);
         Assert.Contains("LaniakeaShapes.Items<global::System.Collections.Generic.HashSet<string>, string>", generated);
+        Assert.Contains("LaniakeaShapes.Items<global::System.Collections.Generic.Queue<global::Point>, global::Point>", generated);
         Assert.Contains("LaniakeaShapes.Map<int, global::Point>", generated);
         Assert.Contains("LaniakeaShapes.Items<global::System.Collections.Generic.List<global::Data>, global::Data>", generated); // from the Saved call
     }

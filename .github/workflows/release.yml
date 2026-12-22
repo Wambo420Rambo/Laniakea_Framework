@@ -190,5 +190,5 @@ jobs:
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag $prerelease \
             --title "Laniakea UI $VERSION" \
-            --notes "Install from nuget.org: \`dotnet new install Laniakea.Templates@$VERSION\`, \`dotnet add package Laniakea --version $VERSION\`. Without nuget.org: unzip \`Laniakea-$VERSION.zip\` and follow Installation > Without nuget.org. Changes: CHANGELOG.md." \
+            --notes "Install from nuget.org: \`dotnet new install Laniakea.Templates@$VERSION\`, \`dotnet add package Laniakea --version $VERSION\`. \`Laniakea-$VERSION.zip\` contains the same three packages. Changes: CHANGELOG.md." \
             packages/*.nupkg "packages/*.snupkg" "release/Laniakea-$VERSION.zip" "release/Laniakea-$VERSION.zip.sha256"

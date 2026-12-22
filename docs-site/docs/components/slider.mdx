@@ -78,14 +78,14 @@ Plus the [common properties](./index.mdx#common-properties).
 - A value loaded from a file, a config, a share code or set with `menu.Set` is
   clamped into `[min, max]` by the control's `Sanitize`. So is a field
   initialiser outside the range when Reset runs.
-- **Since 1.6.0:** Snapping to `Step` rounds a value exactly between two
+- Snapping to `Step` rounds a value exactly between two
   steps up (away from zero), not to the even step. The right edge always
   reaches `max`, also when `max` is not on the step grid (0 to 10 in steps of
   4 gives 0, 4, 8, 10).
-- **Since 1.6.0:** An `int` slider works in whole numbers throughout, so values
+- An `int` slider works in whole numbers throughout, so values
   above 2^24 (16,777,216) stay exact. Large `float` ranges are worked out in
   double precision, and a very narrow track no longer throws.
-- **Since 1.6.0:** A range slider with both handles on one spot can be
+- A range slider with both handles on one spot can be
   dragged. `+`/`-` (or L1/R1) pick the handle by direction (`-` the
   low one, `+` the high one) and keep moving it: 50–50, `-`, `-` gives 48–50.
 - `SliderView`, `SliderRange` and `TextCache<T>` are public, so a custom
@@ -97,8 +97,7 @@ Plus the [common properties](./index.mdx#common-properties).
 - `max` not greater than `min`: "Max (…) must be greater than Min (…)".
 - A negative or non-finite `Step`: "Step must be a finite number of 0 or more (…)".
 - On an `int`, limits with no whole number between them (`[Slider(0.2f, 0.8f)]`):
-  "has no whole number between Min (…) and Max (…)". **Since 1.6.0** this is a
-  row error, not a crash at start-up.
+  "has no whole number between Min (…) and Max (…)".
 - A member that is not a `float`, `int` or `Vector2`.
 
 ## Example
@@ -136,7 +135,7 @@ ui.Slider("Field of view", ref fov, 0f, 180f, format: "0°");
 ui.Slider("Smoothing", ref smoothing, 1, 10);
 ```
 
-**Since 1.6.0:** An empty or inverted range from code (`max` not above `min`)
+An empty or inverted range from code (`max` not above `min`)
 doesn't throw: `max` becomes `min` and the value sits on `min`. A `Saved<T>`
 slider that had to pull a value into the range saves the corrected value and
 reports the change.

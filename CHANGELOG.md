@@ -3,6 +3,118 @@
 All notable changes to Laniakea UI, Laniakea.Bridge and the Laniakea.Templates
 package. Newest first.
 
+## Unreleased (1.7.0)
+
+The last planned release. Laniakea UI is no longer maintained after 1.7.0.
+
+### Check when you update
+
+- **Breaking:** `Icon.Cog` is now `Icon.Gear`. Replace `Icon.Cog` with
+  `Icon.Gear` in your code. Nothing else in the public API was removed or
+  renamed.
+- A single Unity vector or colour sent with `Publish` now arrives as `1,2,3`
+  instead of `(1.0, 2.0, 3.0)`. A menu that shows the published text as it is
+  shows the new form.
+- The menu refuses `NaN` and infinity from the game and keeps the old value.
+  Sliders and colours used to turn such a number into a valid one.
+- An `OnMigrate` that returns `null` counts as failed: the settings file is kept
+  as `settings.bad.json` and the defaults are used.
+- The lowest Sidebar opacity is 50 %. A lower saved value is raised to it.
+
+### Bridge
+
+- Fixed: `Set` or `Publish` with a list of structs such as Unity's `Color` or
+  `Vector3` could freeze the game and fill its memory (also in 1.6.0). A
+  struct property that returns the same kind of struct (`Color.linear`,
+  `Vector3.normalized`) is now left out; fields are sent as before.
+- Fixed: a single Unity `Vector2`, `Vector3`, `Vector4`, `Color` or `Color32`
+  passed to `Set` or `Publish` was sent as Unity's display text, which the menu
+  couldn't read. It is now sent like a `System.Numerics` vector (`1,2,3`), which
+  a 1.6.0 menu reads too.
+- Fixed: `NaN` or infinity sent by the game with `Set` could end up in a setting
+  and stop all saving until the value changed. The menu now refuses such a
+  number, also inside a vector, list or object. It also refuses a value that is
+  too large or can't be saved.
+- `Set` and `Publish` no longer throw into the game or build huge messages. A
+  value that is over the 1 MB line limit, has a getter that throws, or uses a
+  collection as a dictionary key is not sent. The log says so once per name,
+  and the connection stays open.
+- A menu setting that can't be read or is too large no longer stops the other
+  settings from reaching the game. The menu's log names it.
+- `link.Problem` says when some settings didn't reach the game, also while
+  connected. The menu shows **Incomplete** in its footer and on the log page.
+- A menu setter that throws when the game changes its setting no longer stops
+  later requests. The game is told the change was refused, without the
+  exception's text.
+- Hidden `[Saved]` values follow `[NotShared]` and `[NotSaved]` when the game
+  connects, on every change and on resync, like other settings.
+- `menu.Set(s => s.Fov, value)` and setting handles keep their order with
+  `menu.Set(s => { ... })`: a later value no longer runs before it. A change
+  made while the menu closes is no longer lost.
+
+### Saving
+
+- A value that can't be read stays in the settings file until its row is edited
+  or reset, and the log names its key. Exception: a list or `[Saved]` value with
+  `[NotSaved]` fields, or of a type that can't be checked for them, is left out
+  on the next save, so its old content is gone.
+- `[Saved]` values stored as `object` or another untyped value follow
+  `[NotSaved]` and `[NotShared]` like lists do. If that can't be done safely,
+  the value is neither shared nor saved, the log names its key, and the other
+  settings are still saved.
+- A settings file that is locked or that Windows won't let the menu read stays
+  in place, and saving is off for that session. A damaged file is still kept as
+  `settings.bad.json`.
+- A `Saved<T>` value whose JSON converter throws keeps its old JSON, and the
+  other values still load.
+- An empty `[Text]` field (`null`) keeps its value without a warning at every
+  start.
+- New `Laniakea.KeepSettingsBackup` switch: keeps the previous settings file as
+  `settings.json.laniakea.bak`. See "Saving: limits and recovery".
+- A problem with loading the settings is logged even when the menu closes before
+  its first frame.
+- A theme that is too large to be read again is not saved. If a saved theme
+  can't be loaded yet, your edits stay open.
+
+### Configs and share codes
+
+- When another program changed a config, saving over it or deleting it asks
+  again. A config that changes during the save, or a damaged one, is not
+  overwritten.
+- If settings changed after the import preview, the menu asks you to paste the
+  code again instead of importing it.
+- Codes without keybinds also leave out keybinds inside hidden lists and
+  dictionaries.
+- A code can contain empty (`null`) values where the setting allows them.
+
+### Drawing
+
+- Text, input fields, square fills and dividers line up with screen pixels at
+  every menu scale.
+- Multi-line text fields are drawn and clicked in the right place when the menu
+  isn't at 100 %.
+- Thin lines filled as squares, such as a 1 px line in a custom layout, no
+  longer disappear when the menu is drawn below 100 %.
+- Exit app ignores a second click within 300 ms, so a double click doesn't close
+  the app by accident.
+- A picture whose size doesn't match its pixels is refused also at very large
+  sizes.
+
+### Native AOT and trimming
+
+- `Queue<T>` can be saved.
+- New analyzer warning LUI008 for saved types that trimmed and Native AOT builds
+  can't handle.
+- Saved collections nested more than six levels deep work. If JSON metadata is
+  missing, the error names the setting.
+
+### Documentation
+
+- The guides were checked against the code. Saving is split into a main page and
+  "Saving: limits and recovery", and a new guide covers share codes.
+- The Showcase matches the real menu: working share codes, editable waypoints
+  and a sentence on what each page shows.
+
 ## 1.6.0 - 2026-12-21
 
 ### Bridge protocol 4

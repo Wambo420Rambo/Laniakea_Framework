@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "docusaurus start",
-    "prebuild": "node --test tests/showcase-contract.test.mjs",
+    "prebuild": "node --test tests/showcase-contract.test.mjs tests/dependency-lock.test.mjs",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear"
@@ -38,9 +38,13 @@
   },
   "overrides": {
     "css-what": "8.1.0",
+    "parse5": "8.1.1",
     "serialize-javascript": "^7.1.5",
     "tinypool": "^2.2.0",
     "websocket-driver": "^0.8.3",
     "uuid": "^11.1.1"
+  },
+  "allowScripts": {
+    "core-js@3.51.0": true
   }
 }

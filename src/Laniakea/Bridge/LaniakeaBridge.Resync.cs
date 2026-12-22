@@ -17,8 +17,12 @@ public sealed partial class LaniakeaBridge
     private long _lastHeard;
     private long _waitingSince = Environment.TickCount64;
     internal int DroppedPresses => Volatile.Read(ref _totalLost);
+    private volatile bool _incomplete;
+    private bool _partialPending;
+    internal bool SyncIncomplete => Connected && _incomplete;
+
     internal bool IsSyncing => Connected && Volatile.Read(ref _resync) != 0;
-    internal string Status => !IsAlive ? "Bridge stopped" : !Connected ? "Waiting for game plugin" : IsSyncing ? "Syncing" : "Connected";
+    internal string Status => !IsAlive ? "Bridge stopped" : !Connected ? "Waiting for game plugin" : IsSyncing ? "Syncing" : SyncIncomplete ? "Incomplete" : "Connected";
 
     internal long WaitingSeconds => Connected
         ? 0
@@ -36,6 +40,7 @@ public sealed partial class LaniakeaBridge
                     ? $"{elapsed} Last attempt rejected: the bridge protocol did not match. Install the plugin and menu from the same mod release."
                     : $"{elapsed} No compatible plugin is connected. If the game is already running, check its mod loader log for the plugin and confirm both sides use the same bridge name.";
             }
+            if (SyncIncomplete) return "Some settings were skipped. Check types and size limits, then reconnect.";
             return IsSyncing
                 ? "The game is catching up. Button actions may be dropped; check the game log if this persists."
                 : null;
@@ -52,14 +57,15 @@ public sealed partial class LaniakeaBridge
             var refusal = !Connected && LastRejectedProtocol is { } rejected
                 ? $" · Last rejection: peer protocol {rejected}"
                 : "";
-            var state = !IsAlive ? "Stopped" : Connected ? (IsSyncing ? "Syncing" : "Connected") : $"Waiting ({WaitingSeconds}s)";
+            var state = !IsAlive ? "Stopped" : Connected ? (IsSyncing ? "Syncing" : SyncIncomplete ? "Incomplete" : "Connected") : $"Waiting ({WaitingSeconds}s)";
             return $"{state} · Local protocol {Wire.Protocol} · Last message {age} · Dropped actions {DroppedPresses}{refusal}";
         }
     }
 
-    // Ready (once per connection, and only after every line before it fitted), then whether the menu is open.
     private void SendReady(BridgeServer.Session session)
     {
+        if (_partialPending && Send(session, Wire.Partial) == BridgeServer.SendResult.Full) return;
+        _partialPending = false;
         var becameReady = _readyPending && Volatile.Read(ref _resync) == 0 &&
             Send(session, Wire.Line(Wire.Ready)) == BridgeServer.SendResult.Queued;
         if (becameReady) _readyPending = false;
@@ -145,6 +151,7 @@ public sealed partial class LaniakeaBridge
             foreach (var setting in _hooks.SettingsFrom(_resyncCursor))
             {
                 if (visited == batch) { more = true; break; }
+                if (setting.Failed) SettingSkipped(setting.Name);
                 if (setting.Available)
                 {
                     var result = SendSetting(setting.Name, setting.Value);

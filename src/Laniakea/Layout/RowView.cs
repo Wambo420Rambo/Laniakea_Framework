@@ -122,7 +122,7 @@ internal sealed class RowView(Interaction interaction)
 
         if (model.Expanded || hovered)
             p.Fill(cog, model.Expanded ? t.AccentTint : t.Hover, t.FrameRadius);
-        p.Icon(Icon.Cog, cog.Inset(2.5f), model.Expanded ? t.Accent2 : hovered ? t.Ink : t.Ink3);
+        p.Icon(Icon.Gear, cog.Inset(2.5f), model.Expanded ? t.Accent2 : hovered ? t.Ink : t.Ink3);
     }
 
     /// <summary>Right-aligned; never wider than 60 % of the row, so narrow cards keep room for the label.</summary>

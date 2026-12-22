@@ -117,7 +117,7 @@ export const iconShapes = {
       <path d="M10 13.8V16.6M6.6 16.6H13.4" />
     </g>
   ),
-  Cog: (
+  Gear: (
     <>
       <circle cx="10" cy="10" r="2.6" />
       <circle cx="10" cy="10" r="5.6" />

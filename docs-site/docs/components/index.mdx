@@ -8,7 +8,7 @@ import {OptionsCogDemo} from '@site/src/components/moreDemos';
 
 # Components
 
-<p className="ref-header">Namespace <code>Laniakea</code> · assembly <code>Laniakea.dll</code> · since 1.0.0</p>
+<p className="ref-header">Namespace <code>Laniakea</code> · assembly <code>Laniakea.dll</code></p>
 
 A component is an **attribute** you put on a member of your settings class.
 Laniakea UI reads the attribute and the member's type and draws the matching row:
@@ -41,7 +41,7 @@ Every control below is also in the [Showcase](/showcase).
 | [`[Slider(min, max)]`](./slider.mdx) | `float`, `int`, `Vector2` | Slider; a `Vector2` gives a two-handle range. |
 | [`[Number]`, `[Number(min, max)]`](./number.mdx) | `int`, `float`, `double` | Typed number box with − and +. |
 | [`[Dropdown]`](./dropdown.mdx) | `int`, enum, `[Flags]` enum, `string` | Pick one (or several for flags). |
-| [`[Keybind]`](./keybind.mdx) | `Bind`, `Key` | `Bind` has Hold / Toggle / Always / Off; `Key` stores just a key. |
+| [`[Keybind]`](./keybind.mdx) | `Bind` | A key with a mode: Hold, Toggle, Always or Off. |
 | [`[Color]`](./color.mdx) | `Vector4` | RGBA picker with hex copy and paste. |
 | [`[Text]`](./text.mdx) | `string` | Text box, or a box of several lines. |
 | [`[TextList]`](./textlist.mdx) | `List<string>` | Editable list of short strings. |
@@ -95,7 +95,7 @@ Every control attribute derives from `ControlAttribute` and has these:
 | `Description` | `string?` | Tooltip on the label; also found by search. See [tooltip styling](../custom-components/extension-api.mdx#tooltip). |
 | `ShowIf` | `string?` | Name of a `bool` member. Row hidden while it is false; `"!" + nameof(X)` inverts. |
 | `EnableIf` | `string?` | Like `ShowIf`, but the row stays visible, dimmed and locked. |
-| `OptionsOf` | `string?` | Moves the row under another row's options cog (⚙). |
+| `OptionsOf` | `string?` | Moves the row under another row's gear (⚙). |
 | `OnChange` | `string?` | Method called when the value changes: `M()` or `M(T newValue)`. Use a non-generic method and an ordinary value parameter, not `ref`, `in` or `out`. See [Threads](../features/menu-app.mdx#threads). |
 
 </div>
@@ -103,7 +103,7 @@ Every control attribute derives from `ControlAttribute` and has these:
 ### Live demo: `OptionsOf`
 
 Click ⚙ next to *ESP*. The two rows below it have `OptionsOf = nameof(Esp)`,
-so they live under ESP's options cog instead of in the card.
+so they live under ESP's gear instead of in the card.
 
 <OptionsCogDemo />
 
@@ -136,6 +136,8 @@ text the menu would throw at start-up. Turn warnings into errors with
 | `LUI004` | `ItemsFrom` names a property, field or parameterless method of the same class that returns `IEnumerable<string>`. |
 | `LUI005` | `TitleFrom` names a public `string` field or property of the list's item class. |
 | `LUI006` | A custom control attribute's constructor has `[CallerLineNumber] int line = 0, [CallerFilePath] string file = ""` and passes both on. |
+| `LUI007` | Trimmed or Native AOT builds check direct menu calls for unsupported settings roots. |
+| `LUI008` | Trimmed or Native AOT builds check `[Saved]` members and direct `menu.Saved` calls for unsupported containers, multidimensional arrays and unsupported types nested in local data classes. |
 
 ## See also
 

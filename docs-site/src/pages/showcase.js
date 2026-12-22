@@ -13,9 +13,10 @@ export default function ShowcasePage() {
         <p>
           Try this browser preview of a Laniakea UI menu. It illustrates the
           controls, icons and built-in pages, but does not reproduce native search behavior.
-          Click through the sidebar, press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search,
-          <kbd>Insert</kbd> to hide and show the menu, and <kbd>F1</kbd> to toggle Enabled.
-          Below the menu are C# examples for the page you have open.
+          Click through the sidebar, press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search,{' '}
+          <kbd>Insert</kbd> to hide and show the menu, and <kbd>F1</kbd> to flip the Toggle row.
+          Below the menu is the C# for the page you have open. Share codes made here
+          only work here; a real menu refuses them.
         </p>
         <p>
           Try the sample menus in{' '}
@@ -27,14 +28,14 @@ export default function ShowcasePage() {
         <p>
           This browser preview does not open a game or connect over a Windows named pipe.
           For the native keyboard navigation switch, see the{' '}
-          <Link to="/getting-started/installation#2-create-a-project">1.6.0 template</Link>.
+          <Link to="/getting-started/installation#2-create-a-project">1.7.0 template</Link>.
           Want to see the menu and game talk? <a href="#bridge-demo">Try the Bridge demo</a>.
         </p>
         <Showcase />
         <section id="bridge-demo" className="margin-top--xl" aria-labelledby="bridge-demo-title">
           <h2 id="bridge-demo-title">Bridge demo</h2>
           <p>
-            Switch on <strong>Log test</strong> or set an exact <strong>Speed</strong> below.
+            Switch on <strong>Immortality</strong> or set an exact <strong>Speed</strong> below.
             Each changed value produces one message. Disconnect to see the game fall back to
             <strong> Off</strong> and <strong>1×</strong>. This is a browser simulation, not a Windows pipe.
           </p>

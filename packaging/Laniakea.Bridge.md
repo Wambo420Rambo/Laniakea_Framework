@@ -8,6 +8,9 @@ pipe. Read the menu's settings, run its buttons, publish values and notes.
   IL2CPP), Mono, .NET Framework and .NET 6+.
 - Every `Get` returns its fallback while the menu is not connected, so the game
   never waits on the menu.
+- `Set` and `Publish` format values on the calling thread. Use small snapshots;
+  oversized collection JSON or values that throw during formatting are skipped
+  and logged without disconnecting.
 
 ```
 dotnet add package Laniakea.Bridge
@@ -18,11 +21,11 @@ using Laniakea.Bridge;
 
 var link = LaniakeaLink.Connect("MyGame");      // same name as menu.OpenBridge("MyGame")
 link.On("AddGold", () => Gold += 100);           // a [Button] in the menu
-var godMode = link.Setting("GodMode", false);    // a handle: no lookup or parsing per frame
+var immortality = link.Setting("Immortality", false);    // a handle: no lookup or parsing per frame
 
 // every frame, on the game thread:
 link.Poll();
-if (godMode.Value) Health = MaxHealth;
+if (immortality.Value) Health = MaxHealth;
 link.Publish("Enemies", enemies.Count);
 
 // on unload:

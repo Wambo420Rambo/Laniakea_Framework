@@ -97,7 +97,7 @@ public static class LaniakeaShapes
 
     /// <summary>
     /// A collection or nullable type a settings class uses: <c>List&lt;TItem&gt;</c>,
-    /// <c>TItem[]</c>, <c>HashSet&lt;TItem&gt;</c>, a collection interface of
+    /// <c>TItem[]</c>, <c>Queue&lt;TItem&gt;</c>, <c>HashSet&lt;TItem&gt;</c>, a collection interface of
     /// <c>TItem</c>, or <c>TItem?</c> (others are ignored).
     /// </summary>
     public static void Items<TCollection, TItem>()
@@ -105,6 +105,7 @@ public static class LaniakeaShapes
         var type = typeof(TCollection);
         if (type == typeof(List<TItem>)) TypeOps.Add(new ListOps<TItem>(), typeof(TItem));
         else if (type == typeof(TItem[])) TypeOps.Add(new ArrayOps<TItem>());
+        else if (type == typeof(Queue<TItem>)) TypeOps.Add(new QueueOps<TItem>());
         else if (type == typeof(HashSet<TItem>)) TypeOps.Add(new SetOps<TItem>());
         else if (InterfaceOps<TCollection, TItem>.Fits(type)) TypeOps.Add(new InterfaceOps<TCollection, TItem>());
         else if (Nullable.GetUnderlyingType(type) == typeof(TItem)) TypeOps.Add(new NullableOps<TCollection, TItem>());

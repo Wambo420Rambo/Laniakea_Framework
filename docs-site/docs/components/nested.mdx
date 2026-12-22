@@ -19,7 +19,7 @@ public sealed class AimSettings
 {
     [Toggle]                              public bool  On;
     [Slider(0, 180, ShowIf = nameof(On))] public float Fov = 42;
-    [Keybind]                             public Bind  Key = new(Key.Mouse2, BindMode.Hold);
+    [Keybind]                             public Bind  Hold = new(Key.Mouse2, BindMode.Hold);
 }
 
 public sealed class Settings

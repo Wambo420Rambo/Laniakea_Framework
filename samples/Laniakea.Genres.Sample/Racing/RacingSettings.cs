@@ -10,7 +10,7 @@ public sealed class RacingSettings
 {
     // ── Car / Vehicle ───────────────────────────────────────────────────
 
-    [Page("Vehicle", Group = "Car", Icon = Icon.Cog)]
+    [Page("Vehicle", Group = "Car", Icon = Icon.Gear)]
     [Tab("Engine")]
     [Section("Engine", Icon = Icon.Bolt, EnableIf = nameof(EngineOverride))]
     [Toggle(Label = "Engine override")]                    public bool EngineOverride = true;

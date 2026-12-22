@@ -163,7 +163,10 @@ public sealed class RuntimeIdentityTests : IDisposable
     public void The_themes_folder_is_placed_like_the_settings_file()
     {
         Assert.Null(new LaniakeaOptions().ThemesPath()); // off unless asked for
-        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "themes"), new LaniakeaOptions { ThemesFolder = "themes" }.ThemesPath());
+        // The executable directory may be read-only or selected for per-user
+        // storage by a marker. What matters is that both paths select the same root.
+        var options = new LaniakeaOptions { AutoSave = true, ThemesFolder = "themes" };
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(options.SettingsPath()!)!, "themes"), options.ThemesPath());
         var rooted = Path.Combine(_root, "my-themes");
         Assert.Equal(rooted, new LaniakeaOptions { ThemesFolder = rooted }.ThemesPath());
         Assert.Null(new LaniakeaOptions { ThemesFolder = null }.ThemesPath());

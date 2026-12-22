@@ -39,34 +39,86 @@ export const themeVars = (p, accent) => ({
 // ------------------------------------------------------------------ pages
 
 const pages = [
-  {group: 'Controls', name: 'Basics', icon: 'Sliders'},
-  {group: 'Controls', name: 'Input', icon: 'Bolt'},
-  {group: 'Controls', name: 'Display', icon: 'Monitor'},
-  {group: 'Layout', name: 'Layout', icon: 'Layers', tabs: ['General', 'Advanced']},
-  {group: 'Composites', name: 'Aim point', icon: 'Aim'},
-  {group: 'Composites', name: 'Waypoints', icon: 'Globe'},
-  {group: 'App', name: 'Panels & HUD', icon: 'Radar'},
-  {group: 'App', name: 'Icons', icon: 'Picture'},
-  {group: 'Settings', name: 'Profile', icon: 'User'},
-  {group: 'Settings', name: 'Theme', icon: 'Palette'},
-  {group: 'Settings', name: 'Configs', icon: 'Folder'},
+  {group: 'Controls', name: 'Basics', icon: 'Sliders',
+    about: 'The value controls: switch, slider, range slider, number box and dropdowns.'},
+  {group: 'Controls', name: 'Input', icon: 'Bolt',
+    about: 'Controls you type or pick in: key, colour, date, time and text.'},
+  {group: 'Controls', name: 'Display', icon: 'Monitor',
+    about: 'Read-only rows (progress, label, separator), the volume slider and the button styles.'},
+  {group: 'Layout', name: 'Rows & cards', icon: 'Layers',
+    about: 'Not controls, but ways to arrange them: hide or lock a row, put rows behind a gear, use tabs, fold a card, use a second column.', tabs: ['Rows', 'Cards']},
+  {group: 'Composites', name: 'Aim point', icon: 'Aim',
+    about: '[ZonePicker]: click a body part to pick it.'},
+  {group: 'Composites', name: 'Waypoints', icon: 'Globe',
+    about: '[ListOf]: a list the user edits. Click a waypoint to change its name and position; the dots on the radar follow.'},
+  {group: 'App', name: 'Panels & HUD', icon: 'Radar',
+    about: 'What is drawn outside the menu: panels, the watermark and notifications.'},
+  {group: 'App', name: 'Icons', icon: 'Picture',
+    about: 'Every built-in icon. Click one to copy its name.'},
+  {group: 'Settings', name: 'Profile', icon: 'User',
+    about: '[Profile]: the user’s name, tagline and picture.'},
+  {group: 'Settings', name: 'Theme', icon: 'Palette',
+    about: 'The built-in Theme page.'},
+  {group: 'Settings', name: 'Configs', icon: 'Folder',
+    about: 'The built-in Configs page: saved configs and share codes.'},
 ];
 
 const searchRows = [
   ['Toggle', 'Basics'], ['Slider', 'Basics'], ['Range slider', 'Basics'], ['Number', 'Basics'], ['Dropdown', 'Basics'], ['Enum dropdown', 'Basics'], ['Flags dropdown', 'Basics'],
   ['Keybind', 'Input'], ['Colour', 'Input'], ['Text', 'Input'], ['Text area', 'Input'], ['Text list', 'Input'], ['Date', 'Input'], ['Time', 'Input'],
   ['Progress', 'Display'], ['Label', 'Display'], ['Buttons', 'Display'], ['Volume', 'Display'], ['Separator', 'Display'],
-  ['ShowIf', 'Layout'], ['EnableIf', 'Layout'], ['Options cog', 'Layout'], ['Tabs', 'Layout'], ['Collapsed card', 'Layout'],
+  ['ShowIf', 'Rows & cards'], ['EnableIf', 'Rows & cards'], ['Gear menu', 'Rows & cards'], ['Tabs', 'Rows & cards'], ['Folded card', 'Rows & cards'], ['Second column', 'Rows & cards'],
   ['Zone picker', 'Aim point'], ['List editor', 'Waypoints'], ['Radar panel', 'Panels & HUD'], ['Notifications', 'Panels & HUD'], ['Watermark', 'Panels & HUD'],
   ['Icons', 'Icons'], ['Profile', 'Profile'], ['Theme', 'Theme'], ['Accent', 'Theme'], ['Configs', 'Configs'], ['Share code', 'Configs'],
 ];
 
+// ------------------------------------------------------------- share codes
+
+const crc32 = (text) => {
+  let crc = 0xffffffff;
+  for (const c of text) {
+    crc ^= c.charCodeAt(0);
+    for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
+};
+
+/**
+ * A code in the shape of src/Laniakea/Configs/ShareCode.cs: CFG1-app-data-checksum.
+ * The real menu also compresses the data, so these codes only work in the browser.
+ */
+export const makeCode = (app, settings) => {
+  const data = btoa(JSON.stringify(settings)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `CFG1-${app}-${data}-${crc32(data)}`;
+};
+
+/** The settings in a code made by makeCode. Throws an Error whose message is the menu's own. */
+export const readCode = (app, text) => {
+  const code = text.trim();
+  const [prefix, id, ...rest] = code.split('-');
+  if (prefix.toUpperCase() !== 'CFG1' || rest.length < 2) throw new Error("That isn't a config code.");
+  if (id.toLowerCase() !== app.toLowerCase()) throw new Error('That code is for a different app.');
+  const checksum = rest.pop();
+  const data = rest.join('-');
+  if (crc32(data) !== checksum.toLowerCase()) throw new Error('That code is damaged or cut off. Copy all of it again.');
+  return JSON.parse(atob(data.replace(/-/g, '+').replace(/_/g, '/')));
+};
+
 const defaults = {
   enabled: true, fov: 42, range: [10, 120], burst: 3, mode: 0, target: 1, flags: [0, 1],
   key: 'Mouse 5', keyMode: 'Hold', colour: '#ff5c6c', name: 'operator', note: '', tags: ['sniper', 'night'], date: '2026-12-24', time: '20:30',
-  volume: 0.8, showAdvanced: false, esp: true, espOpen: false, thickness: 2, boxColour: '#4fd6a4', master: true, child: false,
-  zone: 'Head', radar: true, watermark: true, avatar: '#7c6bff',
+  volume: 0.8, showExtra: false, esp: true, espOpen: false, thickness: 2, boxColour: '#4fd6a4', unlock: false, locked: false,
+  extra: 2, folded: false, after: true, zone: 'Head', radar: true, watermark: true,
+  profileName: 'operator', tagline: 'local · session', picture: false,
 };
+
+// Name in the C# class, state key, and what a code may hold for it.
+const shared = [
+  ['Slider', 'fov', (x) => typeof x === 'number' && x >= 0 && x <= 180],
+  ['Number', 'burst', (x) => Number.isInteger(x) && x >= 1 && x <= 20],
+  ['Dropdown', 'mode', (x) => [0, 1, 2].includes(x)],
+  ['Esp', 'esp', (x) => typeof x === 'boolean'],
+];
 
 let nextId = 4;
 
@@ -76,7 +128,7 @@ export default function Showcase() {
   const [v, setV] = useState(defaults);
   const set = (k) => (x) => setV((o) => ({...o, [k]: x}));
   const [page, setPage] = useState('Basics');
-  const [tab, setTab] = useState('General');
+  const [tab, setTab] = useState('Rows');
   const [open, setOpen] = useState(true);
   const [unloaded, setUnloaded] = useState(false);
   const [query, setQuery] = useState('');
@@ -107,7 +159,7 @@ export default function Showcase() {
   useHotkey('Insert', () => !unloaded && setOpen((o) => !o));
   useHotkey('F1', () => {
     setV((o) => ({...o, enabled: !o.enabled}));
-    toast(`Enabled ${v.enabled ? 'off' : 'on'}`);
+    toast(`Toggle ${v.enabled ? 'off' : 'on'}`);
   });
   useEffect(() => {
     const k = (e) => {
@@ -137,19 +189,19 @@ export default function Showcase() {
   };
   const vars = themeVars(presets[preset], customAccent);
   const groups = [...new Set(pages.map((p) => p.group))];
-  const initials = (v.name || '?').slice(0, 2).toUpperCase();
+  const avatar = v.picture ? 'var(--v-mint)' : 'var(--v-surface3)'; // a colour stands in for the chosen picture
+  const initials = (v.profileName || '?').slice(0, 2).toUpperCase();
 
-  const shareCode = () => 'CFG1-' + btoa(JSON.stringify({fov: v.fov, burst: v.burst, mode: v.mode, esp: v.esp})).replace(/=+$/, '');
+  const shareCode = () => makeCode('Showcase', Object.fromEntries(shared.map(([name, key]) => [name, v[key]])));
   const applyCode = () => {
     try {
-      const raw = codeIn.trim();
-      if (!raw.startsWith('CFG1-')) throw new Error();
-      const data = JSON.parse(atob(raw.slice(7)));
-      setV((o) => ({...o, ...data}));
+      const data = readCode('Showcase', codeIn);
+      const known = shared.filter(([name, , valid]) => valid(data[name]));
+      setV((o) => ({...o, ...Object.fromEntries(known.map(([name, key]) => [key, data[name]]))}));
       toast('Code applied', 'success');
       setCodeIn('');
-    } catch {
-      toast('That is not a CFG1 code', 'error');
+    } catch (error) {
+      toast(error.message, 'error');
     }
   };
 
@@ -158,7 +210,7 @@ export default function Showcase() {
   const body = {
     Basics: (
       <>
-        <Card title="Values" icon="Sliders" width={330}>
+        <Card title="Values" icon="Sliders" width={300}>
           <Row label="Toggle" description="[Toggle] on a bool. F1 flips it.">
             <Toggle value={v.enabled} onChange={set('enabled')} hotkey="F1" />
           </Row>
@@ -255,27 +307,27 @@ export default function Showcase() {
         </Card>
       </>
     ),
-    Layout:
-      tab === 'General' ? (
+    'Rows & cards':
+      tab === 'Rows' ? (
         <>
-          <Card title="Conditions" icon="Layers" width={300}>
-            <Row label="Show advanced" description="Other rows use ShowIf = nameof(ShowAdvanced)">
-              <Toggle value={v.showAdvanced} onChange={set('showAdvanced')} />
+          <Card title="Hide or lock a row" icon="Layers" width={300}>
+            <Row label="Show extra row" description="The next row has ShowIf = nameof(ShowExtraRow)">
+              <Toggle value={v.showExtra} onChange={set('showExtra')} />
             </Row>
-            {v.showAdvanced && (
-              <Row label="Advanced value">
-                <Slider value={v.thickness} onChange={set('thickness')} min={1} max={6} integer />
+            {v.showExtra && (
+              <Row label="Extra row" description="ShowIf = nameof(ShowExtraRow)">
+                <Slider value={v.extra} onChange={set('extra')} min={1} max={6} />
               </Row>
             )}
-            <Row label="Master switch">
-              <Toggle value={v.master} onChange={set('master')} />
+            <Row label="Unlock row below" description="The next row has EnableIf = nameof(UnlockRowBelow)">
+              <Toggle value={v.unlock} onChange={set('unlock')} />
             </Row>
-            <Row label="Needs master" description="EnableIf = nameof(MasterSwitch)" disabled={!v.master}>
-              <Toggle value={v.child} onChange={set('child')} />
+            <Row label="Locked row" description="EnableIf = nameof(UnlockRowBelow)" disabled={!v.unlock}>
+              <Toggle value={v.locked} onChange={set('locked')} />
             </Row>
           </Card>
-          <Card title="Options cog" icon="Cog" width={300}>
-            <Row label="ESP" cog cogOpen={v.espOpen} onCog={() => set('espOpen')(!v.espOpen)} description="Click ⚙ to see the rows with OptionsOf = nameof(Esp)">
+          <Card title="Rows behind a gear" icon="Gear" width={300}>
+            <Row label="ESP" cog cogOpen={v.espOpen} onCog={() => set('espOpen')(!v.espOpen)} description="Click the gear to see the rows with OptionsOf = nameof(Esp)">
               <Toggle value={v.esp} onChange={set('esp')} />
             </Row>
             {v.espOpen && (
@@ -284,7 +336,7 @@ export default function Showcase() {
                   <ColorPicker value={v.boxColour} onChange={set('boxColour')} />
                 </Row>
                 <Row label="Thickness">
-                  <Slider value={v.thickness} onChange={set('thickness')} min={1} max={6} integer />
+                  <Slider value={v.thickness} onChange={set('thickness')} min={1} max={6} />
                 </Row>
               </div>
             )}
@@ -293,17 +345,17 @@ export default function Showcase() {
       ) : (
         <>
           <Card title="Folded card" icon="Layers" width={300} collapsible collapsed>
-            <Row label="Hidden until opened">
-              <Toggle value={v.child} onChange={set('child')} />
+            <Row label="Row in the folded card">
+              <Toggle value={v.folded} onChange={set('folded')} />
             </Row>
           </Card>
-          <Card title="Right column" icon="Sliders" width={300}>
-            <Row label="Column = 1">
-              <Label>this card</Label>
+          <Card title="Second column" icon="Sliders" width={300}>
+            <Row label="This card">
+              <Label>Column = 1</Label>
             </Row>
-            <Separator>Advanced</Separator>
-            <Row label="After a separator">
-              <Toggle value={v.master} onChange={set('master')} />
+            <Separator>Separator</Separator>
+            <Row label="Row below it">
+              <Toggle value={v.after} onChange={set('after')} />
             </Row>
           </Card>
         </>
@@ -318,8 +370,21 @@ export default function Showcase() {
         <ListEditor
           items={waypoints}
           onChange={setWaypoints}
-          titleOf={(w) => `${w.name} · ${w.x}, ${w.y}`}
-          make={() => ({id: nextId, name: `Point ${nextId++}`, x: Math.round(Math.random() * 200), y: Math.round(Math.random() * 90)})}
+          titleOf={(w) => w.name}
+          make={() => ({id: nextId++, name: 'New point', x: 0, y: 0})}
+          rows={(w, set) => (
+            <>
+              <Row label="Name">
+                <TextBox value={w.name} onChange={(x) => set('name', x)} />
+              </Row>
+              <Row label="X">
+                <NumberBox value={w.x} onChange={(x) => set('x', Math.round(x))} min={0} max={200} />
+              </Row>
+              <Row label="Y">
+                <NumberBox value={w.y} onChange={(x) => set('y', Math.round(x))} min={0} max={90} />
+              </Row>
+            </>
+          )}
         />
       </Card>
     ),
@@ -374,16 +439,22 @@ export default function Showcase() {
     Profile: (
       <Card title="Profile" icon="User" width={320}>
         <div style={{display: 'flex', justifyContent: 'center', margin: '4px 0 14px'}}>
-          <span className={s.avatar} style={{width: 56, height: 56, fontSize: 20, background: v.avatar}}>
+          <span className={s.avatar} style={{width: 56, height: 56, fontSize: 20, background: avatar}}>
             {initials}
           </span>
         </div>
         <Row label="Name">
-          <TextBox value={v.name} onChange={set('name')} maxLength={16} />
+          <TextBox value={v.profileName} onChange={set('profileName')} placeholder="Your name" maxLength={24} />
         </Row>
-        <Row label="Avatar colour">
-          <ColorPicker value={v.avatar} onChange={set('avatar')} />
+        <Row label="Tagline">
+          <TextBox value={v.tagline} onChange={set('tagline')} placeholder="A short line" maxLength={32} />
         </Row>
+        <div style={{display: 'flex', gap: 6, padding: '6px 0'}}>
+          <Button kind="accent" onClick={() => set('picture')(true)}>
+            Choose picture
+          </Button>
+          {v.picture && <Button onClick={() => set('picture')(false)}>Remove</Button>}
+        </div>
       </Card>
     ),
     Theme: (
@@ -474,17 +545,20 @@ export default function Showcase() {
 
   return (
     <div data-showcase>
+      <p aria-live="polite">
+        <strong>{page}:</strong> {pages.find((p) => p.name === page).about}
+      </p>
       <Root className={s.gameBackdrop} style={{...vars, minHeight: 680}}>
         {v.watermark && !unloaded && (
           <div className={s.watermark}>
-            <b>LANIAKEA UI</b> · showcase · 144 fps · {v.name}
+            <b>LANIAKEA UI</b> · 144 FPS · 20:30
           </div>
         )}
         {v.radar && !unloaded && <RadarPanel pos={panelPos} setPos={setPanelPos} waypoints={waypoints} />}
 
         {unloaded ? (
           <div className={s.closed} style={{height: 600}}>
-            <span>The app was unloaded: settings saved, overlay closed.</span>
+            <span>The app has exited: settings saved, overlay closed.</span>
             <Button
               kind="accent"
               onClick={() => {
@@ -502,7 +576,7 @@ export default function Showcase() {
             </Button>
           </div>
         ) : (
-          <div className={clsx(s.window, s.showcaseWindow)} style={{margin: '0 auto', zIndex: 1}}>
+          <div className={clsx(s.window, s.showcaseWindow)} style={{margin: '0 auto', zIndex: 1, maxWidth: 860}}>
             <div className={s.side} style={{position: 'relative', display: 'flex', flexDirection: 'column', width: 192}}>
               <div className={s.brand}>
                 <BrandMark /> LANIAKEA UI
@@ -542,20 +616,15 @@ export default function Showcase() {
                   </div>
                 ))}
               </div>
-              <div className={s.unload} onClick={() => setUnloaded(true)} role="button" style={{marginTop: 8}}>
-                <span style={{display: 'flex', alignItems: 'center', gap: 6}}>
-                  <VIcon name="Power" size={14} /> Unload
-                </span>
-                <span className={s.kbd}>END</span>
-              </div>
+              <ExitButton onExit={() => setUnloaded(true)} />
               <div className={s.profileCard} onClick={() => go('Profile')} role="button" style={{marginTop: 8}}>
-                <span className={s.avatar} style={{background: v.avatar}}>
+                <span className={s.avatar} style={{background: avatar}}>
                   {initials}
                 </span>
                 <span style={{fontSize: 'var(--v-body)', lineHeight: 1.4}}>
-                  {v.name || 'Profile'}
+                  {v.profileName || 'Profile'}
                   <br />
-                  <span style={{color: 'var(--v-ink3)', fontSize: 'var(--v-caption)', fontWeight: 500}}>local · session</span>
+                  <span style={{color: 'var(--v-ink3)', fontSize: 'var(--v-caption)', fontWeight: 500}}>{v.tagline}</span>
                 </span>
               </div>
             </div>
@@ -568,12 +637,6 @@ export default function Showcase() {
                 </div>
                 <div className={s.pageTitle}>
                   {current.name}
-                  {page === 'Basics' && (
-                    <span className={clsx(s.status, !v.enabled && s.statusOff)}>
-                      <span className={s.statusDot} />
-                      {v.enabled ? 'Active' : 'Off'}
-                    </span>
-                  )}
                 </div>
                 {current.tabs && (
                   <div className={s.tabs}>
@@ -589,11 +652,12 @@ export default function Showcase() {
                 </button>
               </div>
               <div className={clsx(s.workspace, s.scrollArea)} style={{flex: 1, alignItems: 'flex-start', alignContent: 'flex-start'}}>
-                {body[page]}
+                {/* keyed, so that a card doesn't keep the folded state of the page before it */}
+                <React.Fragment key={page + tab}>{body[page]}</React.Fragment>
               </div>
               <div className={s.footer}>
                 <span>
-                  Profile <b>{v.name || '—'}</b> · Saved <b>settings.json</b>
+                  Saved <b>settings.json</b>
                 </span>
                 <Button
                   onClick={() => {
@@ -622,6 +686,29 @@ export default function Showcase() {
           {code[page]}
         </CodeBlock>
       </div>
+    </div>
+  );
+}
+
+/** The sidebar's exit button: a second click after 300 ms and within three seconds confirms. */
+function ExitButton({onExit}) {
+  const [armedAt, setArmedAt] = useState(null);
+  const armed = armedAt !== null;
+  useEffect(() => {
+    if (armedAt === null) return undefined;
+    const t = setTimeout(() => setArmedAt(null), 3000);
+    return () => clearTimeout(t);
+  }, [armedAt]);
+  return (
+    <div className={s.unload} onClick={() => {
+      const now = performance.now();
+      if (!armed || now - armedAt > 3000) setArmedAt(now);
+      else if (now - armedAt >= 300) onExit();
+    }} role="button" style={{marginTop: 8, color: armed ? 'var(--v-danger)' : undefined}}>
+      <span style={{display: 'flex', alignItems: 'center', gap: 6}}>
+        <VIcon name="Power" size={14} /> {armed ? 'Confirm exit' : 'Exit app'}
+      </span>
+      {!armed && <span className={s.kbd}>END</span>}
     </div>
   );
 }
@@ -667,7 +754,7 @@ function RadarPanel({pos, setPos, waypoints}) {
   }, []);
   const rad = (angle * Math.PI) / 180;
   return (
-    <div ref={box} className={s.panel} style={pos ? {left: pos.x, top: pos.y, width: 170} : {right: 28, top: 120, width: 170}}>
+    <div ref={box} className={s.panel} style={pos ? {left: pos.x, top: pos.y, width: 170} : {right: 28, top: 375, width: 170}}>
       <div
         className={s.panelTitle}
         onPointerDown={(e) => {

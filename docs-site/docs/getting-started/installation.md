@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install Laniakea UI from nuget.org, create a project with dotnet new laniakea, and build it. The GitHub release zip supplies a local feed for the three Laniakea packages.
+description: Install Laniakea UI from nuget.org, create a project with dotnet new laniakea, and build it.
 ---
 
 # Installation
@@ -26,15 +26,14 @@ description: Install Laniakea UI from nuget.org, create a project with dotnet ne
 
 :::note Version
 `Laniakea`, `Laniakea.Bridge` and `Laniakea.Templates` are released together.
-The install commands pin the published stable release, **1.6.0**. Use the same
-version on the menu and the game side. The site builds from `main`; details
-marked **Unreleased** are not in the stable packages.
+The install commands pin the published stable release, **1.7.0**. Use the same
+version on the menu and the game side.
 :::
 
 ## 1. Install the template
 
 ```bash
-dotnet new install Laniakea.Templates@1.6.0
+dotnet new install Laniakea.Templates@1.7.0
 ```
 
 This adds the `laniakea` template. Check it with `dotnet new laniakea --help`.
@@ -67,14 +66,14 @@ overlay window; press **Insert** (the default
 The menu app must target `net10.0-windows`:
 
 ```bash
-dotnet add package Laniakea --version 1.6.0
+dotnet add package Laniakea --version 1.7.0
 ```
 
 For the game side of a [bridge](../bridge/overview.mdx), in your mod or plugin
 project (any target that runs `netstandard2.0`):
 
 ```bash
-dotnet add package Laniakea.Bridge --version 1.6.0
+dotnet add package Laniakea.Bridge --version 1.7.0
 ```
 
 ## Updating
@@ -85,91 +84,13 @@ template affects new projects only; it does not update package references in
 projects you already created. See the [releases](https://github.com/Wambo420Rambo/Laniakea_Framework/releases)
 for the available versions and changelogs.
 
-## Build from source
-
-To try an unreleased change, pack the three projects into a new local feed.
-From the repository root in PowerShell:
-
-```powershell
-$feed = Join-Path ([System.IO.Path]::GetTempPath()) "laniakea-$([guid]::NewGuid())"
-foreach ($project in @('src/Laniakea', 'src/Laniakea.Bridge', 'templates/Laniakea.Templates')) {
-    dotnet pack $project -c Release -o $feed
-    if ($LASTEXITCODE -ne 0) { throw "Packing $project failed." }
-}
-```
-
-Keep the value of `$feed` and go directly to [Use a local package feed](#use-a-local-package-feed).
-
-## Without nuget.org
-
-The GitHub release ZIP contains the three Laniakea packages, not all of their
-dependencies. Open PowerShell in the extracted folder and set the feed:
-
-```powershell
-$feed = (Resolve-Path -LiteralPath .\packages).Path
-```
-
-Then follow the local feed steps. For a fully offline build, pre-stage the SDK
-and all other dependencies in an offline feed. Replace nuget.org with that feed
-in both sections of the config below.
-
-### Use a local package feed
-
-With `$feed` set by either path above, the following creates a separate test
-project and restores the local packages, even if a published package has the
-same version. It doesn't clear your usual NuGet cache or replace your installed
-template.
-
-```powershell
-$work = [System.IO.Directory]::CreateTempSubdirectory('LaniakeaLocal-').FullName
-$hive = Join-Path $work 'hive'
-$project = Join-Path $work 'MyMod'
-$config = Join-Path $work 'NuGet.Config'
-$packages = @(Get-ChildItem -LiteralPath $feed -Filter 'Laniakea.Templates.*.nupkg' -File)
-if ($packages.Count -ne 1) { throw 'Expected one Laniakea template package.' }
-$template = $packages[0]
-$version = $template.BaseName.Substring('Laniakea.Templates.'.Length)
-$localPath = [Security.SecurityElement]::Escape($feed)
-@"
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="laniakea-local" value="$localPath" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
-  <packageSourceMapping>
-    <clear />
-    <packageSource key="laniakea-local"><package pattern="Laniakea*" /></packageSource>
-    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
-  </packageSourceMapping>
-</configuration>
-"@ | Set-Content -LiteralPath $config -Encoding utf8
-
-$previousCache = $env:NUGET_PACKAGES
-try {
-    $env:NUGET_PACKAGES = Join-Path $work 'cache'
-    dotnet new install $template.FullName --debug:custom-hive $hive
-    if ($LASTEXITCODE -ne 0) { throw 'Template installation failed.' }
-    dotnet new laniakea -n MyMod -o $project --LaniakeaVersion $version --debug:custom-hive $hive --no-update-check
-    if ($LASTEXITCODE -ne 0) { throw 'Project creation failed.' }
-    dotnet restore $project --configfile $config
-    if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
-    dotnet run --project $project -c Release --no-restore
-} finally {
-    $env:NUGET_PACKAGES = $previousCache
-}
-```
-
-The path in `$project` is your test project; `$work` holds its temporary
-packages, template and restore config.
-
 ## When restore fails
 
 | Message | Cause |
 |---|---|
-| `NU1101: Unable to find package Laniakea` | None of the enabled sources offered the package. Check `dotnet nuget list source`, package source mapping, and the package ID. For a local build, check that the feed folder contains the package. |
+| `NU1101: Unable to find package Laniakea` | None of the enabled sources offered the package. Check `dotnet nuget list source`, package source mapping, and the package ID. |
 | `NU1103: Unable to find a stable package Laniakea` | The enabled sources have no stable version that satisfies the request. Add a source that has one, or explicitly pin the prerelease you intend to use. |
-| `dotnet new install` finds no package | Check the package ID, version and sources. To install a local template, pass the path to its `.nupkg`. |
+| `dotnet new install` finds no package | Check the package ID, version and sources. |
 
 ## Next
 

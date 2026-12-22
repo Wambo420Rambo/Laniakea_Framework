@@ -166,6 +166,22 @@ public sealed class ConfigAndThemeTests : IDisposable
     }
 
     [Fact]
+    public void Sidebar_opacity_cannot_go_below_half_even_with_an_old_saved_value()
+    {
+        var app = new Theme();
+        var faded = ThemeLook.Compose(app, app.Accent, 1f, sidebarOpacity: 0.2f);
+        Assert.Equal(app.Sidebar.W * 0.5f, faded.Sidebar.W);
+        Assert.Equal(app.SidebarTop.W * 0.5f, faded.SidebarTop.W);
+        Assert.Equal(app.SidebarBottom.W * 0.5f, faded.SidebarBottom.W);
+
+        var setup = MenuSetup.Build(new Sample(), new LaniakeaOptions { ThemePage = true });
+        setup.Pages!.SidebarOpacity = 0.2f;
+        var row = setup.Model.AllRows.Single(r => r.Member?.Name == nameof(MenuPages.SidebarOpacity));
+        row.Control.Sanitize(row.Member!);
+        Assert.Equal(0.5f, setup.Pages.SidebarOpacity);
+    }
+
+    [Fact]
     public void Turning_laniakeas_pages_off_leaves_only_yours()
     {
         var setup = MenuSetup.Build(new Sample(), new LaniakeaOptions());

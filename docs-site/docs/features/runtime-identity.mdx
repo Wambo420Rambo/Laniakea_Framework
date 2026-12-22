@@ -10,7 +10,7 @@ description: The technical names a Laniakea UI app leaves on the machine, their 
 `LaniakeaOptions.Title` is the name people see: the sidebar heading, the window
 title and the watermark. `RuntimeIdentity` is the other half: the names Windows
 and the file system see. Both are separate on purpose. A menu called
-"Bloodshed" does not need a mutex, a pipe or a settings file with "Laniakea" in
+"My Game" does not need a mutex, a pipe or a settings file with "Laniakea" in
 its name.
 
 Every value has a neutral default. An app that sets nothing gets
@@ -28,15 +28,15 @@ app runs.
 ```csharp
 using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions
 {
-    Title = "Bloodshed",
+    Title = "My Game",
     Identity = new RuntimeIdentity
     {
-        AppId = "bloodshed",
-        LocalAppDataFolder = "Bloodshed",
-        MutexPrefix = "bloodshed.app",
-        WindowClassPrefix = "bloodshed",
-        PipePrefix = "bloodshed.bridge", // both sides must pass it
-        PicturePrefix = "bloodshed",
+        AppId = "mygame",
+        LocalAppDataFolder = "MyGame",
+        MutexPrefix = "mygame.app",
+        WindowClassPrefix = "mygame",
+        PipePrefix = "mygame.bridge", // both sides must pass it
+        PicturePrefix = "mygame",
     },
 });
 ```
@@ -60,7 +60,7 @@ rule. See [Saving](./saving.mdx#one-folder-for-everything).
 | `DataMarkerName` | `.app-data` | The per-user folder | The app manages its own marker |
 | `ShippedManifestName` | `.app-shipped` | The per-user themes folder | The app manages its own manifest |
 | `PicturePrefix` | `app` | `app-avatar.png`, `app-<member>.png` | Pictures should carry the app's name |
-| `WriteProbePrefix` | `.app-write-` | The temporary write check when the app starts (**since 1.6.0:** not when it is built) | A folder watcher ignores other probes |
+| `WriteProbePrefix` | `.app-write-` | The temporary write check when the app starts | A folder watcher ignores other probes |
 | `LocalAppDataFolder` | `AppId`, else a technical name (Title, or the exe plus a hash for the neutral default title) | `%LOCALAPPDATA%\<name>` | The folder must not follow the title |
 | `DialogsEnvironmentVariable` | `APP_NO_DIALOGS` | Turns message boxes off with `=1` | CI has its own variable name |
 
@@ -82,16 +82,16 @@ plugin keeps connecting without a rebuild.
 
 ```csharp
 // Menu side
-var bridge = menu.OpenBridge("Bloodshed", "bloodshed.bridge");
+var bridge = menu.OpenBridge("MyGame", "mygame.bridge");
 
 // Game side
-using var link = LaniakeaLink.Connect("Bloodshed", "bloodshed.bridge");
+using var link = LaniakeaLink.Connect("MyGame", "mygame.bridge");
 ```
 
 `OpenBridge(name)` uses `Identity.PipePrefix`, and `LaniakeaLink.Connect(name)`
 uses the compatible default. Passing a prefix to only one side means the two
-never meet; the menu's log says the pipe could not be opened or no bridge is
-open yet.
+never meet. The menu keeps waiting, and the plugin's `link.Log` says that no
+bridge with that name is open yet.
 
 ## What stays visible
 

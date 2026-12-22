@@ -72,9 +72,19 @@ public sealed partial class LaniakeaBridge
     // Menu thread.
     private void Apply(string name, string text)
     {
-        var problem = AllowGameChanges
-            ? _hooks.Put(name, text)
-            : "this menu doesn't let the game change settings (AllowGameChanges is off)";
+        string? problem;
+        try
+        {
+            problem = AllowGameChanges
+                ? _hooks.Put(name, text)
+                : "this menu doesn't let the game change settings (AllowGameChanges is off)";
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // A user getter, setter or converter may throw. Report the failed
+            // request without leaking the exception's possibly private text.
+            problem = "the menu's setting handler failed";
+        }
         if (problem is null) return;
         if (WarnOnce("put:" + name + ":" + problem)) // once per name and reason, so a new reason still shows
             _hooks.Log.Warn($"Bridge \"{Name}\": the game asked to set \"{name}\" to \"{Short(text)}\", but {problem}.");

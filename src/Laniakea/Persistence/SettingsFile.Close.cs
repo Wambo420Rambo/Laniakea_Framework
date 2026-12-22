@@ -10,6 +10,7 @@ internal sealed partial class SettingsFile
     internal string? Retire()
     {
         _retired = true;
+        StopWatchingUnreadable();
         var abandoned = _writer.Retire();
         if (_readOnly || !AutoSave) return null;
         if (!abandoned) return Problem;

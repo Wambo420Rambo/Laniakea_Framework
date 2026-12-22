@@ -14,7 +14,7 @@ internal sealed record ConfigEntry(string Name, DateTime Saved);
 /// same format as the settings file (so a settings file dropped in the folder
 /// is a config too). Only the developer's settings are in a config, not the theme.
 /// </summary>
-internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, ChangeTracker? changes = null)
+internal sealed partial class ConfigStore(Func<IEnumerable<Row>> rows, string folder, ChangeTracker? changes = null)
 {
     public const int MaxNameLength = 32;
     private const long RefreshMilliseconds = 2000;
@@ -83,56 +83,6 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
 
     public bool Exists(string name) => IsExistingName(name) && File.Exists(PathOf(name));
 
-    /// <summary>Saves as a new config only. Null on success, else the problem.</summary>
-    public string? Save(string name)
-    {
-        name = Clean(name);
-        if (name.Length == 0) return "Type a name first.";
-        return SaveFile(PathOf(name), existing: false);
-    }
-
-    /// <summary>Overwrites the selected config without normalizing its existing filename.</summary>
-    internal string? SaveExisting(string name) => IsExistingName(name)
-        ? SaveFile(PathOf(name), existing: true) : "That isn't a config filename.";
-
-    private string? SaveFile(string path, bool existing)
-    {
-        try
-        {
-            Directory.CreateDirectory(Folder);
-            if (existing)
-            {
-                var old = FileLimits.ReadText(path, FileLimits.ConfigBytes, "config");
-                var json = JsonNode.Parse(old, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false });
-                if (Migration.NewerSchema(json as JsonObject, Version) is { } problem) return problem;
-            }
-            else if (File.Exists(path)) return AlreadyExists(path);
-
-            // Make the destination's existence requirement part of the actual
-            // atomic operation. It can change while preparing the document.
-            var text = FileLimits.CheckedText(Document().ToJsonString(new JsonSerializerOptions { WriteIndented = true }), FileLimits.ConfigBytes, "config");
-            if (existing) BackgroundWriter.ReplaceFile(path, text);
-            else BackgroundWriter.WriteFile(path, text, overwrite: false);
-            Refresh();
-            return null;
-        }
-        catch (FileNotFoundException) when (existing)
-        {
-            return "That config no longer exists.";
-        }
-        catch (IOException) when (!existing && File.Exists(path))
-        {
-            return AlreadyExists(path);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return error.Message;
-        }
-    }
-
-    private static string AlreadyExists(string path) =>
-        $"A config named \"{Path.GetFileNameWithoutExtension(path)}\" already exists. Choose it or use another name.";
-
     /// <summary>Puts the config's settings into the menu. Null on success, else the problem.</summary>
     public string? Load(string name, Action? blockedList = null)
     {
@@ -147,13 +97,16 @@ internal sealed class ConfigStore(Func<IEnumerable<Row>> rows, string folder, Ch
         }
     }
 
-    public string? Delete(string name)
+    public string? Delete(string name, string? expected = null)
     {
         if (!IsExistingName(name)) return "That isn't a config filename.";
         try
         {
             var path = PathOf(name);
             if (!File.Exists(path)) return "That config no longer exists.";
+            using var lease = Acquire(path);
+            if (expected is not null && Revision(name) != expected)
+                return "This config changed. Review it before deleting.";
             File.Delete(path);
             Refresh();
             return null;

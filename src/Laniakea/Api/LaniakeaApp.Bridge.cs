@@ -61,8 +61,9 @@ public sealed partial class LaniakeaApp<TSettings>
         Setup.Context.Bridge = bridge;
         Changed += change =>
         {
-            if (change.Row?.Control is not Lists.IListItemSource && game.NameFor(change) is { } wireName)
-                bridge.SettingChanged(wireName, change.NewValue);
+            if (!bridge.Connected || change.Row is not { } row || row.Control is Lists.IListItemSource
+                || game.NameFor(change) is null) return;
+            PublishRow(game, bridge, row);
         };
         Setup.Changes.Settled += changes => PublishChangedLists(game, bridge, changes);
         ButtonPressed += press =>
@@ -85,8 +86,16 @@ public sealed partial class LaniakeaApp<TSettings>
             // A rebind has no value row. An item's value belongs to its
             // outer shared list, not to an independently addressable key.
             if (SharedListRoot(change.Row) is not { } root || !(sent ??= []).Add(root)) continue;
-            if (game.TryWireValue(root, out var name, out var value)) bridge.SettingChanged(name, value);
+            PublishRow(game, bridge, root);
         }
+    }
+
+    // A Changed event carries the live object, including local-only fields.
+    // Use the handshake serializer for every update, including hidden [Saved] rows.
+    private static void PublishRow(GameSettings game, LaniakeaBridge bridge, Model.Row row)
+    {
+        if (game.TryWireValue(row, out var name, out var value)) bridge.SettingChanged(name, value);
+        else if (name.Length != 0) bridge.SettingSkipped(name);
     }
 
     private static Model.Row? SharedListRoot(Model.Row? row)

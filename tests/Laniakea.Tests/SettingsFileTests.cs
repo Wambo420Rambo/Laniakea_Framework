@@ -42,6 +42,41 @@ public sealed class SettingsFileTests : IDisposable
         new(MenuModel.Build(settings), _path, () => new Sample());
 
     [Fact]
+    public void A_null_migration_preserves_the_original_as_a_broken_copy()
+    {
+        const string original = """{"version":1,"settings":{"Fov":87}}""";
+        File.WriteAllText(_path, original);
+        var file = new SettingsFile(MenuModel.Build(new Sample()), _path, null)
+        {
+            Version = 2,
+            Migrate = (_, _) => null!,
+        };
+        Assert.Equal(0, file.Load());
+        Assert.Contains("OnMigrate", file.LoadProblem);
+        Assert.Equal(BadPath, file.BrokenCopy);
+        Assert.True(file.Save());
+        Assert.Equal(original, File.ReadAllText(BadPath));
+    }
+
+    [Theory]
+    [InlineData("2", 2)]
+    [InlineData("2.0", 2)]
+    [InlineData("0.02e2", 2)]
+    [InlineData("21474836470e-1", int.MaxValue)]
+    [InlineData("1.0000000000000001", 0)]
+    [InlineData("2.00000000000000000000000000000000000000001", 0)]
+    [InlineData("1e-1000", 0)]
+    [InlineData("0", 0)]
+    [InlineData("2147483648", 0)]
+    [InlineData("\"2\"", 0)]
+    public void Schema_numbers_must_be_exact_positive_integers(string token, int expected)
+    {
+        var document = JsonNode.Parse("{\"version\":" + token + "}")!.AsObject();
+        Assert.Equal(expected > 0, Migration.TryReadVersion(document, out var version));
+        if (expected > 0) Assert.Equal(expected, version);
+    }
+
+    [Fact]
     public void Retries_with_changing_error_text_report_once_until_a_successful_write()
     {
         var attempts = 0;

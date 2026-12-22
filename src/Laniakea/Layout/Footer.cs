@@ -30,7 +30,7 @@ internal sealed class Footer(Skin skin, Interaction interaction, SettingsFile fi
         }
         else
         {
-            p.Line(area.Min, new Vector2(area.Right, area.Y), t.Line);
+            p.Divider(area.Min, new Vector2(area.Right, area.Y), t.Line);
         }
 
         var width = ResetWidth(area.W, Painter.Measure(TextStyle.Caption, "Reset").X,

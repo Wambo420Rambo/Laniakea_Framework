@@ -69,7 +69,14 @@ public sealed class ListBridgeSyncTests
             Menu.Setup.Context.IsKeyDown = key => _pressed != Key.None && key == _pressed;
             Link = LaniakeaLink.Connect(name);
             Link.Changed += (setting, _) => WireChanges.Add(setting);
-            Until(() => bridge.Connected && Link.Connected);
+            try { Until(() => bridge.Connected && Link.Connected); }
+            catch
+            {
+                // A failed connection must not keep the app's single-process claim
+                // or an ImGui context alive for all the tests that follow.
+                Dispose();
+                throw;
+            }
         }
 
         public Row Row(string name) => Assert.Single(Menu.Setup.Model.RowsOf(name));

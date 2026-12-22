@@ -65,7 +65,7 @@ export function Row({label, description, disabled, children, tall, cog, cogOpen,
         {label}
         {cog && (
           <button type="button" className={clsx(s.cog, cogOpen && s.cogOn)} onClick={onCog} aria-label="Options">
-            <VIcon name="Cog" size={13} />
+            <VIcon name="Gear" size={13} />
           </button>
         )}
       </span>
@@ -377,7 +377,7 @@ export function BrandMark() {
 
 /**
  * The menu window at its real size (800 × 560): sidebar with brand, search,
- * page groups, Unload and the profile card; top bar with breadcrumb, title and
+ * page groups, Exit app and the profile card; top bar with breadcrumb, title and
  * close; the workspace; the footer.
  */
 export function Window({groups, active, crumb, title, children, onSelect, brand = 'LANIAKEA UI', footer = true, profile = false, tabs, tab, onTab}) {
@@ -420,7 +420,7 @@ export function Window({groups, active, crumb, title, children, onSelect, brand 
         <div style={{borderTop: '1px solid var(--v-line)', paddingTop: 8}}>
           <div className={s.unload}>
             <VIcon name="Power" size={14} />
-            Unload
+            Exit app
             <span className={s.kbd}>END</span>
           </div>
           {profile && (<div className={s.profileCard}>

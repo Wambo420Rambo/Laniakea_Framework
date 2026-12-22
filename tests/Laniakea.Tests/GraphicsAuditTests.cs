@@ -6,6 +6,15 @@ namespace Laniakea.Tests;
 
 public sealed class GraphicsAuditTests
 {
+    [Theory]
+    [InlineData(4, 1, 1, true)]
+    [InlineData(15, 2, 2, false)]
+    [InlineData(0, 32768, 32768, false)]
+    [InlineData(0, int.MaxValue, int.MaxValue, false)]
+    [InlineData(4, 0, 1, false)]
+    public void Native_texture_upload_checks_pixel_count_without_integer_overflow(int bytes, int width, int height, bool valid)
+        => Assert.Equal(valid, Dx11Renderer.HasCompletePixels(bytes, width, height));
+
     private sealed class Resource(string name, List<string> released, bool throws = false) : IDisposable
     {
         public void Dispose()

@@ -96,7 +96,7 @@ internal sealed class FlagsDropdownControl<TEnum>(IReadOnlyList<string> options)
             if (popup.Clicked(allRow, out allHovered, "all")) enter = 0;
             DrawOption(popup.Painter, theme, allRow, "All", all, allHovered || index == 0);
             var line = allRow.Bottom - 0.5f;
-            popup.Painter.Line(new(body.X, line), new(body.Right, line), theme.Line);
+            popup.Painter.Divider(new(body.X, line), new(body.Right, line), theme.Line);
         }
 
         for (var i = 0; i < Bits.Length; i++)

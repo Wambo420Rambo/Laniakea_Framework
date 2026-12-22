@@ -7,7 +7,10 @@ namespace Laniakea.Persistence;
 /// <summary>Rows to and from a JSON object keyed by member name. Shared by the settings file and configs.</summary>
 internal static class SettingsJson
 {
-    public static JsonObject Write(IEnumerable<Row> rows, bool hotkeys = true, bool shareLists = false)
+    /// <param name="leftOut">For the settings file: a value that can't be filtered safely is left
+    /// out and named here, so the other settings are still saved. Without it the write fails.</param>
+    public static JsonObject Write(IEnumerable<Row> rows, bool hotkeys = true, bool shareLists = false,
+        Action<string>? leftOut = null)
     {
         var json = new JsonObject();
         var transfer = shareLists ? (hotkeys ? ListTransfer.Code : ListTransfer.CodeWithoutKeys) : ListTransfer.Disk;
@@ -15,14 +18,20 @@ internal static class SettingsJson
         foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted && r.Member.TargetOrNull is not null))
         {
             var member = row.Member!;
-            if (row.Control is not IListTransfer list || !list.Protects(transfer))
-                json[member.SavedName] = row.Control.Save(member);
-            else
-                try { json[member.SavedName] = list.ExternalJson(member, transfer); }
-                catch (IOException) when (shareLists)
+            JsonNode? value;
+            if (row.Control is IListTransfer list && list.Protects(transfer))
+            {
+                try { value = list.ExternalJson(member, transfer); }
+                catch (IOException) when (shareLists) { continue; }
+                catch (IOException) when (leftOut is not null)
                 {
-                    // Unknown serializers must not get a second unfiltered chance.
+                    leftOut(member.SavedName);
+                    continue;
                 }
+            }
+            else value = row.Control.Save(member);
+            if (!shareLists || value is not null || row.Control.AcceptsNull)
+                json[member.SavedName] = value;
         }
         // A hotkey is saved even for a [NotSaved] row: only its value stays out (NotSavedAttribute).
         foreach (var row in rows.Where(r => hotkeys && r.Hotkey is not null && r.Member is not null))
@@ -32,7 +41,7 @@ internal static class SettingsJson
 
     /// <summary>Puts every entry that fits back; returns how many did. Missing or unreadable entries keep their value.</summary>
     public static int Read(IEnumerable<Row> rows, JsonObject saved, ChangeTracker? configHistory = null,
-        Action? blockedLiveConfigList = null)
+        Action? blockedLiveConfigList = null, Action<Row, JsonNode?, bool>? unreadable = null)
     {
         var loaded = 0;
         foreach (var row in rows.Where(r => r.Saved && r.Member!.Persisted && r.Member.TargetOrNull is not null))
@@ -52,21 +61,29 @@ internal static class SettingsJson
                     continue;
                 }
                 if (list.TryLoadDisk(row.Member!, json)) loaded++;
+                else unreadable?.Invoke(row, json, false);
                 continue;
             }
             var before = json is not null ? configHistory?.CaptureListBeforeConfig(row) : null;
-            if (!row.Control.Load(row.Member!, json)) continue;
+            if (!row.Control.Load(row.Member!, json))
+            {
+                unreadable?.Invoke(row, json, false);
+                continue;
+            }
             configHistory?.UseListBeforeConfig(row, before);
             loaded++;
         }
         foreach (var row in rows.Where(r => r.Hotkey is not null && r.Member is not null))
-            if (Find(saved, row.Member!, Hotkey.JsonName(""), out var json)
-                && json?.GetValueKind() == System.Text.Json.JsonValueKind.String
+        {
+            if (!Find(saved, row.Member!, Hotkey.JsonName(""), out var json)) continue;
+            if (json?.GetValueKind() == System.Text.Json.JsonValueKind.String
                 && Enum.TryParse<Key>(json.GetValue<string>(), out var key) && Enum.IsDefined(key) && row.Hotkey!.Accepts(key))
             {
                 row.Hotkey!.Key = key;
                 loaded++;
             }
+            else unreadable?.Invoke(row, json, true);
+        }
         return loaded;
     }
 

@@ -1,0 +1,139 @@
+---
+title: "Saving: limits and recovery"
+description: What happens when a settings file, config or share code is broken, too big or too new, how to keep a backup, and how writes behave.
+---
+
+# Saving: limits and recovery
+
+[Saving](./saving.mdx) covers the everyday use. This page is for the cases where
+something is wrong with a file, and for the exact limits.
+
+## When the file can't be read
+
+| The settings file | What happens to it | Settings this session | Saving |
+|---|---|---|---|
+| Can't be opened (another program holds it, no access) | Stays in place | Defaults | Off. Restore access and restart to get the original settings back. |
+| Isn't valid JSON, has duplicate keys, or `settings`, `menu`, `values` or `window` isn't a JSON object | Moved aside | Defaults | On |
+| Is over 16 MB | Moved aside | Defaults | On |
+| `OnMigrate` threw or returned `null` | Moved aside | Defaults | On |
+| Has a newer `SettingsVersion`, or a `version` that isn't a whole number from 1 up | Stays in place | Defaults | Off |
+
+- If a file can't be moved aside, it stays where it is and saving is off for
+  this session.
+- The copy is called `settings.bad.json`. If that exists, the next one is
+  `settings.bad-20261207-153000.json` (date and time), with a number added if
+  needed. A copy is never overwritten.
+- A file without a `version` counts as version 1.
+
+The menu shows an error notice and writes the reason to the log. The footer and
+**Settings > Log** show the storage status. See
+[Troubleshoot a menu](./log.mdx#troubleshoot-a-menu). At shutdown a save failure
+is reported only if the final write still failed.
+
+### A single value that can't be read
+
+The other values still load. The unreadable JSON stays in the file across
+unrelated saves, until that row is edited (even if it is reverted before
+autosave) or the user resets the settings. The log names the key. Keys in the `settings` section that no row
+uses are not kept this way.
+
+A list or `[Saved]` value with disk exclusions (`[NotSaved]` fields), or a
+type that cannot be safely filtered for disk, is the exception. Its unreadable
+old JSON is never copied back: the key is left out on the next save unless a
+safely writable replacement is available. The other settings are still saved,
+even if the default of that value cannot be filtered. The log names the key.
+`[NotShared]` alone excludes a field from sharing, not from local disk storage.
+If the baseline of an ordinary, unprotected unreadable value cannot be
+serialized, saving is disabled for that session to keep the original file safe.
+
+A `NaN` or infinity that reaches a saved value without a row that limits it
+(a `Saved<float>`, say) stops saving: the menu shows an error, and the previous
+file stays until the value is a normal number again.
+
+An explicit `null` loads only where `null` is a value: a nullable number
+(`float?`, `int?`) and a [`[Picture]`](../components/picture.mdx) ("no picture").
+Every other row (`string`, a `Bind`, a list, a `[Saved]` object) keeps its value,
+so a hand-edited file or a code from someone else can't put a `null` where your
+code doesn't expect one. A `null` saved for a value that is `null` already, such
+as an empty `[Text]` string, is simply read back. `Saved<T>` has
+[its own rule](./saving.mdx#savedt-values-without-a-field).
+
+## Keep the previous settings file
+
+Off by default. To turn it on, set this switch before you create
+a menu with `AutoSave = true`:
+
+```csharp
+AppContext.SetSwitch("Laniakea.KeepSettingsBackup", true);
+```
+
+Every save that replaces the file keeps the version before it, as
+`settings.json.laniakea.bak`. Don't use that path for anything else. The copy
+can contain private values.
+
+To restore it:
+
+1. Close the app and copy both files somewhere safe.
+2. Copy the backup over the settings file and open the app again.
+
+The next save replaces the backup, so keep a separate copy before an upgrade.
+Configs, themes and share codes are not backed up.
+
+## Limits
+
+| What | Limit | Past it |
+|---|---|---|
+| Settings file | 16 MB | Moved aside, see above |
+| Config file | 4 MB | Can't be loaded |
+| Theme file | 256 KB | Reported and skipped |
+| Share code | 65,536 characters, 1 MB of JSON | Refused; `ToCode` throws `InvalidOperationException` |
+
+## Named configs
+
+- Saving over a config, or deleting one, needs a second click. If another program
+  changed the file in between, load and review it before you confirm again.
+- A config with a newer schema can't be loaded or overwritten. Update the app, or
+  use the version that created it.
+- A malformed config, or one without a `settings` object, isn't overwritten.
+  Save under a new name and keep the original.
+- Only a newly typed name is cleaned up; an existing file keeps its exact name,
+  dots included. A name that Windows reserves (`con`, `nul`, `com1`, ...) gets a
+  trailing `_`.
+- While a config is written or deleted, a `.json.lock` file sits next to it. If
+  another writer is busy, load the config again and retry. Text editors and older
+  versions of Laniakea UI don't know this lock.
+
+## Imports
+
+- The preview compares a code with the current settings and shows four changes at
+  a time. Lists and objects are summarized by their number of entries. A rebound
+  key counts as a change of its own.
+- A code without any valid setting for this app is refused. In a mixed code,
+  unknown or invalid entries are skipped.
+- `ConfigResult.Applied` means the code was accepted. While the menu runs, the
+  change is queued on its thread. Read `ToString()` of the same result later for
+  `Queued`, `Unchanged` or `Applied`, with the applied and skipped counts, or a
+  failure.
+- An import is one undo step. `menu.Changed` reports only values that really
+  changed.
+- `ToCode` also throws `InvalidOperationException` when there is nothing to export.
+
+## How writes behave
+
+- A change is written 500 ms after the last one. While changes keep coming, a
+  write happens after five seconds at the latest.
+- A failed write is tried again every 2 s. The JSON is built on the render thread
+  and written on a background thread.
+- A save is flushed to disk before the old file is replaced, so a power loss
+  can't leave an empty file.
+- On close, a write that hasn't started replacing the file is canceled and
+  reported. One that has started is finished before `Closed` completes. A closed
+  menu never writes over a new menu's settings.
+- Values from a file, config or code go through each control's `Sanitize`, so a
+  slider value is put back in range.
+- The settings path is fixed at the first successful load. If you retry the same
+  app after its backend failed, it keeps that path and the edits made so far.
+
+## See also
+
+- [Saving](./saving.mdx) · [Share codes](./share-codes.mdx) · [Log](./log.mdx) · [Security](./security.md)

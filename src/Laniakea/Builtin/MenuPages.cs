@@ -82,7 +82,12 @@ internal sealed partial class MenuPages
     public void ApplyImport() => ApplyConfigCode();
 
     [Button("Cancel", Label = "Don't use it", ShowIf = nameof(ImportPending))]
-    public void CancelImport() => _pendingImport = null;
+    public void CancelImport()
+    {
+        _pendingImport = null;
+        _previewValues = [];
+        _importSummary = [];
+    }
 
     public bool ImportPending => _pendingImport is not null;
 
@@ -108,7 +113,7 @@ internal sealed partial class MenuPages
         Description = "Below 100 % the game shows through the page area and its cards. Text stays solid.")]
     public float Opacity = 1f;
 
-    [Slider(0.2f, 1f, Step = 0.05f, Format = "0%", Label = "Sidebar opacity",
+    [Slider(0.5f, 1f, Step = 0.05f, Format = "0%", Label = "Sidebar opacity",
         Description = "How solid the navigation's background is. Text and icons stay solid.")]
     public float SidebarOpacity = 1f;
 

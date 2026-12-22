@@ -155,7 +155,7 @@ You never write the field yourself. Change `value` and return.
 | `Sanitize(ref T)` | nothing | Keep a value from a file, config, code or `Set` inside your limits. |
 | `ToJson(T)` / `FromJson(JsonNode, ref T)` | System.Text.Json with fields and enum names | Custom persistence. Return `false` from `FromJson` to keep the default; an exception there keeps the default too, and the other values still load. |
 
-**Since 1.5.0:** The runtime uses the same codec to copy saved custom values
+The runtime uses the same codec to copy saved custom values
 for `OldValue` and undo. If the codec cannot decode a copy of the previous
 value, the menu leaves the whole edit out of undo history rather than
 restoring only part of it.

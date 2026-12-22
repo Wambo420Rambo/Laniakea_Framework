@@ -13,7 +13,7 @@ namespace Laniakea.Bridge;
 /// <para>Menu → game: <c>hello version</c> (the highest protocol both speak), <c>set name value</c>, ..., <c>ready</c>,
 /// <c>menu open|closed</c>, <c>press name</c>, <c>no name reason</c> (a
 /// <c>put</c> was refused), <c>error text</c>, and from protocol 4 <c>beat</c> when it has been quiet. The game is connected on
-/// <c>ready</c>, after every setting has arrived.</para>
+/// <c>ready</c>. Either peer can flag skipped settings with <c>partial</c>.</para>
 /// <para>A game and menu whose ranges don't overlap are refused before any setting is sent.</para>
 /// </summary>
 internal static class Wire
@@ -45,6 +45,8 @@ internal static class Wire
 
     public const string Hello = "hello", Ready = "ready", Set = "set", Press = "press", Menu = "menu", Error = "error";
     public const string Publish = "pub", Note = "note", Beat = "beat", Put = "put", Refused = "no";
+    // Advisory only. Older peers can ignore this line. Never carries values.
+    public const string Partial = "partial";
     public const string Open = "open", Closed = "closed";
 
     /// <summary>
@@ -82,6 +84,33 @@ internal static class Wire
         }
 
         return text.ToString();
+    }
+
+    // Reject oversized fields before allocating the escaped line. Small values
+    // need no extra scan: even three UTF-8 bytes per UTF-16 code unit fit.
+    internal static bool TryBoundedLine(string command, string name, string? value, out string line, out int oversizedBytes)
+    {
+        var units = 3L + command.Length + name.Length + (value?.Length ?? 0); // tabs and newline
+        var bytes = units > LineFramer.MaxLineBytes ? units : units > LineFramer.MaxLineBytes / 4
+            ? 3L + EscapedBytes(command) + EscapedBytes(name) + EscapedBytes(value) : 0L;
+        if (bytes > LineFramer.MaxLineBytes)
+        {
+            line = "";
+            oversizedBytes = (int)System.Math.Min(bytes, int.MaxValue);
+            return false;
+        }
+        line = Line(command, name, value!);
+        oversizedBytes = 0;
+        return true;
+    }
+
+    private static long EscapedBytes(string? field)
+    {
+        if (field is null) return 0;
+        long bytes = Encoding.UTF8.GetByteCount(field);
+        foreach (var c in field)
+            if (c is '\\' or '\t' or '\n' or '\r') bytes++;
+        return bytes;
     }
 
     // Most fields (names, numbers) have nothing to escape: they are joined without a builder.

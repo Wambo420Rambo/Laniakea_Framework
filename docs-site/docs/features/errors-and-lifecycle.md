@@ -30,28 +30,24 @@ flowchart LR
 | `LaniakeaMenu.Create` | Reads the class and checks the options. Throws for a mistake (naming the member) and writes nothing to disk. |
 | `Start`, `Attach` or `Run` | Claims the app (one menu per process, one copy per app), places and copies the files (see [where files go](./saving.mdx#where-the-files-go)), reads the settings file, raises `Loaded`. |
 | Frames | Queued `Set` work, `Frame`, input, `OnDraw`, panels, menu, notifications and change reporting. See [Rendering](../architecture/rendering.md#inside-one-laniakea-ui-frame). |
-| Closing starts | The user chose **Exit app** (called **Unload** in 1.5.0) or pressed the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
+| Closing starts | The user chose **Exit app** or pressed the panic key, your code called `Stop`, the target game closed (`CloseWhenTargetExits`), or an error in Laniakea UI closed it. |
 | `Closing` | Raised once. A `Set` here, or one already queued, is applied and included in the final save attempt. |
 | Initial save attempt | The app attempts to save pending changes, then flushes earlier app-log entries for up to 2 s before `OnClose`. |
 | `OnClose` | Your last code. Runs after the save attempt, on the render thread (with `Attach`: the thread that attached the menu). |
 | Closed | The app requests audio shutdown, retires the settings writer, and gives a final save error up to 500 ms of best-effort file logging before completing `Closed`. The static `LaniakeaMenu.Run(...)` returns `0` on success or `1` after a reported failure. |
 
 Don't call `menu.Run()` from the app's startup or render thread: it would
-wait for that thread to finish the menu. Call `Stop()` instead. **Since 1.5.0:**
+wait for that thread to finish the menu. Call `Stop()` instead.
 The app throws for that invalid `Run()` call instead of waiting on itself.
 
-In 1.4.0, a `Set` that arrives after the final save waits for it, then is
-applied and saved on its own thread. If the log says the final write is still
-pending, don't immediately reopen the same settings path.
-
-**Since 1.5.0:** Another app in the same process can take over once `Closed`
+Another app in the same process can take over once `Closed`
 completes. The old menu no longer writes after that point. A save still queued
 or preparing at shutdown is canceled and reported; reapply unsaved edits
 once storage is writable. If the atomic file replacement is already underway,
 closing waits for it. A late `Set` can still update the old in-memory object,
 but cannot save after the old menu has retired its writer.
 
-**Since 1.5.0:** Late changes to `Translate`, `NotificationCorner`, `Theme` or
+Late changes to `Translate`, `NotificationCorner`, `Theme` or
 `Pages` also wait for the final save. That save checks for `Saved<T>` edits
 that didn't reach a frame before closing. Closing discards queued audio and
 waits up to one second for sound cleanup; if a device or file call is still
@@ -124,7 +120,7 @@ follows `ErrorDialog` but has no event.
 | A mistake in the settings class or options | `Create` throws `InvalidOperationException` naming the member. Inside `LaniakeaMenu.Run` that becomes a message box (following `ErrorDialog`), the details in `error.log`, and exit code `1`. |
 | Another Laniakea UI menu runs in this process | `Start`/`Attach` throws `InvalidOperationException`: `Another Laniakea UI menu ("My Menu") is already running in this process. …` |
 | The same app (same exe folder and `InstanceKey`, `AppId` or `Title`) runs elsewhere | `"My Menu is already running. Close the other copy first (Exit app or the panic key)."` |
-| The settings file can't be read | The defaults are used. The file is moved aside (`.bad.json`) if possible; otherwise saving is disabled. See [Saving](./saving.mdx#when-the-file-cant-be-read). |
+| The settings file can't be read | Read errors leave the original in place and disable saving for this session. Invalid or oversized files are moved aside (`.bad.json`) when possible. See [When the file can't be read](./saving-recovery.mdx#when-the-file-cant-be-read). |
 
 ## See also
 

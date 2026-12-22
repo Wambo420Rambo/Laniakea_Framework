@@ -448,9 +448,9 @@ It runs on the menu's thread, so keep it quick.
 
 #### `public string? OptionsOf { get; set; }`
 
-Moves the row under another row's options cog (⚙ beside that row's
+Moves the row under another row's gear (⚙ beside that row's
 label): `OptionsOf = nameof(Esp)`. The options show, indented
-under it, while the cog is open.
+under it, while the gear is open.
 
 #### `public string? ShowIf { get; set; }`
 
@@ -1076,7 +1076,7 @@ takes the arguments in order; a parameter without a default has
 #### `public static void Items<TCollection, TItem>()`
 
 A collection or nullable type a settings class uses: `List<TItem>`,
-`TItem[]`, `HashSet<TItem>`, a collection interface of
+`TItem[]`, `Queue<TItem>`, `HashSet<TItem>`, a collection interface of
 `TItem`, or `TItem?` (others are ignored).
 
 #### `public static void Map<TKey, TValue>()`
@@ -1416,10 +1416,6 @@ The chevron down icon.
 
 The chevron up icon.
 
-#### `public const Laniakea.Icon Cog`
-
-The cog icon.
-
 #### `public const Laniakea.Icon Crosshair`
 
 The crosshair icon.
@@ -1431,6 +1427,10 @@ The eye icon.
 #### `public const Laniakea.Icon Folder`
 
 The folder icon.
+
+#### `public const Laniakea.Icon Gear`
+
+The gear icon.
 
 #### `public const Laniakea.Icon Globe`
 
@@ -2294,6 +2294,7 @@ The same key always gives the same object. Saved values are read from
 the file when the menu starts; until then `Value` is the default.
 
 - `InvalidOperationException`: The key is already used for a value of another type.
+- `NotSupportedException`: Reflection is disabled and the saved type has no JSON metadata.
 
 #### `public void Set(Action<TSettings> change)`
 
@@ -2321,7 +2322,8 @@ Changes one setting from your code: like `Set`,
 but only that setting is checked for the change, so it stays cheap when
 called every frame from a game loop on a big menu. While a change waits for the
 menu thread, a newer one to the same setting replaces it (the newest value wins,
-and `Changed` fires once for it).
+and `Changed` fires once for it), unless a whole-settings
+`Set` was queued in between.
 
 ```csharp
 menu.Set(s => s.Fov, 60);
@@ -2477,7 +2479,7 @@ setting changes, whatever changed it. Runs on the menu's thread, like
 `Changed`. Dispose the result to stop.
 
 ```csharp
-menu.Watch(s => s.GodMode, on => LaniakeaMenu.Notify(on ? "God mode" : "Mortal"));
+menu.Watch(s => s.Immortality, on => LaniakeaMenu.Notify(on ? "Immortality" : "Mortal"));
 ```
 
 - `ArgumentException`: Not a saved row in the menu, or its value cannot be passed to the handler without conversion.
@@ -3294,7 +3296,7 @@ Ctrl+Z undoes the last change; Ctrl+Y (or Ctrl+Shift+Z) redoes it.
 
 #### `public const Laniakea.MenuParts UnloadButton`
 
-The Exit app button at the bottom of the sidebar; the second click confirms exit.
+The Exit app button at the bottom of the sidebar; a second click after 300 ms, within three seconds, confirms exit.
 Without it, the app closes through the panic key, `Stop` or your own button.
 
 ## Laniakea.MenuShell
@@ -3645,7 +3647,7 @@ Pages made from code, next to the ones made from attributes. Reach it through
 runs, changes are applied between frames.
 
 ```csharp
-menu.Pages.Add("Playground", ui => ui.Toggle("God mode", ref godMode), Icon.Bolt);
+menu.Pages.Add("Playground", ui => ui.Toggle("Immortality", ref immortality), Icon.Bolt);
 ```
 
 ### Members
@@ -4483,7 +4485,7 @@ instead of the member's own name. Rename a field and keep its old name here,
 and users keep their setting:
 
 ```csharp
-[Toggle, SavedAs("god_mode")] public bool Invincible;
+[Toggle, SavedAs("immortal")] public bool Immortality;
 ```
 
 A file that still has the setting under the member's own name is read too.
@@ -4497,7 +4499,7 @@ instead of the member's own name. Rename a field and keep its old name here,
 and users keep their setting:
 
 ```csharp
-[Toggle, SavedAs("god_mode")] public bool Invincible;
+[Toggle, SavedAs("immortal")] public bool Immortality;
 ```
 
 A file that still has the setting under the member's own name is read too.
@@ -4731,7 +4733,8 @@ The setting's name: `"Fov"`, or `"Aim.Fov"` in a nested settings card.
 Changes the setting: like `menu.Set(s => s.Fov, value)`. Safe from any
 thread; kept in range, reported as `Code`, saved.
 While a nested settings object is `null`, it does nothing. While a change
-waits for the menu thread, a newer one replaces it: the newest value wins.
+waits for the menu thread, a newer one replaces it: the newest value wins,
+unless a whole-settings `menu.Set(s => ...)` was queued in between.
 
 - `ArgumentException`: The member can't be written (a get-only property or a readonly field).
 
@@ -5665,7 +5668,7 @@ _Inherited documentation (`<inheritdoc/>`)._
 #### `public Laniakea.Key Hotkey { get; set; }`
 
 A key that flips the toggle from anywhere, menu open or not, with a
-notice ("God mode on"). The row shows the key; the user can rebind it.
+notice ("Immortality on"). The row shows the key; the user can rebind it.
 
 ## Laniakea.ToggleStyle
 
@@ -5728,8 +5731,8 @@ use, with the same theme, and small functions that draw widgets compose like com
 ```csharp
 menu.Pages.Add("Playground", ui =>
             {
-                ui.Toggle("God mode", ref godMode);
-                if (ui.Button("Reset")) godMode = false;
+                ui.Toggle("Immortality", ref immortality);
+                if (ui.Button("Reset")) immortality = false;
             });
 ```
 

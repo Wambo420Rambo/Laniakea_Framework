@@ -75,6 +75,8 @@ const sidebars = {
         'features/menu-app',
         'features/options',
         'features/saving',
+        'features/share-codes',
+        'features/saving-recovery',
         'features/themes',
         'features/icons',
         'features/notifications',

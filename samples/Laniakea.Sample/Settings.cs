@@ -103,7 +103,7 @@ public sealed class Settings
     [Page("Players", Group = "Visuals", Icon = Icon.Eye)]
     [Section("Boxes")]
     [Color]                                     public Vector4  BoxColor     = new(1, 0, 0, 1);
-    [Toggle(Label = "Show boxes", Description = "The cog beside the label opens the box options.")]
+    [Toggle(Label = "Show boxes", Description = "The gear beside the label opens the box options.")]
                                                 public bool     Boxes        = true;
     [Dropdown(OptionsOf = nameof(Boxes))]       public BoxStyle BoxStyle     = BoxStyle.Corners;
     [Slider(1, 4, Step = 0.5f, Suffix = " px", Label = "Thickness", OptionsOf = nameof(Boxes))]

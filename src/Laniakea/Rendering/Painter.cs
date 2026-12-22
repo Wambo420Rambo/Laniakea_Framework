@@ -41,6 +41,7 @@ public readonly partial struct Painter
     public void Fill(Rect r, Vector4 colour, float radius = 0f, Corners corners = Corners.All)
     {
         if (colour.W <= 0f) return;
+        if (radius == 0f && UiScale.Active && r.W >= 1f && r.H >= 1f) r = OnPixels(r);
         _list.AddRectFilled(r.Min, r.Max, C(colour), radius, ToImGui(corners));
     }
 

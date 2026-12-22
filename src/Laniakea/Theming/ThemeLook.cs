@@ -42,7 +42,7 @@ internal static class ThemeLook
     private static Theme Faded(Theme theme, float opacity, float sidebarOpacity)
     {
         opacity = Math.Clamp(opacity, 0.2f, 1f);
-        var sidebar = Math.Clamp(sidebarOpacity, 0.2f, 1f);
+        var sidebar = Math.Clamp(sidebarOpacity, 0.5f, 1f);
         return theme with
         {
             Base = Fade(theme.Base, opacity),

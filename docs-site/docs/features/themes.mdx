@@ -94,7 +94,7 @@ menu.Watch(s => s.Accent, colour => menu.Theme = Themes.Dark.WithAccent(colour))
 - With the Theme page it is the *Default* entry: a user who picked another
   theme or accent keeps it. The accent follows the app theme until the user
   picks one; the Theme page saves the accent that is showing.
-- **Since 1.5.0:** A change to `menu.Theme` rebases presets and the last-read
+- A change to `menu.Theme` rebases presets and the last-read
   theme definitions without waiting for the files. If a theme file is temporarily
   unreadable, the previous theme set remains available and reads are retried.
 
@@ -119,7 +119,7 @@ what differs:
 - Sizes are numbers; a style record such as `"Toggle"` is an object of its fields.
 - A bad value keeps the parent's; unknown names are skipped. Each problem is
   reported with its line, in a notification naming the file.
-- **Since 1.5.0:** A file with duplicate JSON keys is invalid and is not applied.
+- A file with duplicate JSON keys is invalid and is not applied.
 - A size of zero or less rejects the whole file; the current theme stays.
 - A file over 256 KB is reported and skipped.
 - The Theme page's **Edit colours** opens an editor that saves such a file.
@@ -137,7 +137,7 @@ saved are never touched.
 
 | Card | Rows |
 |---|---|
-| Colours | Theme, Accent, Menu opacity, Sidebar opacity, Reset theme, Share theme, Use a theme code, Edit colours, Themes folder |
+| Colours | Theme, Accent, Menu opacity, Sidebar opacity (both 50-100 %), Reset theme, Share theme, Use a theme code, Edit colours, Themes folder |
 | Background | Picture, Picture strength, Behind sidebar |
 | Size | UI scale (80–150 %) |
 | Overlay | Watermark, Watermark size, Frame times, Notifications, Position, Duration, Notification size, Show a test notification |

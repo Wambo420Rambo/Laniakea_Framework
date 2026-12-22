@@ -6,7 +6,7 @@ using Laniakea.Analyzers;
 
 namespace Laniakea.Tests;
 
-/// <summary>The compile-time checks (LUI001-006) on small settings classes.</summary>
+/// <summary>The compile-time checks (LUI001-008) on small settings classes.</summary>
 public class AnalyzerTests
 {
     private static async Task<string[]> Ids(string source, string? publishProperty = null)
@@ -38,6 +38,33 @@ public class AnalyzerTests
                 return value.Length > 0;
             }
         }
+    }
+
+    [Theory]
+    [InlineData("PublishTrimmed")]
+    [InlineData("PublishAot")]
+    public async Task Unsupported_saved_containers_warn_only_without_reflection(string property)
+    {
+        const string source = """
+            public sealed class Data
+            {
+                [Saved] public List<Stack<int>> History = new();
+                [Saved] public Queue<string> Recent = new();
+                public Stack<string> Unrelated = new();
+                public void Open(ILaniakeaApp app)
+                {
+                    app.Saved("grid", new int[2, 2]);
+                    app.Saved("good", new Dictionary<string, Queue<int?>>());
+                    app.Saved("other", new LinkedList<int>());
+                }
+            }
+            """;
+        Assert.Empty(await Ids(source));
+        var found = await Ids(source, property);
+        Assert.Equal(3, found.Length);
+        Assert.All(found, message => Assert.StartsWith("LUI008:", message));
+        Assert.Contains(found, message => message.Contains("Stack<int>"));
+        Assert.Contains(found, message => message.Contains("LinkedList<int>"));
     }
 
     [Theory]
@@ -244,5 +271,31 @@ public class AnalyzerTests
             }
             """);
         Assert.Equal(["LUI001: ShowIf = \"Espp\", but S has no public field or property called Espp"], found);
+    }
+
+    [Theory]
+    [InlineData("PublishAot")]
+    [InlineData("PublishTrimmed")]
+    public async Task Saved_graphs_check_nested_members_and_terminate_on_cycles(string property)
+    {
+        const string source = """
+            public record Entry(Stack<int> History);
+            public readonly record struct Value(int N);
+            public class Node
+            {
+                public Node Next { get; set; }
+                [System.Text.Json.Serialization.JsonIgnore] public Stack<int> Scratch = new();
+            }
+            public class Data
+            {
+                [Saved] public List<Entry> Entries = new();
+                [Saved] public List<Value> Values = new();
+                [Saved] public Node Root = new();
+            }
+            """;
+        Assert.Empty(await Ids(source));
+        var found = await Ids(source, property);
+        Assert.Equal(2, found.Length);
+        Assert.All(found, message => Assert.StartsWith("LUI008:", message));
     }
 }

@@ -42,6 +42,17 @@ directory next to the executable.** The same applies to Native AOT.
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishAot=true
 ```
 
+### Verify a Native AOT build
+
+Run the published executable from a clean folder with its native library and
+fonts. Open each custom control, change a saved value, close immediately and
+relaunch. Check the value and the exit code. A final save can fail after the
+window closes. The template returns 1 when `menu.Error` is set.
+
+Native AOT disables the reflection fallback. Review LUI007 and LUI008 warnings and test
+generated metadata for custom settings in the published build. See
+[Trimming and Native AOT](./performance.md#trimming-and-native-aot).
+
 ## Fonts
 
 Laniakea UI loads `Fonts\Inter-Regular.ttf`, `Inter-Medium.ttf` and

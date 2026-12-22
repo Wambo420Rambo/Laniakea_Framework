@@ -101,7 +101,7 @@ internal sealed class Sidebar(MenuModel model, LaniakeaOptions options, Interact
         // The gradient covers the whole strip; a fill under it would double a see-through sidebar's alpha.
         if (t.Sidebar.W >= 1f) p.Fill(area, t.Sidebar, t.WindowRadius, Corners.Left);
         p.VerticalGradientLeftRounded(area, t.SidebarTop, t.Sidebar, t.SidebarBottom, t.WindowRadius);
-        p.Line(new Vector2(area.Right, area.Y), new Vector2(area.Right, area.Bottom), t.Line);
+        p.Divider(new Vector2(area.Right, area.Y), new Vector2(area.Right, area.Bottom), t.Line);
     }
 
     private void DrawBrand(Painter p, Rect brand)

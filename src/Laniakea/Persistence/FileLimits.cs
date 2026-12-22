@@ -6,6 +6,8 @@ namespace Laniakea.Persistence;
 /// </summary>
 internal static class FileLimits
 {
+    internal sealed class TooLargeException(string message) : IOException(message) { }
+
     public const long SettingsBytes = 16L * 1024 * 1024;
     public const long ConfigBytes = 4L * 1024 * 1024;
     public const long ThemeBytes = 256L * 1024;
@@ -52,7 +54,7 @@ internal static class FileLimits
         {
             var length = stream.Length;
             if (length > maxBytes)
-                throw new IOException($"{Path.GetFileName(path)} is {length / 1024} KB, more than the {maxBytes / 1024} KB a {what} may be");
+                throw new TooLargeException($"{Path.GetFileName(path)} is {length / 1024} KB, more than the {maxBytes / 1024} KB a {what} may be");
             return stream;
         }
         catch

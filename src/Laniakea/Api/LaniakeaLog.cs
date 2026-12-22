@@ -92,6 +92,14 @@ public sealed partial class LaniakeaLog
     private static int Bytes(LogEntry entry) => 128 + (entry.Line.Length + entry.Text.Length + (entry.Details?.Length ?? 0)) * 2;
 
     // Keep an immediately inspectable final outcome without invoking subscriber code.
+    internal void RecordUnreadableValue(string key) =>
+        Add(new LogEntry(DateTime.Now, LogLevel.Warn,
+            Clip($"Could not load saved key '{key.ReplaceLineEndings(" ")}'. Keeping its original JSON until edited.")), notify: false);
+
+    internal void RecordLeftOutValue(string key) =>
+        Add(new LogEntry(DateTime.Now, LogLevel.Warn,
+            Clip($"Saved key '{key.ReplaceLineEndings(" ")}' can't be filtered safely and was left out of the settings file. The other settings are saved.")), notify: false);
+
     internal void RecordShutdownFailure(string text) =>
         Add(new LogEntry(DateTime.Now, LogLevel.Error, Clip(text)), notify: false);
 

@@ -51,7 +51,7 @@ public readonly partial struct Painter
 
         var overflows = size.X > box.W + 0.5f;
         if (overflows) PushClip(box);
-        _list.AddText(font, Pixels(font), UiScale.Snap(new Vector2(x, y)), C(colour), text);
+        AddAlignedText(font, new Vector2(x, y), colour, text);
         if (overflows) PopClip();
     }
 
@@ -62,7 +62,18 @@ public readonly partial struct Painter
         => font.CalcTextSizeA(Pixels(font), float.MaxValue, 0f, Host.LaniakeaContext.Current.Tr(text));
 
     private void TextAt(ImFontPtr font, Vector2 position, string text, Vector4 colour)
-        => _list.AddText(font, Pixels(font), UiScale.Snap(position), C(colour), Host.LaniakeaContext.Current.Tr(text));
+        => AddAlignedText(font, position, colour, Host.LaniakeaContext.Current.Tr(text));
+
+    private void AddAlignedText(ImFontPtr font, Vector2 position, Vector4 colour, string text)
+    {
+        var snapped = UiScale.Snap(position);
+        // ImGui truncates the text origin in layout space. Restore the fractional
+        // part before UiScale.End, translating the whole run without changing UVs.
+        var anchor = UiScale.Rounded(snapped);
+        var first = _list.VtxBuffer.Size;
+        _list.AddText(font, Pixels(font), anchor, C(colour), text);
+        UiScale.Translate(_list, first, snapped - anchor);
+    }
 
     private static float Pixels(ImFontPtr font) => Fonts.LayoutSize(font);
 

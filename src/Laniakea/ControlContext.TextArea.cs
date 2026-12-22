@@ -24,7 +24,7 @@ public readonly partial struct ControlContext
             painter.Text(TextStyle.Body, new Rect(area.X + 8f, area.Y + 4f, area.W - 16f, 22f), placeholder, theme.Ink3);
 
         var shown = area.Intersect(VisibleArea);
-        if (!Enabled || _interaction.PopupOpen || shown.H < area.H - 0.5f)
+        if (!Enabled || _interaction.PopupOpen || shown.W < area.W - 0.5f || shown.H < area.H - 0.5f)
         {
             if (active) _interaction.ActiveText = null;
             if (text.Length > 0) painter.Literal(TextStyle.Body, new Rect(area.X + 8f, area.Y + 4f, area.W - 16f, 22f), text.Split('\n')[0], theme.Ink); // the user's text: never translated

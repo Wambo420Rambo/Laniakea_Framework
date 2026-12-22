@@ -19,6 +19,10 @@ public sealed partial class LaniakeaLink
     // Raised each time the settings are cleared, so handles drop entries of a menu that left.
     private int _generation;
     private bool _saidSettingLimit;
+    private volatile bool _incomplete;
+
+    /// <summary>At least one setting was skipped in this session. Cached values may be stale until reconnect.</summary>
+    internal bool SyncIncomplete => Connected && _incomplete;
     private const int SettingByteLimit = 8 * 1024 * 1024;
     private long _settingBytes;
 
@@ -52,6 +56,7 @@ public sealed partial class LaniakeaLink
         if (!_saidSettingLimit)
         {
             _saidSettingLimit = true;
+            _incomplete = true;
             Say(names
                 ? $"The menu sent over {MaxTracked} different settings; new setting names are ignored."
                 : "The shared settings memory budget was reached; extra data is ignored.");

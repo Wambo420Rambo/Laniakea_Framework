@@ -106,7 +106,7 @@ internal sealed class ShapeTypes(ShapeContext laniakea)
 
     private static readonly string[] ItemKinds =
     [
-        "System.Collections.Generic.List<T>", "System.Collections.Generic.HashSet<T>", "System.Collections.Generic.IList<T>",
+        "System.Collections.Generic.Queue<T>", "System.Collections.Generic.List<T>", "System.Collections.Generic.HashSet<T>", "System.Collections.Generic.IList<T>",
         "System.Collections.Generic.ICollection<T>", "System.Collections.Generic.ISet<T>", "System.Collections.Generic.IEnumerable<T>",
         "System.Collections.Generic.IReadOnlyList<T>", "System.Collections.Generic.IReadOnlyCollection<T>",
     ];
@@ -117,40 +117,47 @@ internal sealed class ShapeTypes(ShapeContext laniakea)
         "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>",
     ];
 
-    /// <summary>Notes the collections, nullables and data classes in a member's type.</summary>
-    public void Collect(ITypeSymbol type, int depth = 0)
-    {
-        if (depth > 6 || !laniakea.CanName(type)) return;
-        string Name(ITypeSymbol t) => t.ToDisplayString(AttributeCode.Full);
-        switch (type)
-        {
-            case IArrayTypeSymbol { Rank: 1 } array:
-                Items.Add($"{Shapes}Items<{Name(array)}, {Name(array.ElementType)}>();");
-                Collect(array.ElementType, depth + 1);
-                return;
-            case INamedTypeSymbol { IsGenericType: true } named:
-                var definition = named.ConstructedFrom.ToDisplayString();
-                if (System.Array.IndexOf(ItemKinds, definition) >= 0 || named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-                {
-                    Items.Add($"{Shapes}Items<{Name(named)}, {Name(named.TypeArguments[0])}>();");
-                    Collect(named.TypeArguments[0], depth + 1);
-                }
-                else if (System.Array.IndexOf(MapKinds, definition) >= 0)
-                {
-                    Items.Add($"{Shapes}Map<{Name(named.TypeArguments[0])}, {Name(named.TypeArguments[1])}>();");
-                    Collect(named.TypeArguments[0], depth + 1);
-                    Collect(named.TypeArguments[1], depth + 1);
-                }
+    internal enum Container { None, Single, Map, Unsupported }
 
-                return;
-            case INamedTypeSymbol named when IsData(named):
+    // One classification shared by registration and the publish diagnostic.
+    internal static Container Kind(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol array) return array.Rank == 1 ? Container.Single : Container.Unsupported;
+        if (type is not INamedTypeSymbol { IsGenericType: true } named) return Container.None;
+        var definition = named.ConstructedFrom.ToDisplayString();
+        if (named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+            || System.Array.IndexOf(ItemKinds, definition) >= 0) return Container.Single;
+        return System.Array.IndexOf(MapKinds, definition) >= 0 ? Container.Map : Container.Unsupported;
+    }
+
+    private readonly HashSet<ITypeSymbol> _collected = new(SymbolEqualityComparer.Default);
+
+    /// <summary>Visit the complete closed container type, including deep saved values.</summary>
+    public void Collect(ITypeSymbol type)
+    {
+        if (!_collected.Add(type) || !laniakea.CanName(type)) return;
+        static string Name(ITypeSymbol t) => t.ToDisplayString(AttributeCode.Full);
+        switch (Kind(type))
+        {
+            case Container.Single:
+                var item = type is IArrayTypeSymbol array ? array.ElementType : ((INamedTypeSymbol)type).TypeArguments[0];
+                Items.Add($"{Shapes}Items<{Name(type)}, {Name(item)}>();");
+                Collect(item);
+                break;
+            case Container.Map:
+                var args = ((INamedTypeSymbol)type).TypeArguments;
+                Items.Add($"{Shapes}Map<{Name(args[0])}, {Name(args[1])}>();");
+                Collect(args[0]);
+                Collect(args[1]);
+                break;
+            case Container.None when type is INamedTypeSymbol named && IsData(named):
                 Found.Add(named);
-                return;
+                break;
         }
     }
 
     // A plain class (or record) of the app's, or a library's, that a saved member holds.
-    private static bool IsData(INamedTypeSymbol type)
+    internal static bool IsData(INamedTypeSymbol type)
     {
         if (type.TypeKind != TypeKind.Class || type.IsAbstract || type.IsStatic || type.IsGenericType) return false;
         if (type.SpecialType != SpecialType.None) return false;

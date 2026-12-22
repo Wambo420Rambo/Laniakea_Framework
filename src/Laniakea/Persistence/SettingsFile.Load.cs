@@ -11,11 +11,21 @@ internal sealed partial class SettingsFile
     /// <summary>Reads the file into the settings object, if it exists. Returns how many settings were loaded.</summary>
     public int Load()
     {
-        if (Path is null || !File.Exists(Path)) return 0;
+        if (Path is null) return 0;
 
         try
         {
-            if (JsonNode.Parse(FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file"),
+            string text;
+            try
+            {
+                text = FileLimits.ReadText(Path, FileLimits.SettingsBytes, "settings file");
+            }
+            catch (Exception missing) when (missing is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return 0;
+            }
+
+            if (JsonNode.Parse(text,
                     documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false }) is not JsonObject input)
                 throw new JsonException("The settings file must contain a JSON object.");
             if (Migration.NewerSchema(input, Version) is { } problem)
@@ -31,10 +41,11 @@ internal sealed partial class SettingsFile
             foreach (var section in Sections)
                 if (document?[section] is { } node && node is not JsonObject)
                     throw new JsonException($"\"{section}\" must be a JSON object, not {node.GetValueKind().ToString().ToLowerInvariant()}.");
+            _unreadable.Clear();
             var loaded = 0;
             foreach (var store in Stores)
                 if (document?[store] is JsonObject saved)
-                    loaded += SettingsJson.Read(Rows(store), saved);
+                    loaded += SettingsJson.Read(Rows(store), saved, unreadable: RememberUnreadable);
             var window = document?["window"] as JsonObject;
             WindowSize = ReadWindowSize(window);
             WindowPosition = ReadWindowPosition(window);
@@ -46,7 +57,14 @@ internal sealed partial class SettingsFile
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
             LoadProblem = $"Couldn't read {System.IO.Path.GetFileName(Path)}: {error.Message}";
-            KeepBrokenFile();
+            if (error is JsonException or FileLimits.TooLargeException)
+                KeepBrokenFile();
+            else
+            {
+                // A sharing violation or denied read says nothing about the contents.
+                _readOnly = true;
+                LoadProblem += " Saving is disabled for this session.";
+            }
             return 0;
         }
     }

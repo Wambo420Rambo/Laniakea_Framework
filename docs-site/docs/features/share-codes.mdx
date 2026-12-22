@@ -1,0 +1,110 @@
+---
+title: Share codes
+description: Export and preview CFG1 settings codes, choose which keys to share and troubleshoot rejected imports.
+---
+
+# Share codes
+
+Use a **CFG1** code to send settings to someone using the same app.
+Use a **THM1** code to share a look. To keep a local preset, save a named
+config under **Settings → Configs**.
+
+## Export a config
+
+1. Enable the built-in page with `ConfigsPage = true` in the app options.
+2. Open **Settings → Configs → Share**. Leave **Include key binds** off
+   unless the recipient also wants your shortcuts.
+3. Choose **Copy code**. Send the entire line, including its final checksum.
+
+A code looks like `CFG1-<app>-<data>-<checksum>`. The placeholders illustrate
+the format. Generate a real code from the app before testing an import.
+
+## Try a sample code
+
+For a test menu, set `Identity = new RuntimeIdentity { AppId = "Guide17" }`
+and `ConfigsPage = true` in `LaniakeaOptions`. Add these fields to the
+settings class.
+
+```csharp
+[Toggle] public bool Enabled;
+[Slider(0, 100)] public int Strength = 10;
+```
+
+Paste this line into that test menu. The preview should show **Enabled**
+turning on and **Strength** changing from 10 to 75. Choose **Cancel**
+to leave both values untouched.
+
+```text
+CFG1-Guide17-iw6AeyJFbmFibGVkIjp0cnVlLCJTdHJlbmd0aCI6NzV9Aw-679ab224
+```
+
+## Review and apply a code
+
+1. Save your current settings as a named config if you want to return to them.
+2. Copy the full code. Choose **Paste code** on the Configs page.
+3. Review **Will change**. Arrows page through four entries at a time.
+   A list summary shows counts, so it cannot tell you which items changed.
+4. Choose **Apply** or **Cancel**. If a reviewed value changed while the
+   preview was open, paste again. With Undo enabled, Ctrl+Z reverses one
+   applied import.
+
+For a **THM1** code use **Theme → Use a theme code**. The theme applies
+directly. The background picture stays local.
+
+## What travels with the code?
+
+| Setting | Default CFG1 export | Include key binds |
+|---|---|---|
+| Ordinary saved value or hidden `[Saved]` value | Yes | Yes |
+| `[NotShared]` row and its hotkey | No | No |
+| `[NotSaved]` value | No | No |
+| Row hotkey, including one on a `[NotSaved]` row | No | Yes, unless the row is `[NotShared]` |
+| Key bind or hidden list of keys | No | Yes |
+| `menu.Saved` keys, panel positions and named config files | No | No |
+
+A typed list can export just its shared fields. On import the entire list is
+skipped if replacing it would discard local fields or missing item key binds.
+Other valid edits can still apply. The export checkbox only controls outgoing
+codes. Check the preview for incoming hotkeys.
+
+**Treat a code as readable data.** Compression and Base64 make it compact.
+The checksum detects copying mistakes. It provides no confidentiality or
+proof of who created the code. Mark private paths and identifiers
+`[NotShared]` before exporting. A code already sent keeps its original data.
+
+## Use the API
+
+```csharp
+var outgoing = menu.Config.ToCode(includeKeys: false);
+var labels = menu.Config.Preview(incoming);
+```
+
+Show the labels before calling the following code from your confirmation
+handler. The API reads the submitted string again. Keep the reviewed text
+unchanged and recheck the preview if the user edits settings in the meantime.
+
+```csharp
+var result = menu.Config.FromCode(incoming);
+if (!result.Applied)
+    LaniakeaMenu.Notify(result.Problem!, NoticeKind.Error);
+```
+
+An empty preview can mean unchanged settings or invalid input.
+`Applied` means accepted. During a running menu, inspect the same result
+later with `ToString()` for queued work, actual changes or skipped entries.
+Saving to disk depends on `AutoSave`.
+
+## Troubleshoot an import
+
+| Symptom | What to check |
+|---|---|
+| Different app | Compare the stable [app identifier](./runtime-identity.mdx). A title or executable rename can change a derived identifier. |
+| Damaged or cut off | Copy the entire line again. Do not edit the encoded data. |
+| Too large | Keep the code within 65,536 characters and decoded JSON within 1 MiB. Reduce long lists or save a local config. |
+| No matching settings | Check member names, types and [sharing exclusions](./saving.mdx#what-goes-where). Keep stable saved names when renaming fields. |
+| Some settings were skipped | Unknown or invalid entries and protected lists can be skipped. Review the other changes before applying. |
+
+CFG1 carries setting names and values without a settings schema version.
+Older plain JSON exports with a `settings` object can also be imported.
+They use the [config migration rules](./saving.mdx#renaming-and-migrating) and have no CFG1 app
+identifier or checksum. Only import data you trust.

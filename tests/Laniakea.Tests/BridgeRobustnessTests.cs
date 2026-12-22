@@ -231,6 +231,9 @@ public sealed class BridgeRobustnessTests : IDisposable
 
         Assert.True(link.Connected);
         Assert.Equal("", link.Get("Notes", "?"));
+        Assert.True(bridge.SyncIncomplete);
+        Assert.Equal("Incomplete", bridge.Status);
+        Assert.Contains("incomplete", link.Problem!);
         Assert.Contains(app.Log.Entries, entry => entry.Text.Contains("\"Notes\"") && entry.Text.Contains("line limit"));
     }
 
