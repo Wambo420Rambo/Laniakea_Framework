@@ -286,4 +286,32 @@ public sealed class ShareCodeTests : IDisposable
         Assert.Equal("144 fps   21:07", Host.Watermark.Details((144, 21 * 60 + 7, -1, -1)));
         Assert.Equal("60 fps   menu 0.12 ms   draw 1.05 ms   09:30", Host.Watermark.Details((60, 9 * 60 + 30, 12, 105)));
     }
+
+    [Fact]
+    public void A_code_must_match_one_complete_prefix_and_identity_pair()
+    {
+        var code = ShareCode.EncodeFor("CFG1", "second", new JsonObject { ["On"] = true });
+        Assert.NotNull(ShareCode.DecodeAny([("CFG1", "first"), ("OLD", "second")], false, code, out _));
+        Assert.Null(ShareCode.DecodeAny([("OLD", "first"), ("cfg1", "SECOND")], false, code, out _));
+    }
+
+    private sealed class HiddenKeys
+    {
+        [Saved] public List<Key> Shortcuts = [Key.F6];
+        [Saved] public Key? Optional = Key.F7;
+        [Toggle] public bool Enabled;
+    }
+
+    [Fact]
+    public void Keyless_exports_exclude_hidden_key_collections_and_nullable_keys()
+    {
+        var model = MenuModel.Build(new HiddenKeys());
+        var sharing = new ConfigSharing(() => model.AllRows, "keys");
+        Assert.Null(sharing.Read(sharing.ToCode(false), out var without));
+        Assert.Single(without);
+        Assert.True(without.ContainsKey("Enabled"));
+        Assert.Null(sharing.Read(sharing.ToCode(true), out var all));
+        Assert.True(all.ContainsKey("Shortcuts"));
+        Assert.True(all.ContainsKey("Optional"));
+    }
 }

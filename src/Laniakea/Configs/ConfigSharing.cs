@@ -11,8 +11,8 @@ namespace Laniakea.Configs;
 /// <see cref="NotSharedAttribute"/> rows, key binds only if asked), reading a
 /// code or the plain JSON older versions exported, a preview of what it would
 /// change, and applying it (every value kept in range, unknown names skipped).
-/// <para>Codes are versionless by design: they carry only setting names and
-/// values, so a code can be pasted into any menu that has those members.
+/// <para>Codes carry an app identifier and setting names and values.
+/// They do not carry the settings file schema version.
 /// Named config files written by <see cref="ConfigStore"/> carry
 /// <see cref="LaniakeaOptions.SettingsVersion"/> and go through
 /// <see cref="LaniakeaOptions.OnMigrate"/> when they are older.</para>
@@ -27,7 +27,7 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
     public string ToCode(bool includeKeys)
     {
         var settings = SettingsJson.Write(Shared(includeKeys), hotkeys: includeKeys, shareLists: true);
-        if (!settings.Any(item => item.Value is not null))
+        if (settings.Count == 0)
             throw new InvalidOperationException("No shareable settings. Check the key bind option and sharing exclusions.");
         return ShareCode.EncodeFor(ShareCode.ConfigPrefix, AppId, settings);
     }
@@ -56,6 +56,12 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
     internal sealed record Edit(Row Row, object? Value, bool IsKey, JsonNode? Canonical)
     {
         public string Label => (Row.Label.Length == 0 ? Row.Member!.Name : Row.Label) + (IsKey ? " (hotkey)" : "");
+        internal JsonNode? Current() => IsKey ? JsonValue.Create(Row.Hotkey!.Key.ToString())
+            : Row.Control.Save(Row.Member)?.DeepClone();
+
+        internal bool StillCurrent(JsonNode? baseline) =>
+            (IsKey || Row.Member!.TargetOrNull is not null) && JsonNode.DeepEquals(Current(), baseline);
+
         public bool ChangesValue => IsKey ? Row.Hotkey!.Key != (Key)Value!
             : !JsonNode.DeepEquals(Row.Control.Save(Row.Member), Canonical);
 
@@ -85,8 +91,8 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         }
     }
 
-    // Only the menu thread compares and commits values. Preparing a code can
-    // happen on a worker and never reads the live settings object.
+    // Preparation checks that the target still exists and decodes candidates.
+    // The menu thread compares and commits them when applying the import.
     internal sealed record Import(IReadOnlyList<Edit> Edits, IReadOnlyList<Row> BlockedLists);
 
     internal Import Prepare(JsonObject settings)
@@ -145,5 +151,5 @@ internal sealed class ConfigSharing(Func<IEnumerable<Row>> rows, string appId, C
         row.Member is { Shared: true } member &&
         ((row.Saved && member.Persisted && (includeKeys || !IsKey(row))) || (includeKeys && row.Hotkey is not null)));
 
-    private static bool IsKey(Row row) => row.Control is KeybindControl or BindControl || row.Member!.Type == typeof(Key);
+    private static bool IsKey(Row row) => row.Control is KeybindControl or BindControl || ListProjection.IsKeyType(row.Member!.Type);
 }

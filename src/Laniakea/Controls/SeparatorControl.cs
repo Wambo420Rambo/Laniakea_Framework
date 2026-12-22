@@ -26,6 +26,6 @@ internal sealed class SeparatorControl(string title) : UnboundControl
             x += Painter.MeasureLiteral(TextStyle.Caption, text).X + theme.ItemInset;
         }
         if (x < box.Right)
-            context.Painter.Line(new Vector2(x, y), new Vector2(box.Right, y), theme.Line);
+            context.Painter.Divider(new Vector2(x, y), new Vector2(box.Right, y), theme.Line);
     }
 }

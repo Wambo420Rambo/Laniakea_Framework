@@ -1,4 +1,6 @@
 // The C# that builds each page of the Showcase menu, shown under the live menu.
+// tests/docs-snippets.ps1 compiles all of it as one settings class plus one
+// Program.cs, so keep member names unique across the pages.
 const r = String.raw;
 
 const code = {
@@ -38,10 +40,10 @@ public enum State { None = 0, Scoped = 1, Flashed = 2, Reloading = 4, Airborne =
 
   Display: r`[Page("Display", Group = "Controls", Icon = Icon.Monitor)]
 [Section("Read-only", Icon = Icon.Monitor)]
-[Progress(0, 100, Suffix = "%")]   public float  Progress;
-[Label]                            public string Label = "Running";
+[Progress(0, 100, Suffix = "%")]   public float  Progress;                              // your code sets it
+[Label]                            public string Label => Toggle ? "Running" : "Stopped"; // Toggle: Basics page
 [Label(Accent = true, Format = "0° field of view")]
-                                   public float  AccentLabel = 42;
+                                   public float  AccentLabel => Slider;                  // Slider: Basics page
 [Separator("Sound")]
 [Volume(Description = "[Volume] also sets Sound.Master")]
                                    public float  Volume = 0.8f;
@@ -49,34 +51,37 @@ public enum State { None = 0, Scoped = 1, Flashed = 2, Reloading = 4, Airborne =
 [Label]                            public string Version = "1.0.0";
 
 [Section("Buttons", Column = 1, Icon = Icon.Power)]
-[Button("Run")]                                  public void Plain()   => LaniakeaMenu.Notify("Plain button");
-[Button("Save", Style = ButtonStyle.Accent)]     public void Accent()  => LaniakeaMenu.Notify("Saved", NoticeKind.Success);
-[Button("Heal", Style = ButtonStyle.Success)]    public void Success() => LaniakeaMenu.Notify("Healed", NoticeKind.Success);
-[Button("Wipe", Style = ButtonStyle.Danger, Confirm = true)]           // click twice
-                                                 public void Wipe()    => LaniakeaMenu.Notify("Everything wiped", NoticeKind.Error);`,
+[Button("Run", Label = "Plain")]
+public void Run()  => LaniakeaMenu.Notify("Plain button");
+[Button("Save", Label = "Accent", Style = ButtonStyle.Accent)]
+public void Save() => LaniakeaMenu.Notify("Saved", NoticeKind.Success);
+[Button("Heal", Label = "Success", Style = ButtonStyle.Success)]
+public void Heal() => LaniakeaMenu.Notify("Healed", NoticeKind.Success);
+[Button("Wipe", Label = "Danger, confirm", Style = ButtonStyle.Danger, Confirm = true)]  // click twice
+public void Wipe() => LaniakeaMenu.Notify("Everything wiped", NoticeKind.Error);`,
 
-  Layout: r`[Page("Layout", Group = "Layout", Icon = Icon.Layers)]
-[Tab("General")]
-[Section("Conditions", Icon = Icon.Layers)]
-[Toggle]                                    public bool  ShowAdvanced;
-[Slider(1, 6, ShowIf = nameof(ShowAdvanced))]
-                                            public float AdvancedValue = 2;  // hidden while off
-[Toggle]                                    public bool  MasterSwitch = true;
-[Toggle(EnableIf = nameof(MasterSwitch))]   public bool  NeedsMaster;        // locked while off
+  'Rows & cards': r`[Page("Rows & cards", Group = "Layout", Icon = Icon.Layers)]
+[Tab("Rows")]
+[Section("Hide or lock a row", Icon = Icon.Layers)]
+[Toggle]                                    public bool  ShowExtraRow;
+[Slider(1, 6, ShowIf = nameof(ShowExtraRow))]
+                                            public float ExtraRow = 2;    // hidden while ShowExtraRow is off
+[Toggle]                                    public bool  UnlockRowBelow;
+[Toggle(EnableIf = nameof(UnlockRowBelow))] public bool  LockedRow;       // greyed out while UnlockRowBelow is off
 
-[Section("Options cog", Column = 1, Icon = Icon.Cog)]
+[Section("Rows behind a gear", Column = 1, Icon = Icon.Gear)]
 [Toggle(Label = "ESP")]                     public bool    Esp = true;
 [Color(OptionsOf = nameof(Esp))]            public Vector4 BoxColour = new(0.31f, 0.84f, 0.64f, 1f);
-[Slider(1, 6, OptionsOf = nameof(Esp))]     public float   Thickness = 2;    // behind the ⚙
+[Slider(1, 6, OptionsOf = nameof(Esp))]     public float   Thickness = 2;    // behind ESP's gear
 
-[Tab("Advanced")]
-[Section("Folded card", Collapsed = true)]  // starts folded
-[Toggle(Label = "Hidden until opened")]     public bool  Hidden;
+[Tab("Cards")]
+[Section("Folded card", Icon = Icon.Layers, Collapsed = true)]  // starts folded
+[Toggle]                                    public bool   RowInTheFoldedCard;
 
-[Section("Right column", Column = 1)]
-[Label(Label = "Column = 1")]               public string Note = "this card";
-[Separator("Advanced")]
-[Toggle(Label = "After a separator")]       public bool   After = true;`,
+[Section("Second column", Column = 1, Icon = Icon.Sliders)]
+[Label]                                     public string ThisCard = "Column = 1";
+[Separator("Separator")]
+[Toggle]                                    public bool   RowBelowIt = true;`,
 
   'Aim point': r`[Page("Aim point", Group = "Composites", Icon = Icon.Aim)]
 [Section("Aim point", Icon = Icon.Aim)]
@@ -89,7 +94,12 @@ public Zone AimPoint = Zone.Head;
   Waypoints: r`[Page("Waypoints", Group = "Composites", Icon = Icon.Globe)]
 [Section("Waypoints", Icon = Icon.Globe)]
 [ListOf(typeof(Waypoint))]
-public List<Waypoint> Points = [];
+public List<Waypoint> Points =
+[
+    new() { Name = "Spawn", X = 12, Y = 40 },
+    new() { Name = "Bridge", X = 80, Y = 22 },
+    new() { Name = "Tower", X = 140, Y = 65 },
+];
 
 public class Waypoint
 {
@@ -98,25 +108,28 @@ public class Waypoint
     [Number(0, 90)]   public int    Y;
 }`,
 
-  'Panels & HUD': r`using var menu = LaniakeaMenu.Create(new Settings(), options);
+  'Panels & HUD': r`// Program.cs
+var settings = new Settings();
+using var menu = LaniakeaMenu.Create(settings, new LaniakeaOptions { Watermark = true });
 
 // A panel on the overlay. Drag it by its title; it can stay while the menu is closed.
-var radar = menu.Panels.Add("Radar", ui => DrawRadar(ui), new(20, 200), new(170, 170));
+var radar = menu.Panels.Add("Radar", ui => ui.Text("Draw your radar here"), new(20, 200), new(170, 170));
 radar.ShowsWhenClosed = true;
-radar.Visible = settings.Radar;
+menu.Loaded += () => radar.Visible = settings.Radar;           // Radar: a [Toggle] in Settings
+menu.Watch(s => s.Radar, on => radar.Visible = on);
 
 // Notices in the corner.
 LaniakeaMenu.Notify("Game connected");                                   // Info
 LaniakeaMenu.Notify("Config saved", NoticeKind.Success);
 LaniakeaMenu.Notify("Could not write the file", NoticeKind.Error);       // shown even if notices are off
 
-// The watermark (name, FPS, time) is a switch on the built-in Theme page.
-menu.Start();`,
+// Watermark = true above shows the title, FPS and time.
+menu.Run();`,
 
   Icons: r`// Any page or section can take an icon.
 [Page("Visuals", Group = "Combat", Icon = Icon.Eye)]
 [Section("Radar", Icon = Icon.Radar)]
-[Toggle] public bool Radar = true;
+[Toggle] public bool Radar = true;   // also the switch on the Panels & HUD page
 
 // Click an icon above to copy its name, for example Icon.Crosshair.`,
 
@@ -125,8 +138,7 @@ menu.Start();`,
 [Profile]
 public UserProfile Profile = new() { Name = "operator", Tagline = "local · session" };
 
-// The name, tagline and picture also show in the card at the bottom of the sidebar.
-// Without a Picture the card shows the initials.`,
+// The name, tagline and picture also show in the card at the bottom of the sidebar.`,
 
   Theme: r`// The Theme page is built in (LaniakeaOptions.ThemePage = true):
 // the looks Midnight, Graphite, Obsidian and Rose plus an accent picker.
@@ -134,6 +146,7 @@ public UserProfile Profile = new() { Name = "operator", Tagline = "local · sess
 var options = new LaniakeaOptions
 {
     Title = "MY MENU",
+    ThemePage = true,
     Theme = Themes.Dark.WithAccent(new(0.36f, 0.55f, 1f, 1f)),
 };`,
 
@@ -141,11 +154,12 @@ var options = new LaniakeaOptions
 // save, load, delete, ★ load at start, and CFG1 share codes.
 var options = new LaniakeaOptions
 {
+    ConfigsPage = true,
     ConfigsFolder = "configs",
 };
 
-// Keep a member out of share codes:
-[NotShared] public string LicenceKey = "";`,
+// In Settings.cs: saved, but never part of a share code.
+[Text, NotShared] public string LogFolder = "";`,
 };
 
 export default code;

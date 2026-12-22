@@ -40,6 +40,46 @@ public sealed class ControlEdgeCaseTests : IDisposable
         ImGui.DestroyContext(_context);
     }
 
+    [Theory]
+    [InlineData(4f / 3f)]
+    [InlineData(1.5f)]
+    [InlineData(2f / 3f)]
+    public unsafe void Scaled_fields_restore_input_and_dividers_have_whole_pixel_edges(float scale)
+    {
+        Io.MousePos = new Vector2(350, 220);
+        Frame(() =>
+        {
+            var list = ImGui.GetWindowDrawList();
+            var original = Io.MousePos;
+            var first = 0;
+            UiScale.Begin(new Vector2(10), scale);
+            try
+            {
+                UiScale.Track(list);
+                var layout = Io.MousePos;
+                var delta = Io.MouseDelta;
+                var text = "Caption";
+                TextInput.Draw("##single", new Rect(40, 20, 200, 30), ref text, 64, TextStyle.Body, Vector4.One, Vector4.One, out _);
+                TextInput.DrawMultiline("##multi", new Rect(40, 60, 200, 70), ref text, 64, Vector4.One, Vector4.One, out _);
+                Assert.Equal(layout, Io.MousePos);
+                Assert.Equal(delta, Io.MouseDelta);
+                first = list.VtxBuffer.Size;
+                new Painter(list).Divider(new Vector2(20.3f, 160.2f), new Vector2(201.7f, 160.2f), Vector4.One);
+            }
+            finally { UiScale.End(); }
+            Assert.Equal(original, Io.MousePos);
+            Assert.Equal(first + 4, list.VtxBuffer.Size);
+            var vertices = (ImDrawVert*)list.VtxBuffer.Data + first;
+            for (var i = 0; i < 4; i++)
+            {
+                var point = vertices[i].pos;
+                Assert.Equal(MathF.Round(point.X), point.X, 3);
+                Assert.Equal(MathF.Round(point.Y), point.Y, 3);
+            }
+            Assert.Equal(MathF.Max(1f, MathF.Round(scale)), vertices[2].pos.Y - vertices[0].pos.Y, 3);
+        });
+    }
+
     private static void Frame(Action draw)
     {
         ImGui.NewFrame();

@@ -17,13 +17,29 @@ public sealed class Saved<T> : Persistence.ISavedValue
     // Set from any thread (a panel's place, an app's volume) while the menu reads it every frame.
     private readonly object _gate = new();
     private T _value;
+    // Keep an unreadable token (including JSON null) until an explicit edit.
+    private JsonNode? _original;
+    private bool _preserve;
 
     internal Saved(string key, T defaultValue)
     {
         Model.TypeOps.Add<T>(); // its JSON from code, not reflection (Native AOT)
+        // Resolve metadata before the key enters SavedValues. A missing codec
+        // is a build problem, whereas malformed user data can keep its default.
+        if (!Model.Fallback.Allowed)
+            RequireMetadata(key, Persistence.ValueJson.Options);
         Key = key;
         Default = defaultValue;
         _value = defaultValue;
+    }
+
+    internal static void RequireMetadata(string key, JsonSerializerOptions options)
+    {
+        try { _ = Persistence.ValueJson.Info<T>(options); }
+        catch (NotSupportedException error)
+        {
+            throw new NotSupportedException($"Cannot register saved key '{key}'. {error.Message}", error);
+        }
     }
 
     /// <summary>The name it is saved under, in the settings file's <c>values</c> section.</summary>
@@ -43,7 +59,9 @@ public sealed class Saved<T> : Persistence.ISavedValue
         {
             lock (_gate)
             {
-                if (EqualityComparer<T>.Default.Equals(_value, value)) return;
+                if (!_preserve && EqualityComparer<T>.Default.Equals(_value, value)) return;
+                _preserve = false;
+                _original = null;
                 _value = value;
                 Changed = true;
             }
@@ -60,6 +78,8 @@ public sealed class Saved<T> : Persistence.ISavedValue
         {
             var next = change(_value);
             if (EqualityComparer<T>.Default.Equals(_value, next)) return;
+            _preserve = false;
+            _original = null;
             _value = next;
             Changed = true;
         }
@@ -72,6 +92,8 @@ public sealed class Saved<T> : Persistence.ISavedValue
         {
             var next = change(_value, argument);
             if (EqualityComparer<T>.Default.Equals(_value, next)) return;
+            _preserve = false;
+            _original = null;
             _value = next;
             Changed = true;
         }
@@ -91,27 +113,32 @@ public sealed class Saved<T> : Persistence.ISavedValue
 
     JsonNode? Persistence.ISavedValue.Write()
     {
-        lock (_gate) return Persistence.ValueJson.Write(_value);
+        lock (_gate) return _preserve ? _original?.DeepClone() : Persistence.ValueJson.Write(_value);
     }
 
-    void Persistence.ISavedValue.Read(JsonNode? json)
+    bool Persistence.ISavedValue.Read(JsonNode? json)
     {
+        T loaded = default!;
+        var valid = json is null && default(T) is null;
         try
         {
-            if (json is null)
+            if (json is not null && Persistence.ValueJson.Read<T>(json) is { } read)
             {
-                // A missing key never calls Read; an explicit null does.
-                if (default(T) is null)
-                    lock (_gate) _value = default!;
-            }
-            else if (Persistence.ValueJson.Read<T>(json) is { } read)
-            {
-                lock (_gate) _value = read;
+                loaded = read;
+                valid = true;
             }
         }
-        catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException or FormatException)
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // An unreadable value keeps its default.
+            // The caller records the key only. Converter messages may contain user data.
         }
+
+        lock (_gate)
+        {
+            _preserve = !valid;
+            _original = valid ? null : json?.DeepClone();
+            if (valid) _value = loaded;
+        }
+        return valid;
     }
 }

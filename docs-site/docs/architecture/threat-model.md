@@ -43,7 +43,7 @@ flowchart LR
 | A picture from the network | Only local paths are read | `FileLimits.cs` |
 | Different elevation on each side | The game reports why it can't connect and sets `link.Problem` | `BridgeRobustnessTests.A_pipe_that_refuses_access_is_reported_once_with_the_reason` |
 
-**Since 1.5.0:** The Windows client verifies that the pipe belongs to its own
+The Windows client verifies that the pipe belongs to its own
 account and does not allow impersonation. Estimated byte budgets complement
 line-count and distinct-name limits. See [Security](../features/security.md)
 for the limits and the same-account trust boundary.

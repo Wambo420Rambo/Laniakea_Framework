@@ -16,9 +16,9 @@ each item opens into those rows. Items can be added, removed and reordered.
 
 ## Live demo
 
-Add a point, move points up and down, remove one. In the real menu each item
-also opens into its own rows (`Name`, `X`, `Y`) and is reordered by dragging
-its handle.
+Click a point to change its name and position. Add one, move it up or down, or
+remove it. In the real menu you reorder items by dragging the handle. The list starts empty in the code; the demo has three points
+already.
 
 <ListOfDemo />
 
@@ -73,12 +73,12 @@ public sealed class Waypoint
 - Read an item like any list: `settings.Points[0].X`; the editor changes the
   same objects.
 - Attribute-only: there is no code-page version.
-- **Since 1.5.0:** The search can find rows in nested lists before they are
+- The search can find rows in nested lists before they are
   opened. An eligible item edit, including Undo and Redo, updates the shared
   list under its outer member name on the Bridge, not a separate item key.
   See [Excluded fields inside lists](../features/saving.mdx#excluded-fields-inside-listof)
   for what is saved, shared or read-only from the game.
-- **Since 1.5.0:** Reusing the same item instance in two positions shares its
+- Reusing the same item instance in two positions shares its
   data, but each position has its own row state. Use distinct objects for
   independently synced lists: an edit sends the list containing that row,
   not another list that happens to refer to the same object. Use distinct
@@ -89,7 +89,7 @@ public sealed class Waypoint
 
 - An item class without a parameterless constructor: "needs an item class with a parameterless constructor, but … has none".
 - A member that is not a `List<T>` of the item class.
-- **Since 1.5.0:** A recursive editable list schema, or more than 16 nested
+- A recursive editable list schema, or more than 16 nested
   editable list levels, is rejected during `Create`.
 
 ## See also

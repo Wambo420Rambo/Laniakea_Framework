@@ -208,10 +208,10 @@ Laniakea.Icon.const Aim : Laniakea.Icon
 Laniakea.Icon.const Bolt : Laniakea.Icon
 Laniakea.Icon.const ChevronDown : Laniakea.Icon
 Laniakea.Icon.const ChevronUp : Laniakea.Icon
-Laniakea.Icon.const Cog : Laniakea.Icon
 Laniakea.Icon.const Crosshair : Laniakea.Icon
 Laniakea.Icon.const Eye : Laniakea.Icon
 Laniakea.Icon.const Folder : Laniakea.Icon
+Laniakea.Icon.const Gear : Laniakea.Icon
 Laniakea.Icon.const Globe : Laniakea.Icon
 Laniakea.Icon.const Layers : Laniakea.Icon
 Laniakea.Icon.const Monitor : Laniakea.Icon

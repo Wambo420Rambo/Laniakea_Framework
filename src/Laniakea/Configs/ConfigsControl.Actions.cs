@@ -79,27 +79,28 @@ internal sealed partial class ConfigsControl
         if (string.Equals(list.Autoload, name, StringComparison.OrdinalIgnoreCase)) list.Autoload = "";
     }
 
-    internal static string? Delete(ConfigList list, string name)
+    internal static string? Delete(ConfigList list, string name, string? expected = null)
     {
-        if (list.Store.Delete(name) is { } problem) return problem;
+        if (list.Store.Delete(name, expected) is { } problem) return problem;
         if (string.Equals(list.Active, name, StringComparison.OrdinalIgnoreCase)) list.Active = "";
         Forget(list, name);
         list.KeysDown.Remove(name);
         return null;
     }
 
-    private string? _overwrite;
+    private string? _overwrite, _revision;
     private long _overwriteUntil;
 
-    internal bool ConfirmOverwrite(string name, long now)
+    internal bool ConfirmOverwrite(string name, long now, string? revision = null)
     {
-        if (_overwrite == name && now <= _overwriteUntil)
+        if (_overwrite == name && _revision == revision && now <= _overwriteUntil)
         {
             _overwrite = null;
             return true;
         }
 
         _overwrite = name;
+        _revision = revision;
         _overwriteUntil = now + ArmMilliseconds;
         return false;
     }
@@ -108,12 +109,27 @@ internal sealed partial class ConfigsControl
     {
         var selected = clear ? ConfigStore.Clean(name) : name;
         var existed = list.Store.Exists(selected);
-        if (existed && !ConfirmOverwrite(selected, Environment.TickCount64))
+        string? revision = null;
+        if (existed)
         {
-            Notifications.Show($"Save again to replace \"{selected}\".", NoticeKind.Info);
-            return;
+            try { revision = list.Store.Revision(selected); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                _overwrite = null;
+                Notifications.Show(error.Message, NoticeKind.Error);
+                return;
+            }
+            var changed = _overwrite == selected && _revision != revision;
+            if (!ConfirmOverwrite(selected, Environment.TickCount64, revision))
+            {
+                Notifications.Show(changed ? "Config changed. Review it before saving again."
+                    : $"Save again to replace \"{selected}\".", NoticeKind.Info);
+                return;
+            }
         }
-        var problem = clear && !existed ? list.Store.Save(selected) : list.Store.SaveExisting(selected);
+        else _overwrite = null;
+        var problem = clear && !existed ? list.Store.Save(selected)
+            : existed ? list.Store.SaveExisting(selected, revision) : "That config no longer exists.";
         if (!Report(problem, existed ? $"Saved over \"{selected}\"" : $"Saved config \"{selected}\"")) return;
         list.Active = selected;
         if (clear) _name = "";

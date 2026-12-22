@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {Stage, Card, Row, Toggle, Slider, Dropdown, Keybind, ColorPicker, Button, Window, Readout, VIcon, iconNames, useNotice, useHotkey, laniakeaStyles as s} from './Laniakea';
 import {NumberBox, RangeSlider, TextBox, TextArea, TextList, DatePicker, TimePicker, Progress, Label, Separator, ZonePicker, ListEditor} from './Laniakea/more';
-import {presets, themeVars} from './Showcase';
+import {makeCode, presets, themeVars} from './Showcase';
 
 const q = (text) => JSON.stringify(text);
 const f = (n) => `${Math.round(n * 1000) / 1000}f`;
@@ -133,7 +133,7 @@ export function SectionDemo() {
           </Row>
         </Card>
       )}
-      <Card title="Advanced" icon="Cog" width={292} collapsed>
+      <Card title="Advanced" icon="Gear" width={292} collapsed>
         <Row label="Debug overlay">
           <Toggle value={false} onChange={() => {}} />
         </Row>
@@ -513,8 +513,21 @@ export function ListOfDemo() {
           items={points}
           onChange={setPoints}
           max={6}
-          titleOf={(w) => `${w.name} · ${w.x}, ${w.y}`}
-          make={() => ({id: nextPoint, name: `Point ${nextPoint++}`, x: Math.round(Math.random() * 200), y: Math.round(Math.random() * 90)})}
+          titleOf={(w) => w.name}
+          make={() => ({id: nextPoint++, name: 'New point', x: 0, y: 0})}
+          rows={(w, set) => (
+            <>
+              <Row label="Name">
+                <TextBox value={w.name} onChange={(x) => set('name', x)} />
+              </Row>
+              <Row label="X">
+                <Slider value={w.x} onChange={(x) => set('x', x)} min={0} max={200} />
+              </Row>
+              <Row label="Y">
+                <Slider value={w.y} onChange={(x) => set('y', x)} min={0} max={100} />
+              </Row>
+            </>
+          )}
         />
       </Card>
       <Readout values={{Points: `[${points.map((p) => `{ Name = ${q(p.name)}, X = ${p.x}, Y = ${p.y} }`).join(', ')}]`}} />
@@ -685,27 +698,27 @@ export function ThemeDemo() {
 }
 
 export function SavingDemo() {
-  const defaults = {fov: 42, immortal: false, folder: 'C:\\Logs'};
+  const defaults = {fov: 42, immortality: false, folder: 'C:\\Logs'};
   const [saved, setSaved] = useState(defaults);
   const [live, setLive] = useState(defaults);
   const [notice, notify] = useNotice();
   const set = (k) => (v) => {
     setLive((o) => ({...o, [k]: v}));
-    if (k !== 'immortal') setSaved((o) => ({...o, [k]: v}));
+    if (k !== 'immortality') setSaved((o) => ({...o, [k]: v}));
   };
   const restart = () => {
-    setLive({...saved, immortal: defaults.immortal});
+    setLive({...saved, immortality: defaults.immortality});
     notify('Restarted: loaded settings.json');
   };
-  const code = 'CFG1-' + btoa(JSON.stringify({Fov: live.fov})).replace(/=+$/, '');
+  const code = makeCode('MyMenu', {Fov: live.fov});
   return (
     <Stage>
       <Card title="Player" icon="User" width={292}>
         <Row label="Field of view" description="Saved, shared">
           <Slider value={live.fov} onChange={set('fov')} min={0} max={180} format="0°" />
         </Row>
-        <Row label="Immortal" description="[NotSaved]: back to false on every start">
-          <Toggle value={live.immortal} onChange={set('immortal')} />
+        <Row label="Immortality" description="[NotSaved]: back to false on every start">
+          <Toggle value={live.immortality} onChange={set('immortality')} />
         </Row>
         <Row label="Log folder" description="[NotShared]: saved, but never in a share code">
           <TextBox value={live.folder} onChange={set('folder')} />
@@ -723,7 +736,7 @@ export function SavingDemo() {
 export function LogDemo() {
   const [lines, setLines] = useState([
     {t: '14:03:50', level: 'INFO ', text: 'Game connected'},
-    {t: '14:03:51', level: 'WARN ', text: 'Get("Imortal"): the menu has no setting with that name. Did you mean "Immortal"?'},
+    {t: '14:03:51', level: 'WARN ', text: 'Get("Imortality"): the menu has no setting with that name. Did you mean "Immortality"?'},
   ]);
   const write = (level, text) => {
     const now = new Date();

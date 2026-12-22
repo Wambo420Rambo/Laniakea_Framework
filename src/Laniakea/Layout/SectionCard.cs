@@ -73,7 +73,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
         p.Fill(card, t.Surface, t.CardRadius);
         p.Border(card, t.Line, t.CardRadius);
         // Faint top highlight, inset by the corner radius.
-        p.Line(new Vector2(card.X + t.CardRadius, card.Y + 1f),
+        p.Divider(new Vector2(card.X + t.CardRadius, card.Y + 1f),
             new Vector2(card.Right - t.CardRadius, card.Y + 1f), t.CardHighlight);
 
         if (HasHeading(section))
@@ -87,7 +87,7 @@ internal sealed class SectionCard(Skin skin, Interaction interaction)
             var indent = row.Depth * RowView.OptionIndent;
             var rowArea = new Rect(card.X + t.CardPaddingX + indent, y, card.W - t.CardPaddingX * 2f - indent, height);
             if (row.Depth > 0)
-                p.Line(new Vector2(rowArea.X - RowView.OptionIndent * 0.5f, y - t.RowGap * 0.5f),
+                p.Divider(new Vector2(rowArea.X - RowView.OptionIndent * 0.5f, y - t.RowGap * 0.5f),
                     new Vector2(rowArea.X - RowView.OptionIndent * 0.5f, y + height + t.RowGap * 0.5f), t.AccentLine);
             if (ReferenceEquals(row, highlight))
                 p.Fill(rowArea.Inset(-4f), Painter.WithAlpha(t.Accent, 0.18f * strength), t.FrameRadius);

@@ -29,15 +29,18 @@ internal sealed partial class SettingsFile
     private bool _reportedLoadProblem, _reportedSaveProblem;
     private long _observedSuccessfulWrites;
 
+    internal string? TakeLoadProblem()
+    {
+        if (_reportedLoadProblem || LoadProblem is not { } problem) return null;
+        _reportedLoadProblem = true;
+        return problem;
+    }
+
     // The render thread reports each continuous fault once. A successful write
     // clears the save fault so a later recurrence can be reported again.
     internal void ReportProblems(Action<string, bool> report)
     {
-        if (!_reportedLoadProblem && LoadProblem is { } load)
-        {
-            _reportedLoadProblem = true;
-            report(load, true);
-        }
+        if (TakeLoadProblem() is { } load) report(load, true);
 
         var writes = _writer.SuccessfulWrites;
         if (writes != _observedSuccessfulWrites)

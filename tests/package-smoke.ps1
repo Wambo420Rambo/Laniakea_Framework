@@ -1,9 +1,7 @@
 # Restore and execute binaries exactly as a user receives them. No global
 # template registration, package cache changes or game installation.
-param([switch]$PublicFeed, [string]$PackageFeed, [string]$ReleaseZip, [string]$CandidateVersion, [switch]$DesktopExitCheck)
-if ($DesktopExitCheck -and $PublicFeed) {
-    throw 'The public 1.5.0 template does not have the final-save exit-code contract.'
-}
+param([switch]$PublicFeed, [string]$PackageFeed, [string]$ReleaseZip, [string]$CandidateVersion, [switch]$DesktopExitCheck, [switch]$AotRestartCheck)
+if ($PublicFeed -and $AotRestartCheck) { throw 'The AOT restart check requires a local 1.7 package.' }
 if ($CandidateVersion -and (!$PackageFeed -or $CandidateVersion -notmatch '^\d+\.\d+\.\d+-rc\.\d+$')) {
     throw 'Use -CandidateVersion x.y.z-rc.n only with a private -PackageFeed.'
 }
@@ -13,7 +11,12 @@ if (@($PublicFeed.IsPresent, [bool]$PackageFeed, [bool]$ReleaseZip).Where({ $_ }
 }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$work = [IO.Directory]::CreateTempSubdirectory('LaniakeaPackages-').FullName
+. "$PSScriptRoot/validation-workspace.ps1"
+# ZipFile is not loaded by default in Windows PowerShell's .NET Framework.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+}
+$work = New-ValidationWorkspace 'LaniakeaPackages-'
 $previousCache = $env:NUGET_PACKAGES
 $project = Join-Path $work 'FirstMenu'
 $feed = Join-Path $work 'feed'
@@ -30,7 +33,10 @@ function Test-PublishedExecutable($folder, $argument, $check, $expectedExit = 0)
     $runner = Start-Process -FilePath "$folder/FirstMenu.exe" -ArgumentList $argument -WorkingDirectory $folder -WindowStyle Hidden -PassThru
     try {
         if (!$runner.WaitForExit(30000)) {
-            $runner.Kill($true)
+            if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                # The .NET Framework Process.Kill() has no entire-tree overload.
+                & "$env:SystemRoot\System32\taskkill.exe" /PID $runner.Id /T /F | Out-Null
+            } else { $runner.Kill($true) }
             [void]$runner.WaitForExit(2000)
             throw "$check timed out after 30 seconds."
         }
@@ -58,11 +64,14 @@ try {
     if ($PublicFeed) {
         $version = (Get-Content "$root/docs-site/stable-version.txt" -Raw).Trim()
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid stable version: $version" }
+        if ($DesktopExitCheck -and [version]$version -lt [version]'1.6.0') {
+            throw "The public $version template lacks the final-save exit-code contract."
+        }
         New-Item -ItemType Directory -Path $feed | Out-Null
         foreach ($id in $ids) {
             $lower = $id.ToLowerInvariant()
             $url = "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg"
-            Invoke-WebRequest -Uri $url -OutFile (Join-Path $feed "$id.$version.nupkg")
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile (Join-Path $feed "$id.$version.nupkg")
         }
     } else {
         $version = ([xml](Get-Content "$root/Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/LaniakeaVersion').InnerText
@@ -125,10 +134,13 @@ try {
         if (!(Select-String -Quiet -SimpleMatch 'menu.Translate' -Path "$localized/Program.cs")) { throw 'Language selector missing' }
         Invoke-CheckedDotnet build $localized -c Release @sources '-m:1'
     }
-    $program = Get-Content "$project/Program.cs" -Raw
+    $program = Get-Content "$project/Program.cs" -Raw -Encoding utf8
     if (!$program.Contains('menu.Run();')) { throw 'Template entry point changed' }
     # The published 1.5.0 template does not return the final status itself.
-    if (!$program.Contains('return menu.Error is null ? 0 : 1;')) { $program += "`nreturn 0;" }
+    if (!$program.Contains('return menu.Error is null ? 0 : 1;')) {
+        if ($DesktopExitCheck) { throw 'The tested template is missing its final-save exit code.' }
+        $program += "`nreturn 0;"
+    }
     if (!$PublicFeed -or ([version]$version -ge [version]'1.5.0')) {
         # The attached frame handoff is available from 1.5.0. Compile calls
         # directly for published packages too, including Native AOT candidates.
@@ -142,7 +154,18 @@ try {
         $templateXml.Save($templateProject)
     }
     Copy-Item "$PSScriptRoot/package-frame.cs" "$project/PackageFrame.cs"
-    Set-Content "$project/Program.cs" ($program.Replace('menu.Run();',
+    $frameProgram = $program
+    if ($AotRestartCheck) {
+        Copy-Item "$PSScriptRoot/package-aot.cs" "$project/PackageAot.cs"
+        $entry = @'
+if (args.Contains("--aot-write")) return PackageAot.Run(false);
+if (args.Contains("--aot-read")) return PackageAot.Run(true);
+var settings = new Settings();
+'@
+        $frameProgram = $program.Replace('var settings = new Settings();', $entry)
+        if ($frameProgram -eq $program) { throw 'Cannot install AOT restart probe.' }
+    }
+    Set-Content "$project/Program.cs" -Encoding utf8 ($frameProgram.Replace('menu.Run();',
         'if (args.Contains("--check-frame")) return PackageFrame.Run(menu); menu.Run();'))
     $modes = if ($PublicFeed) { 'framework' } else { 'framework', 'selfcontained', 'single', 'aot' }
     foreach ($mode in $modes) {
@@ -159,6 +182,13 @@ try {
             if (!(Test-Path -LiteralPath "$work/$mode/$file")) { throw "$mode missing $file" }
         }
         Test-PublishedExecutable "$work/$mode" '--check-frame' "$mode frame"
+        if ($AotRestartCheck -and $mode -eq 'aot') {
+            Test-PublishedExecutable "$work/$mode" '--aot-write' 'Native AOT save'
+            if (!(Test-Path -LiteralPath "$work/$mode/aot-restart.json" -PathType Leaf)) {
+                throw 'Native AOT did not create its isolated settings file.'
+            }
+            Test-PublishedExecutable "$work/$mode" '--aot-read' 'Native AOT restart'
+        }
     }
 
     if ($DesktopExitCheck) {
@@ -182,7 +212,7 @@ menu.Run();
 '@
         $desktop = $program.Replace('    AutoSave = true,', "    AutoSave = true," + [Environment]::NewLine + $options)
         if ($desktop -eq $program) { throw 'Cannot set isolated options for the standalone check.' }
-        Set-Content "$project/Program.cs" ($desktop.Replace('menu.Run();', $beforeRun))
+        Set-Content "$project/Program.cs" -Encoding utf8 ($desktop.Replace('menu.Run();', $beforeRun))
         $standalone = "$work/standalone-exit"
         Invoke-CheckedDotnet publish $project -c Release -r win-x64 --no-self-contained -o $standalone @sources '-m:1'
         $settings = Join-Path $standalone 'exit-settings.json'
@@ -193,6 +223,16 @@ menu.Run();
         Test-PublishedExecutable $standalone '--check-standalone-exit' 'Standalone normal exit'
         $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
         if ($null -eq $saved.settings.Enabled -or $saved.settings.Enabled) { throw 'Normal exit did not save Enabled=false.' }
+
+        # A newer schema deliberately disables writes. Keep the successful
+        # exit contract but require a diagnostic even on the first frame.
+        $newer = '{"version":99,"settings":{"Enabled":true}}'
+        [IO.File]::WriteAllText($settings, $newer)
+        Test-PublishedExecutable $standalone '--check-standalone-exit' 'Standalone newer settings exit'
+        if ([IO.File]::ReadAllText($settings) -cne $newer) { throw 'Newer settings were replaced.' }
+        if (!(Select-String -Quiet -SimpleMatch 'version 99' -LiteralPath $log)) {
+            throw 'The read-only load problem was not recorded before exit.'
+        }
 
         [IO.File]::WriteAllText($settings, $original)
         $locked = [IO.File]::Open($settings, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
@@ -206,7 +246,7 @@ menu.Run();
     }
 
     # Verify the documented plugin output without depending on BepInEx's feed or a game install.
-    $guide = Get-Content "$root/docs-site/docs/getting-started/bepinex.mdx" -Raw
+    $guide = Get-Content "$root/docs-site/docs/getting-started/bepinex.mdx" -Raw -Encoding utf8
     $pluginProject = [regex]::Match($guide, '(?s)\x60{3}xml title="MyGamePlugin/MyGamePlugin\.csproj"\s*(.*?)\x60{3}')
     if (!$pluginProject.Success) { throw 'BepInEx tutorial project missing.' }
     [xml]$plugin = $pluginProject.Groups[1].Value
@@ -218,7 +258,7 @@ menu.Run();
     $pluginPath = Join-Path $pluginDir.FullName 'TutorialPlugin.csproj'
     $plugin.Save($pluginPath)
     'public sealed class TutorialPlugin { public void Attach() => _ = typeof(Laniakea.Bridge.LaniakeaLink); }' |
-        Set-Content -LiteralPath (Join-Path $pluginDir.FullName 'TutorialPlugin.cs')
+        Set-Content -LiteralPath (Join-Path $pluginDir.FullName 'TutorialPlugin.cs') -Encoding utf8
     Invoke-CheckedDotnet build $pluginPath -c Release @sources '-m:1'
     Confirm-RestoredPackage 'Laniakea.Bridge'
     if (!(Test-Path -LiteralPath (Join-Path $pluginDir.FullName 'bin/Release/netstandard2.0/Laniakea.Bridge.dll') -PathType Leaf)) {
@@ -240,7 +280,7 @@ menu.Run();
 "@ | Set-Content -LiteralPath "$game/PackageGame.csproj" -Encoding utf8
     Invoke-CheckedDotnet publish "$game/PackageGame.csproj" -c Release -r win-x64 --no-self-contained -o "$work/game" @sources '-m:1'
     Copy-Item "$PSScriptRoot/package-pair.cs" "$project/PackagePair.cs"
-    Set-Content "$project/Program.cs" ($program.Replace('menu.Run();',
+    Set-Content "$project/Program.cs" -Encoding utf8 ($program.Replace('menu.Run();',
         'if (args.Contains("--check-pair")) return PackagePair.Run(menu, () => settings.Enabled); menu.Run();'))
     Invoke-CheckedDotnet publish $project -c Release -r win-x64 --no-self-contained -o "$work/pair" @sources '-m:1'
     foreach ($file in "$work/pair/Laniakea.dll", "$work/game/Laniakea.Bridge.dll", "$work/game/PackageGame.exe") {
@@ -248,25 +288,41 @@ menu.Run();
     }
     Test-PublishedExecutable "$work/pair" '--check-pair' 'Packaged two-process Bridge handshake and setting round trip'
 
-    $readme = Get-Content "$root/README.md" -Raw
+    if ($AotRestartCheck) {
+        $pairEntry = @'
+if (args.Contains("--aot-pair"))
+{
+    using var nativeMenu = PackageAot.CreateBridgeMenu();
+    return PackagePair.Run(nativeMenu, () => nativeMenu.Settings.Enabled, checkCollections: true);
+}
+var settings = new Settings();
+'@
+        $nativePair = $program.Replace('var settings = new Settings();', $pairEntry)
+        if ($nativePair -eq $program) { throw 'Cannot install Native AOT bridge probe.' }
+        Set-Content "$project/Program.cs" -Encoding utf8 $nativePair
+        Invoke-CheckedDotnet publish $project -c Release -r win-x64 --self-contained '-p:PublishAot=true' -o "$work/aot-pair" @sources '-m:1'
+        Test-PublishedExecutable "$work/aot-pair" '--aot-pair' 'Native AOT two-process bridge collection and privacy check'
+    }
+
+    $readme = Get-Content "$root/README.md" -Raw -Encoding utf8
     $quick = [regex]::Match($readme, '(?s)## Quick start.*?\x60{3}csharp(.*?)\x60{3}')
     if (!$quick.Success) { throw 'README quick start missing' }
-    Set-Content "$project/Program.cs" $quick.Groups[1].Value
+    Set-Content "$project/Program.cs" -Encoding utf8 $quick.Groups[1].Value
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
-    $manual = Get-Content "$root/docs-site/docs/getting-started/first-menu.mdx" -Raw
+    $manual = Get-Content "$root/docs-site/docs/getting-started/first-menu.mdx" -Raw -Encoding utf8
     $example = [regex]::Match($manual, '(?s)`{3}csharp title="Settings\.cs"(.*?)`{3}')
     if (!$example.Success) { throw 'First-menu Settings.cs example missing' }
     $settingsFile = Join-Path $project 'Settings.cs'
     if (!(Test-Path -LiteralPath $settingsFile -PathType Leaf)) { throw 'Generated Settings.cs missing' }
-    $starterSettings = Get-Content -LiteralPath $settingsFile -Raw
+    $starterSettings = Get-Content -LiteralPath $settingsFile -Raw -Encoding utf8
     $classEnd = $starterSettings.LastIndexOf('}')
     if ($classEnd -lt 0) { throw 'Generated Settings class does not close.' }
     $before = $starterSettings.Substring(0, $classEnd)
     $after = $starterSettings.Substring($classEnd)
-    Set-Content -LiteralPath $settingsFile ($before + $example.Groups[1].Value + $after)
-    Set-Content (Join-Path $project 'Program.cs') $program
+    Set-Content -LiteralPath $settingsFile -Encoding utf8 ($before + $example.Groups[1].Value + $after)
+    Set-Content (Join-Path $project 'Program.cs') -Encoding utf8 $program
     Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
-    Set-Content -LiteralPath $settingsFile $starterSettings
+    Set-Content -LiteralPath $settingsFile -Encoding utf8 $starterSettings
 
     # Old stable packages keep their immutable README. Compile the exact README of new candidates.
     if (!$PublicFeed) {
@@ -279,16 +335,11 @@ menu.Run();
         } finally { $archive.Dispose() }
         $example = [regex]::Match($packageReadme, '(?s)## A menu in one class.*?\x60{3}csharp(.*?)\x60{3}')
         if (!$example.Success) { throw 'The packaged README starter example is missing.' }
-        Set-Content (Join-Path $project 'Program.cs') $example.Groups[1].Value
+        Set-Content (Join-Path $project 'Program.cs') -Encoding utf8 $example.Groups[1].Value
         Invoke-CheckedDotnet build $project -c Release @sources '-m:1'
     }
 } finally {
     $env:NUGET_PACKAGES = $previousCache
     Pop-Location
-    $target = [IO.Path]::GetFullPath($work)
-    $temp = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath([IO.Path]::GetTempPath()))
-    if ([IO.Path]::GetDirectoryName($target) -eq $temp -and
-        [IO.Path]::GetFileName($target).StartsWith('LaniakeaPackages-')) {
-        Remove-Item -LiteralPath $target -Recurse -Force
-    }
+    Remove-ValidationWorkspace $work 'LaniakeaPackages-'
 }

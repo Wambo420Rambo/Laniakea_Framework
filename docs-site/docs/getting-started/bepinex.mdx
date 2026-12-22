@@ -6,13 +6,11 @@ description: Step by step from nothing to a Laniakea UI menu that controls a Bep
 # Tutorial: BepInEx 5 (Unity Mono)
 
 This page sets up a separate Laniakea UI menu and a Unity Mono plugin using
-**BepInEx 5**. The plugin reads the menu's settings. For a smaller connection
-test, the repository pairs `samples/Laniakea.BepInEx.Sample` with
-`samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj` and its **Log test**
-switch. That pair uses the Bridge name `Sample`; the walkthrough below uses
-`MyGame`.
+**BepInEx 5**. The plugin reads the menu's settings. You build two
+projects: `MyGameMenu`, an app of its own, and `MyGamePlugin`, a DLL that
+BepInEx loads into the game.
 
-This game's older runtime can't load the `net10.0-windows` UI. The menu runs
+The game's older runtime can't load the `net10.0-windows` UI. The menu runs
 next to the game; **Laniakea.Bridge** (`netstandard2.0`) connects the plugin
 to it over a named pipe. A compatible .NET 10 Windows game host can load
 the UI in-process without a Bridge. See [When to use it](../bridge/overview.mdx#when-to-use-it).
@@ -24,7 +22,8 @@ IL2CPP integration.
 
 ## 1. The menu app
 
-Create the menu as in [Installation](./installation.md):
+Install the template once ([Installation](./installation.md#1-install-the-template)),
+then create the menu:
 
 ```bash
 dotnet new laniakea -n MyGameMenu
@@ -39,7 +38,7 @@ public sealed class Settings
 {
     [Page("Player", Icon = Icon.User)]
     [Section("Cheats")]
-    [Toggle] public bool GodMode;
+    [Toggle] public bool Immortality;
     [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
     [Toggle(Hotkey = Key.F)] public bool Fly;   // F flips it, menu open or not
 
@@ -59,7 +58,7 @@ using var menu = LaniakeaMenu.Create(new Settings(), new LaniakeaOptions
     AutoSave = true,         // remember the settings between starts
 });
 
-menu.OpenBridge("MyGame");   // the name the plugin connects with
+menu.OpenBridge("MyGame");   // menu side: opens the bridge under this name
 menu.Run();
 ```
 
@@ -82,14 +81,35 @@ Laniakea.Bridge comes from nuget.org and BepInEx from its own feed:
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" Version="5.4.21" />
     <PackageReference Include="UnityEngine.Modules" Version="5.6.0" />
-    <PackageReference Include="Laniakea.Bridge" Version="1.6.0" />
+    <PackageReference Include="Laniakea.Bridge" Version="1.7.0" />
   </ItemGroup>
 </Project>
 ```
 
-BepInEx's packages are on `https://nuget.bepinex.dev/v3/index.json`; add it to
-a `nuget.config` next to nuget.org. The sample's `nuget.config` shows the
-whole file. Use the same version for `Laniakea.Bridge` as for `Laniakea` in the
+Put this `nuget.config` next to the `.csproj`, so that `dotnet build` finds
+BepInEx's packages:
+
+```xml title="MyGamePlugin/nuget.config"
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+    <add key="BepInEx" value="https://nuget.bepinex.dev/v3/index.json" protocolVersion="3" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+    <packageSource key="BepInEx">
+      <package pattern="BepInEx.*" />
+      <package pattern="UnityEngine.Modules" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+
+Use the same version for `Laniakea.Bridge` as for `Laniakea` in the
 menu. `CopyLocalLockFileAssemblies` puts the Bridge DLL in the build output.
 BepInEx and Unity provide their own assemblies; only copy the plugin and Bridge
 DLLs in step 5.
@@ -108,8 +128,8 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Awake()
     {
-        _link = LaniakeaLink.Connect("MyGame");                    // same name as OpenBridge
-        _link.Log += line => Logger.LogInfo(line);              // typos and lost connections, in BepInEx's log
+        _link = LaniakeaLink.Connect("MyGame"); // game side: joins the bridge the menu opened as "MyGame"
+        _link.Log += line => Logger.LogInfo(line); // typos and lost connections, in BepInEx's log
         _link.On("AddGold", () => Logger.LogInfo("AddGold pressed")); // [Button] method name
         _link.Changed += (name, value) => Logger.LogInfo($"{name} = {value}");
     }
@@ -120,10 +140,20 @@ public sealed class Plugin : BaseUnityPlugin
 }
 ```
 
+`OpenBridge` and `Connect` are the two ends of one connection:
+
+| Call | Runs in | What it does |
+|---|---|---|
+| `menu.OpenBridge("MyGame")` | the menu app | Opens the bridge and waits for the game. |
+| `LaniakeaLink.Connect("MyGame")` | the plugin, inside the game | Looks for that bridge and connects to it. |
+
+`"MyGame"` is a name you choose. It only has to be **the same in both calls**,
+and it has nothing to do with the game's file name; that is `Target`.
+
 This plugin builds as shown; it logs changes and button presses without
 modifying the game. Once connected, replace the button log with your own
 handler. In `Update`, after `Poll()`, read settings such as
-`_link.Get("GodMode", false)` or `_link.Get("Speed", 1f)` and apply them to
+`_link.Get("Immortality", false)` or `_link.Get("Speed", 1f)` and apply them to
 this game's player. The fallback keeps features off while disconnected.
 Setting names are the members in your settings class (`"Speed"`, or
 `"Aim.Fov"` for a member of a nested card). A `[Keybind]` arrives as key
@@ -205,6 +235,9 @@ visibility.
 
 ## Next
 
+- [The BepInEx sample](./samples.mdx#laniakeabepinexsample): a smaller plugin, with
+  `samples/Laniakea.BepInEx.Menu/Laniakea.BepInEx.Menu.csproj` as its menu, to
+  test only the connection.
 - [Good to know](./faq.mdx): the things every new Laniakea UI developer asks.
 - [LaniakeaLink](../bridge/laniakea-link.mdx): every method and event of the plugin side.
 - [Shipping a mod](../features/shipping.mdx): what to give your users.

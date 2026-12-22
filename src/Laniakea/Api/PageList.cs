@@ -4,7 +4,7 @@ namespace Laniakea;
 /// Pages made from code, next to the ones made from attributes. Reach it through
 /// <see cref="LaniakeaApp{TSettings}.Pages"/>. Safe from any thread: while the menu
 /// runs, changes are applied between frames.
-/// <code>menu.Pages.Add("Playground", ui => ui.Toggle("God mode", ref godMode), Icon.Bolt);</code>
+/// <code>menu.Pages.Add("Playground", ui => ui.Toggle("Immortality", ref immortality), Icon.Bolt);</code>
 /// </summary>
 public sealed class PageList
 {

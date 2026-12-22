@@ -85,7 +85,7 @@ public sealed class LifecycleLeakTests : IDisposable
     private WeakReference OneLife(string title, string pipe)
     {
         var settings = new Sample();
-        var app = LaniakeaMenu.Create(settings, new LaniakeaOptions
+        using var app = LaniakeaMenu.Create(settings, new LaniakeaOptions
         {
             Title = title, // the same title every time: the single-instance lock must be free again
             ConfigsFolder = _folder,
@@ -159,7 +159,7 @@ public sealed class LifecycleLeakTests : IDisposable
 
         void OneLink()
         {
-            var link = LaniakeaLink.Connect(pipe);
+            using var link = LaniakeaLink.Connect(pipe);
             Until(() => bridge.Connected && link.Connected, frame, link);
             link.Dispose();
             link.Dispose(); // twice is fine
@@ -184,7 +184,7 @@ public sealed class LifecycleLeakTests : IDisposable
         var pipe = "relife-" + Guid.NewGuid().ToString("N")[..12];
         for (var i = 0; i < 3; i++)
         {
-            var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+            using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
             {
                 Title = title, ConfigsFolder = _folder,
                 AutoSave = true, SettingsFile = Path.Combine(_folder, "s.json"),
@@ -195,7 +195,7 @@ public sealed class LifecycleLeakTests : IDisposable
             var frame = app.Attach(new FakeBackend());
             Fonts.UseBuiltIn();
 
-            var link = LaniakeaLink.Connect(pipe);
+            using var link = LaniakeaLink.Connect(pipe);
             Until(() => bridge.Connected && link.Connected, frame, link);
             link.Dispose(); // the game goes away without saying goodbye first
             Until(() => !bridge.Connected, frame);

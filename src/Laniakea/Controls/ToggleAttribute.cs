@@ -7,7 +7,7 @@ public sealed class ToggleAttribute([CallerLineNumber] int line = 0, [CallerFile
 {
     /// <summary>
     /// A key that flips the toggle from anywhere, menu open or not, with a
-    /// notice ("God mode on"). The row shows the key; the user can rebind it.
+    /// notice ("Immortality on"). The row shows the key; the user can rebind it.
     /// </summary>
     public Key Hotkey { get; set; }
 

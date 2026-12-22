@@ -35,7 +35,12 @@ internal static class TextInput
         var font = Fonts.Get(style);
         var fontSize = font.FontSize / Fonts.Scale;
         const float PadY = 4f;
-        ImGui.SetCursorScreenPos(new Vector2(box.X, MathF.Round(box.Y + (box.H - fontSize) * 0.5f - PadY)));
+        var inkOrigin = new Vector2(box.X, box.Y + (box.H - fontSize) * 0.5f);
+        var snapped = UiScale.Snap(inkOrigin);
+        var anchor = UiScale.Rounded(snapped);
+        var list = ImGui.GetWindowDrawList();
+        var first = list.VtxBuffer.Size;
+        ImGui.SetCursorScreenPos(new Vector2(UiScale.Active ? anchor.X : box.X, anchor.Y - PadY));
         ImGui.SetNextItemWidth(box.W);
         ImGui.PushFont(font);
         ImGui.SetWindowFontScale(1f / Fonts.Scale);
@@ -46,51 +51,95 @@ internal static class TextInput
         ImGui.PushStyleColor(ImGuiCol.FrameBgActive, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.Text, ink);
         ImGui.PushStyleColor(ImGuiCol.TextSelectedBg, selection);
-        // The callback only while the box can take keys: passing a delegate to ImGui allocates, and an idle frame must not.
-        text ??= "";
-        var before = text;
-        var limit = LimitFor(text, maxChars);
-        var enter = editing || focus
-            ? ImGui.InputText(id, ref text, BufferFor(limit), flags | ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.CallbackEdit, Limit, limit)
-            : ImGui.InputText(id, ref text, IdleBuffer(text, maxChars), flags | ImGuiInputTextFlags.EnterReturnsTrue);
-        if (text != before) text = Clip(text, limit); // only what the user typed is cut
-        active = ImGui.IsItemActive();
-        if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.TextInput);
-        ImGui.PopStyleColor(5);
-        ImGui.PopStyleVar(2);
-        ImGui.SetWindowFontScale(1f);
-        ImGui.PopFont();
-        return enter;
+        try
+        {
+            // The callback only while the box can take keys: passing a delegate to ImGui allocates, and an idle frame must not.
+            text ??= "";
+            var before = text;
+            var limit = LimitFor(text, maxChars);
+            var enter = editing || focus
+                ? ImGui.InputText(id, ref text, BufferFor(limit), flags | ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.CallbackEdit, Limit, limit)
+                : ImGui.InputText(id, ref text, IdleBuffer(text, maxChars), flags | ImGuiInputTextFlags.EnterReturnsTrue);
+            UiScale.Translate(list, first, snapped - anchor);
+            if (text != before) text = Clip(text, limit); // only what the user typed is cut
+            active = ImGui.IsItemActive();
+            if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.TextInput);
+            return enter;
+        }
+        finally
+        {
+            ImGui.PopStyleColor(5);
+            ImGui.PopStyleVar(2);
+            ImGui.SetWindowFontScale(1f);
+            ImGui.PopFont();
+        }
     }
 
     /// <summary>A text box of several lines filling <paramref name="box"/> (Enter makes a new line). Returns true while it changes.</summary>
     public static bool DrawMultiline(string id, Rect box, ref string text, int maxChars, Vector4 ink, Vector4 selection, out bool active, bool editing = false)
     {
-        var font = Fonts.Get(TextStyle.Body);
+        // ImGui draws multiline input in a child window with its own draw
+        // list, outside UiScale.End. Give that child physical coordinates.
+        var scale = UiScale.Active ? UiScale.Value : 1f;
+        var io = ImGui.GetIO();
+        var mouse = io.MousePos;
+        var delta = io.MouseDelta;
+        if (UiScale.Active)
+        {
+            var min = UiScale.Rounded(UiScale.ToScreen(box.Min));
+            var max = UiScale.Rounded(UiScale.ToScreen(box.Max));
+            if (max.X <= min.X || max.Y <= min.Y) { active = false; return false; }
+            box = Rect.FromPoints(min, max);
+            ImGui.PushClipRect(min, max, false);
+            io.MousePos = UiScale.RealMouse;
+            io.MouseDelta = UiScale.RealMouseDelta;
+        }
+        try
+        {
+            return Multiline(id, box, ref text, maxChars, ink, selection, out active, editing, scale);
+        }
+        finally
+        {
+            if (UiScale.Active)
+            {
+                io.MousePos = mouse;
+                io.MouseDelta = delta;
+                ImGui.PopClipRect();
+            }
+        }
+    }
+
+    private static bool Multiline(string id, Rect box, ref string text, int maxChars, Vector4 ink, Vector4 selection,
+        out bool active, bool editing, float scale)
+    {
         ImGui.SetCursorScreenPos(box.Min);
-        ImGui.PushFont(font);
-        ImGui.SetWindowFontScale(1f / Fonts.Scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(8f, 6f));
+        ImGui.PushFont(Fonts.Get(TextStyle.Body));
+        ImGui.SetWindowFontScale(scale / Fonts.Scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, UiScale.Rounded(new Vector2(8f, 6f) * scale));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0f);
         ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, Vector4.Zero);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.Text, ink);
         ImGui.PushStyleColor(ImGuiCol.TextSelectedBg, selection);
-        text ??= "";
-        var before = text;
-        var limit = LimitFor(text, maxChars);
-        var changed = editing
-            ? ImGui.InputTextMultiline(id, ref text, BufferFor(limit), box.Size, ImGuiInputTextFlags.CallbackEdit, Limit, limit)
-            : ImGui.InputTextMultiline(id, ref text, IdleBuffer(text, maxChars), box.Size);
-        if (text != before) text = Clip(text, limit); // only what the user typed is cut
-        active = ImGui.IsItemActive();
-        if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.TextInput);
-        ImGui.PopStyleColor(5);
-        ImGui.PopStyleVar(2);
-        ImGui.SetWindowFontScale(1f);
-        ImGui.PopFont();
-        return changed;
+        try
+        {
+            text ??= "";
+            var before = text;
+            var limit = LimitFor(text, maxChars);
+            var changed = editing
+                ? ImGui.InputTextMultiline(id, ref text, BufferFor(limit), box.Size, ImGuiInputTextFlags.CallbackEdit, Limit, limit)
+                : ImGui.InputTextMultiline(id, ref text, IdleBuffer(text, maxChars), box.Size);
+            if (text != before) text = Clip(text, limit);
+            active = ImGui.IsItemActive();
+            if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.TextInput);
+            return changed;
+        }
+        finally
+        {
+            ImGui.PopStyleColor(3);
+            ImGui.PopStyleVar(2);
+            ImGui.SetWindowFontScale(1f);
+            ImGui.PopFont();
+        }
     }
 
     /// <summary>
@@ -108,8 +157,7 @@ internal static class TextInput
         return text[..(char.IsHighSurrogate(text[maxChars - 1]) ? maxChars - 1 : maxChars)];
     }
 
-    // After an edit that went over the limit: drop the extra characters just before the caret
-    // (what was typed or pasted), or the end of the text if that isn't enough.
+    // Drop excess characters just before the caret, or at the end if necessary.
     private static unsafe int LimitChars(ImGuiInputTextCallbackData* data)
     {
         if (data->EventFlag != ImGuiInputTextFlags.CallbackEdit) return 0;

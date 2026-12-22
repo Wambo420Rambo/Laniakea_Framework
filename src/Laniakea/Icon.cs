@@ -39,8 +39,8 @@ public enum Icon
     Sun,
     /// <summary>The monitor icon.</summary>
     Monitor,
-    /// <summary>The cog icon.</summary>
-    Cog,
+    /// <summary>The gear icon.</summary>
+    Gear,
     /// <summary>The folder icon.</summary>
     Folder,
     /// <summary>The palette icon.</summary>

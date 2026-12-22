@@ -16,7 +16,7 @@ namespace Laniakea.Bridge;
 /// link.On("AddRevives", () => player.Revives += 3); // a [Button] in the menu
 /// // every frame, on the game's thread:
 /// link.Poll();
-/// if (link.Get("Immortal", false)) player.Health = player.MaxHealth;
+/// if (link.Get("Immortality", false)) player.Health = player.MaxHealth;
 /// link.Publish("Enemies", enemies.Count);            // shown in the menu
 /// link.Note("Saved");                                 // a notification in the menu</code>
 /// Reconnects on its own: start the game and the menu in any order.
@@ -133,12 +133,13 @@ public sealed partial class LaniakeaLink : IDisposable
     public bool MenuOpen => Connected && _menuOpen;
 
     /// <summary>
-    /// Why the connection failed, in plain language, or null if no failure was
-    /// reported. <see cref="Log"/> may include technical details.
+    /// Connection failure or incomplete settings sync, otherwise null.
+    /// Check this even while connected. <see cref="Log"/> may include technical details.
     /// </summary>
-    public string? Problem => _problem;
+    public string? Problem => _problem ?? (SyncIncomplete
+        ? "Settings sync incomplete. Check types and size limits, then reconnect." : null);
 
-    /// <summary>Raised in <see cref="Poll"/> when the menu connects (all settings have arrived by then).</summary>
+    /// <summary>Raised in <see cref="Poll"/> when the menu reaches ready. Check <see cref="Problem"/> for skipped settings.</summary>
     public event Action? MenuConnected;
 
     /// <summary>

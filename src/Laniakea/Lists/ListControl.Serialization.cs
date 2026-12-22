@@ -12,7 +12,7 @@ internal interface IListTransfer
     bool Protects(ListTransfer transfer);
     JsonNode? ExternalJson(MemberBinding member, ListTransfer transfer);
     bool TryLoadDisk(MemberBinding member, JsonNode json);
-    bool TryBridgeText(MemberBinding member, out string value);
+    bool TryBridgeText(MemberBinding member, int maxBytes, out string value);
     bool LacksKeys(JsonNode json);
 }
 
@@ -53,12 +53,12 @@ internal sealed partial class ListControl<T> : IListTransfer
         return true;
     }
 
-    bool IListTransfer.TryBridgeText(MemberBinding member, out string value)
+    bool IListTransfer.TryBridgeText(MemberBinding member, int maxBytes, out string value)
     {
         try
         {
             var list = member.Get<List<T>>();
-            value = list is null ? "" : JsonSerializer.Serialize(list, ValueJson.Info<List<T>>(Projection.Value.For(ListTransfer.Bridge)));
+            value = list is null ? "" : BoundedJson.Write(list, ValueJson.Info<List<T>>(Projection.Value.For(ListTransfer.Bridge)), maxBytes);
             return true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)

@@ -27,9 +27,9 @@ public abstract class ControlAttribute(int line, string? file = null) : Attribut
     public string? EnableIf { get; set; }
 
     /// <summary>
-    /// Moves the row under another row's options cog (⚙ beside that row's
+    /// Moves the row under another row's gear (⚙ beside that row's
     /// label): <c>OptionsOf = nameof(Esp)</c>. The options show, indented
-    /// under it, while the cog is open.
+    /// under it, while the gear is open.
     /// </summary>
     public string? OptionsOf { get; set; }
 

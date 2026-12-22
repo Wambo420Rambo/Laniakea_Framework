@@ -25,7 +25,7 @@ internal static class BridgeText
         Vector2 v => Join(v.X, v.Y),
         Vector3 v => Join(v.X, v.Y, v.Z),
         Vector4 v => Join(v.X, v.Y, v.Z, v.W),
-        IEnumerable => JsonSerializer.Serialize(value, ValueJson.Bridge.GetTypeInfo(value.GetType())),
+        IEnumerable => BoundedJson.Write(value, ValueJson.Bridge.GetTypeInfo(value.GetType()), LineFramer.MaxLineBytes),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? "",
     };

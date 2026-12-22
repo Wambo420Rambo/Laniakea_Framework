@@ -53,6 +53,81 @@ public sealed class RenderTests : IDisposable
         ImGui.Render();
     }
 
+    [Theory]
+    [InlineData(1f, 1)]
+    [InlineData(1.25f, 1)]
+    [InlineData(1.3333334f, 1)]
+    [InlineData(1.5f, 2)]
+    public unsafe void Text_runs_move_by_whole_screen_pixels(float scale, int pixels)
+    {
+        ImGui.GetIO().DisplaySize = new Vector2(2560, 1440);
+        ImGui.NewFrame();
+        var list = ImGui.GetForegroundDrawList();
+        var painter = new Painter(list);
+        var height = Painter.Measure(TextStyle.Caption, "Hi").Y;
+        var start = list.VtxBuffer.Size;
+        int middle;
+        UiScale.Begin(new Vector2(100, 100), scale);
+        try
+        {
+            UiScale.Track(list);
+            painter.Text(TextStyle.Caption, new Rect(100, 100, 80, height), "Hi", Vector4.One);
+            middle = list.VtxBuffer.Size;
+            painter.Text(TextStyle.Caption, new Rect(101, 101, 80, height), "Hi", Vector4.One);
+        }
+        finally { UiScale.End(); }
+        ImGui.Render();
+
+        Assert.True(middle > start);
+        Assert.Equal(middle - start, list.VtxBuffer.Size - middle);
+        var vertices = (ImDrawVert*)list.VtxBuffer.Data;
+        for (var i = 0; i < middle - start; i++)
+        {
+            var a = vertices[start + i];
+            var b = vertices[middle + i];
+            Assert.Equal(a.uv, b.uv);
+            Assert.Equal((float)pixels, b.pos.X - a.pos.X, 3);
+            Assert.Equal((float)pixels, b.pos.Y - a.pos.Y, 3);
+        }
+    }
+
+    // Below 100 % a one-unit line is less than a pixel: rounding must not make it vanish.
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(0.6666667f)]
+    [InlineData(0.9f)]
+    [InlineData(1.25f)]
+    public unsafe void A_thin_square_fill_never_disappears_when_scaled(float scale)
+    {
+        ImGui.NewFrame();
+        var list = ImGui.GetForegroundDrawList();
+        var painter = new Painter(list);
+        var start = list.VtxBuffer.Size;
+        const int Steps = 40;
+        UiScale.Begin(new Vector2(100, 100), scale);
+        try
+        {
+            UiScale.Track(list);
+            for (var i = 0; i < Steps; i++)
+            {
+                painter.Fill(new Rect(110 + i * 0.35f, 110, 1, 40), Vector4.One);
+                painter.Fill(new Rect(110, 110 + i * 0.35f, 40, 1), Vector4.One);
+            }
+        }
+        finally { UiScale.End(); }
+        ImGui.Render();
+
+        Assert.Equal(start + Steps * 2 * 4, list.VtxBuffer.Size);
+        var vertices = (ImDrawVert*)list.VtxBuffer.Data;
+        for (var i = start; i < list.VtxBuffer.Size; i += 4)
+        {
+            var size = vertices[i + 2].pos - vertices[i].pos; // opposite corners
+            Assert.InRange(MathF.Min(size.X, size.Y), 0.99f, 2.01f);
+            Assert.Equal(MathF.Round(vertices[i].pos.X), vertices[i].pos.X, 2);
+            Assert.Equal(MathF.Round(vertices[i].pos.Y), vertices[i].pos.Y, 2);
+        }
+    }
+
     [Fact]
     public void The_scale_snaps_in_once_the_mouse_is_let_go()
     {

@@ -5,7 +5,7 @@ namespace Laniakea.Bridge;
 
 /// <summary>
 /// Spots a likely typo in a setting, value or button name: the closest known
-/// name, for messages like "did you mean "Immortal"?". Shared by both sides.
+/// name, for messages like "did you mean "Immortality"?". Shared by both sides.
 /// </summary>
 internal static class Names
 {

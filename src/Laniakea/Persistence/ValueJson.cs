@@ -135,7 +135,7 @@ internal static class ValueJson
         public JsonTypeInfo? GetTypeInfo(Type type, JsonSerializerOptions options) => throw Fallback.Missing(
             $"Laniakea can't save a {TypeNames.Friendly(type)} without reflection",
             "Saved values can be numbers, bool, string, enums, date and time types, vectors, nullables of those, classes and records " +
-            "(no System.Text.Json attributes other than [JsonIgnore] and [JsonPropertyName]), and lists, arrays, sets and dictionaries of those, " +
+            "(no System.Text.Json attributes other than [JsonIgnore] and [JsonPropertyName]), and lists, arrays, queues, sets and dictionaries of those, " +
             "used by a member of a settings class or by menu.Saved. Or give the control its own ToJson and FromJson.");
     }
 }

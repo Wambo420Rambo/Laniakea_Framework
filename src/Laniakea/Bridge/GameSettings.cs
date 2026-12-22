@@ -2,6 +2,7 @@ using Laniakea.Bridge;
 using Laniakea.Builtin;
 using Laniakea.Lists;
 using Laniakea.Model;
+using Laniakea.Persistence;
 
 namespace Laniakea;
 
@@ -60,16 +61,33 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
     {
         name = "";
         value = null;
-        if (!_shared.ByRow.TryGetValue(row, out var wireName) || row.Member is not { TargetOrNull: not null } binding)
+        if (!_shared.ByRow.TryGetValue(row, out var wireName) || row.Member is not { } binding)
             return false;
         name = wireName;
-        if (row.Control is IListTransfer list && list.Protects(ListTransfer.Bridge))
+        // Use the declared collection metadata even when the runtime object
+        // is an array or List<T> with no separate Native AOT registration.
+        try
         {
-            if (!list.TryBridgeText(binding, out var text)) return false;
-            value = text;
+            if (binding.TargetOrNull is null)
+            {
+                name = ""; // a missing card is not a serialization failure
+                return false;
+            }
+            if (row.Control is IListTransfer list && (list.Protects(ListTransfer.Bridge) ||
+                binding.Type != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(binding.Type)))
+            {
+                if (!list.TryBridgeText(binding, LineFramer.MaxLineBytes, out var text)) return false;
+                value = text;
+            }
+            else value = binding.Get();
+            return true;
         }
-        else value = binding.Get();
-        return true;
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // A broken setting is skipped, not allowed to abort the handshake.
+            // Its getter or converter's exception may contain a private value.
+            return false;
+        }
     }
 
     // A resync's cursor is a stable shared-row index, even if a nested owner
@@ -79,8 +97,8 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
         for (var index = first; index < _shared.Entries.Length; index++)
         {
             var entry = _shared.Entries[index];
-            yield return TryWireValue(entry.Row, out _, out var value)
-                ? new(entry.Name, value) : new(entry.Name, null, Available: false);
+            yield return TryWireValue(entry.Row, out var name, out var value)
+                ? new(entry.Name, value) : new(entry.Name, null, Available: false, Failed: name.Length != 0);
         }
     }
 
@@ -97,9 +115,42 @@ internal sealed class GameSettings(MenuSetup setup, Action changed)
             return ListProjection.LocalOnly;
         if (!BridgeText.TryParse(binding.Type, text, out var value))
             return $"\"{LineFramer.Preview(text)}\" isn't {TypeNames.WithArticle(TypeNames.Friendly(binding.Type))}";
+        if (SaveProblem(binding.Type, value) is { } problem)
+            return problem;
         binding.Set(value);
         row.Control.Sanitize(binding);
         if (setup.Changes.CheckAndSettle(ChangeReason.Game, [row]).Count != 0) changed();
         return null;
+    }
+
+    // JSON has no NaN or infinity: one such number in a setting would stop every
+    // later save. The settings file's own writer finds one at any depth of a value.
+    private static string? SaveProblem(Type type, object? value)
+    {
+        const string nonFinite = "it has a number that is NaN or infinite, which can't be saved";
+        switch (value)
+        {
+            case null or string or bool or Enum or char or sbyte or byte or short or ushort or int or uint or long or ulong or decimal or DateTime: return null;
+            case float number: return float.IsFinite(number) ? null : nonFinite;
+            case double number: return double.IsFinite(number) ? null : nonFinite;
+        }
+
+        try
+        {
+            BoundedJson.Validate(value, ValueJson.Options.GetTypeInfo(type), LineFramer.MaxLineBytes);
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return nonFinite; // what Utf8JsonWriter throws for such a number
+        }
+        catch (InvalidDataException)
+        {
+            return "its saved JSON exceeds the bridge's line limit";
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return "it can't be serialized safely for saving";
+        }
     }
 }

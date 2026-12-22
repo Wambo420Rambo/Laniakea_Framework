@@ -11,6 +11,7 @@ internal sealed partial class MenuPages
 {
     private readonly ConfigSharing _sharing;
     private ConfigSharing.Import? _pendingImport;
+    private JsonNode?[] _previewValues = [];
     private string[] _importSummary = [];
 
     /// <summary>The Theme page's saved rows (set once the menu is built), for theme codes.</summary>
@@ -24,8 +25,7 @@ internal sealed partial class MenuPages
 
     internal void ReadConfigCode(string code)
     {
-        _pendingImport = null;
-        _importSummary = [];
+        CancelImport();
         if (_sharing.Read(code, out var settings) is { } problem)
         {
             Host.Notifications.Show(problem, NoticeKind.Error);
@@ -47,6 +47,7 @@ internal sealed partial class MenuPages
         }
 
         _importSummary = changes.Select(edit => edit.Describe(Host.LaniakeaContext.Current)).ToArray();
+        _previewValues = changes.Select(edit => edit.Current()).ToArray();
         _pendingImport = import with { Edits = changes };
         if (blocked)
             Host.Notifications.Show(ListProjection.LocalOnly, NoticeKind.Info);
@@ -57,7 +58,13 @@ internal sealed partial class MenuPages
     private void ApplyConfigCode()
     {
         if (_pendingImport is not { } settings) return;
-        _pendingImport = null;
+        var baseline = _previewValues;
+        CancelImport();
+        if (settings.Edits.Where((edit, i) => !edit.StillCurrent(baseline[i])).Any())
+        {
+            Host.Notifications.Show("Settings changed. Paste the code again to review the new preview.", NoticeKind.Info);
+            return;
+        }
         if (_sharing.Apply(settings) == 0)
         {
             Host.Notifications.Show("No settings changed.", NoticeKind.Info);

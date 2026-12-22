@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Laniakea.Builtin;
 using Laniakea.Host;
 using Laniakea.Model;
@@ -13,7 +12,7 @@ public sealed partial class LaniakeaApp<TSettings>
     /// Calls <paramref name="handler"/> with the new value each time that one
     /// setting changes, whatever changed it. Runs on the menu's thread, like
     /// <see cref="Changed"/>. Dispose the result to stop.
-    /// <code>menu.Watch(s =&gt; s.GodMode, on =&gt; LaniakeaMenu.Notify(on ? "God mode" : "Mortal"));</code>
+    /// <code>menu.Watch(s =&gt; s.Immortality, on =&gt; LaniakeaMenu.Notify(on ? "Immortality" : "Mortal"));</code>
     /// </summary>
     /// <exception cref="ArgumentException">Not a saved row in the menu, or its value cannot be passed to the handler without conversion.</exception>
     public IDisposable Watch<TValue>(System.Linq.Expressions.Expression<Func<TSettings, TValue>> setting, Action<TValue> handler)
@@ -73,7 +72,8 @@ public sealed partial class LaniakeaApp<TSettings>
     /// but only that setting is checked for the change, so it stays cheap when
     /// called every frame from a game loop on a big menu. While a change waits for the
     /// menu thread, a newer one to the same setting replaces it (the newest value wins,
-    /// and <see cref="Changed"/> fires once for it).
+    /// and <see cref="Changed"/> fires once for it), unless a whole-settings
+    /// <see cref="Set(Action{TSettings})"/> was queued in between.
     /// <code>menu.Set(s =&gt; s.Fov, 60);
     /// menu.Set(s =&gt; s.Aim.Smooth, true); // a nested settings card</code>
     /// Each call builds the expression and a closure; in a loop that runs every frame,
@@ -126,26 +126,28 @@ public sealed partial class LaniakeaApp<TSettings>
     }
 
     // Runs a change between frames while the menu runs (else at once), then saves it.
-    private void OnMenuThread(Action change)
+    private void ApplyChange(Action change)
     {
-        void Apply()
-        {
-            var before = Setup.Changes.Version;
-            change();
-            if (_life.IsClosed) return;
-            if (Setup.Changes.Version != before) _file.MarkChanged(Environment.TickCount64);
-            else _file.EnsureInitialSave(Environment.TickCount64);
-        }
+        var before = Setup.Changes.Version;
+        change();
+        if (_life.IsClosed) return;
+        if (Setup.Changes.Version != before) _file.MarkChanged(Environment.TickCount64);
+        else _file.EnsureInitialSave(Environment.TickCount64);
+    }
 
+    private void OnMenuThread(Action change) => OnMenuThread(change, null);
+
+    private void OnMenuThread(Action change, object? latestKey)
+    {
         // Queued only while Finish will still drain the queue. Otherwise (not
         // started, or closing) it is applied right here, on this thread, never
         // at the same time as Finish's own drain and save (AppLifecycle.LateGate).
-        if (_life.TryQueue(Apply)) return;
+        if (TryQueueChange(change, latestKey)) return;
         lock (_life.LateGate)
         {
             // Begin may have claimed the menu while this caller waited.
-            if (_life.TryQueue(Apply)) return;
-            Apply();
+            if (TryQueueChange(change, latestKey)) return;
+            ApplyChange(change);
             // Accepted work may still save during OnClose. After definitive
             // close it is local only: a new app can now own the same file.
             if (_life.Drained && !_life.IsClosed && _startupBaselineLoaded) _file.Flush();
@@ -172,5 +174,6 @@ public sealed partial class LaniakeaApp<TSettings>
     /// the file when the menu starts; until then <see cref="Saved{T}.Value"/> is the default.
     /// </summary>
     /// <exception cref="InvalidOperationException">The key is already used for a value of another type.</exception>
+    /// <exception cref="NotSupportedException">Reflection is disabled and the saved type has no JSON metadata.</exception>
     public Saved<T> Saved<T>(string key, T defaultValue) => _file.Values.Get(key, defaultValue);
 }

@@ -31,6 +31,18 @@ internal static class ThemeEditor
         panel.BringToFront();
     }
 
+    internal static void SaveNew(string path, string json)
+    {
+        var text = Persistence.FileLimits.CheckedText(json, Persistence.FileLimits.ThemeBytes, "theme");
+        Persistence.BackgroundWriter.WriteFile(path, text, overwrite: false);
+    }
+
+    internal static bool ReloadSaved(ThemeRegistry themes, string name)
+    {
+        themes.Reload();
+        return themes.Get(name) is not null;
+    }
+
     private static void Draw(Ui ui, MenuPages pages)
     {
         var theme = Start(pages);
@@ -46,8 +58,12 @@ internal static class ThemeEditor
             try
             {
                 Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, name + ".json"), ThemeJson.Write(theme, pages.Picked, name, pages.Preset));
-                pages.Themes.Reload();
+                SaveNew(Path.Combine(folder, name + ".json"), ThemeJson.Write(theme, pages.Picked, name, pages.Preset));
+                if (!ReloadSaved(pages.Themes, name))
+                {
+                    Host.Notifications.Show($"Saved {name} to disk. The theme is not available yet. Your edits are still open.", NoticeKind.Info);
+                    return;
+                }
                 pages.Preset = name;
                 pages.EditedTheme = null;
                 ui.MarkChanged();

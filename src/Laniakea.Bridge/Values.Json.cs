@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
-using System.Text;
 
 namespace Laniakea.Bridge
 {
@@ -13,12 +12,13 @@ namespace Laniakea.Bridge
         {
             public static string Write(IEnumerable items)
             {
-                var text = new StringBuilder();
+                var text = new BoundedText();
                 Write(text, items, depth: 0, new HashSet<object>(SameObject.Instance));
                 return text.ToString();
             }
 
             // The objects being written right now: one met again is a cycle, written as null.
+            // It also holds the struct types being written (WriteObject).
             private sealed class SameObject : IEqualityComparer<object>
             {
                 public static readonly SameObject Instance = new();
@@ -26,7 +26,7 @@ namespace Laniakea.Bridge
                 public int GetHashCode(object value) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
             }
 
-            private static void Write(StringBuilder text, object? value, int depth, HashSet<object> open)
+            private static void Write(BoundedText text, object? value, int depth, HashSet<object> open)
             {
                 // A list, map or object nested deeper than the reader accepts (MaxDepth on both
                 // sides, System.Text.Json's default on the menu), or one that contains itself, is null.
@@ -49,7 +49,7 @@ namespace Laniakea.Bridge
             private static bool IsScalar(object value) =>
                 value is bool or Enum or char or DateTime or float or double or sbyte or byte or short or ushort or int or uint or long or ulong or decimal;
 
-            private static void WriteValue(StringBuilder text, object? value, int depth, HashSet<object> open)
+            private static void WriteValue(BoundedText text, object? value, int depth, HashSet<object> open)
             {
                 switch (value)
                 {
@@ -92,12 +92,16 @@ namespace Laniakea.Bridge
             }
 
             // A dictionary as a JSON object, keys as text, the way System.Text.Json writes it.
-            private static void WriteMap(StringBuilder text, IDictionary map, int depth, HashSet<object> open)
+            private static void WriteMap(BoundedText text, IDictionary map, int depth, HashSet<object> open)
             {
                 text.Append('{');
                 var first = true;
                 foreach (DictionaryEntry entry in map)
                 {
+                    // JSON object keys must be scalar text. Formatting an enumerable key
+                    // would start another writer, bypassing this traversal's limits.
+                    if (entry.Key is IEnumerable and not string)
+                        throw new System.IO.InvalidDataException("A collection cannot be used as a bridge JSON dictionary key.");
                     if (!first) text.Append(',');
                     first = false;
                     Quote(text, Format(entry.Key));
@@ -108,7 +112,32 @@ namespace Laniakea.Bridge
                 text.Append('}');
             }
 
-            private static void WriteObject(StringBuilder text, object value, int depth, HashSet<object> open)
+            private static void WriteObject(BoundedText text, object value, int depth, HashSet<object> open)
+            {
+                // A struct's computed property can return a new struct of the same kind (Unity's
+                // Color.linear, Vector3.normalized): each copy has it again, and with two such
+                // properties every level doubles. Its type stays open while it is written, and a
+                // property that would write an open struct type again is left out. Fields can't
+                // nest a struct in itself, so they are written as before.
+                var type = value.GetType();
+                var marked = type.IsValueType && open.Add(type);
+                try
+                {
+                    WriteMembers(text, value, depth, open);
+                }
+                finally
+                {
+                    if (marked) open.Remove(type);
+                }
+            }
+
+            private static bool ReopensStruct(Type type, HashSet<object> open)
+            {
+                type = Nullable.GetUnderlyingType(type) ?? type;
+                return type.IsValueType && open.Contains(type);
+            }
+
+            private static void WriteMembers(BoundedText text, object value, int depth, HashSet<object> open)
             {
                 text.Append('{');
                 var first = true;
@@ -133,7 +162,7 @@ namespace Laniakea.Bridge
                 {
                     if (!property.CanRead || property.GetIndexParameters().Length > 0) continue;
                     var rule = Rule(property.GetCustomAttributes(false));
-                    if (rule == Ignore.Always) continue;
+                    if (rule == Ignore.Always || ReopensStruct(property.PropertyType, open)) continue;
                     if (value.GetType().GetField(property.Name, Flags) is not null) continue; // a field already wrote it
                     var member = property.GetValue(value, null);
                     if (Skips(rule, member, property.PropertyType)) continue;
@@ -149,27 +178,6 @@ namespace Laniakea.Bridge
                 text.Append('}');
             }
 
-            private static void Quote(StringBuilder text, string value)
-            {
-                text.Append('"');
-                foreach (var c in value)
-                {
-                    switch (c)
-                    {
-                        case '"': text.Append("\\\""); break;
-                        case '\\': text.Append("\\\\"); break;
-                        case '\n': text.Append("\\n"); break;
-                        case '\r': text.Append("\\r"); break;
-                        case '\t': text.Append("\\t"); break;
-                        default:
-                            if (c < ' ') text.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                            else text.Append(c);
-                            break;
-                    }
-                }
-
-                text.Append('"');
-            }
         }
     }
 }

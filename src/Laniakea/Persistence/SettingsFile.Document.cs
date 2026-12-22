@@ -10,7 +10,11 @@ internal sealed partial class SettingsFile
         var document = new JsonObject { ["version"] = Version };
         foreach (var store in Stores)
             if (store == Model.Rows.UserStore || Rows(store).Any(row => row.Saved))
-                document[store] = SettingsJson.Write(Rows(store));
+            {
+                var section = SettingsJson.Write(Rows(store), leftOut: ReportLeftOut);
+                RestoreUnreadable(store, section);
+                document[store] = section;
+            }
         // Values read from the file whose Saved<T> isn't made yet count too (SavedValues.Write keeps them).
         if (Values.Write() is { Count: > 0 } values) document["values"] = values;
         var window = new JsonObject();
@@ -43,6 +47,7 @@ internal sealed partial class SettingsFile
             row.Control.Load(row.Member!, row.Control.Save(row.Member!.For(defaults)));
         foreach (var row in UserRows.Where(row => row.Hotkey is not null))
             row.Hotkey!.Key = row.Hotkey.Default;
+        _unreadable.RemoveAll(item => item.Row.Store == Model.Rows.UserStore);
         changes?.CheckAndSettle(ChangeReason.Reset);
         MarkChanged(now);
     }

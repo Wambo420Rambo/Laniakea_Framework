@@ -37,6 +37,8 @@ internal static class UiScale
     /// <summary>The real mouse movement this frame, in screen pixels.</summary>
     public static Vector2 RealMouseDelta => Active ? S.RealDelta : ImGui.GetIO().MouseDelta;
 
+    internal static Vector2 RealMouse => Active ? S.RealMouse : ImGui.GetIO().MousePos;
+
     /// <param name="origin">The window's top-left corner, which stays put.</param>
     /// <param name="scale">The scale to draw at.</param>
     /// <param name="mouseScale">
@@ -120,12 +122,22 @@ internal static class UiScale
         return new Rect(min.X, min.Y, max.X - min.X, max.Y - min.Y);
     }
 
+    internal static Vector2 Rounded(Vector2 point) => new(MathF.Round(point.X), MathF.Round(point.Y));
+
+    // Move only the geometry emitted by this call, after ImGui has finished
+    // growing its buffer. Text, caret and selection stay together.
+    internal static unsafe void Translate(ImDrawListPtr list, int first, Vector2 offset)
+    {
+        if (offset == Vector2.Zero) return;
+        var buffer = list.VtxBuffer;
+        var vertices = (ImDrawVert*)buffer.Data;
+        for (var i = first; i < buffer.Size; i++) vertices[i].pos += offset;
+    }
+
     /// <summary>A text position that lands on a whole screen pixel once scaled.</summary>
     public static Vector2 Snap(Vector2 layout)
     {
-        if (!Active) return new Vector2(MathF.Round(layout.X), MathF.Round(layout.Y));
-        var screen = ToScreen(layout);
-        return ToLayout(new Vector2(MathF.Round(screen.X), MathF.Round(screen.Y)));
+        return Active ? ToLayout(Rounded(ToScreen(layout))) : Rounded(layout);
     }
 
     private static bool IsValid(Vector2 mouse) => mouse.X > -1e30f && mouse.Y > -1e30f;

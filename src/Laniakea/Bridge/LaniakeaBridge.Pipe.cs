@@ -29,6 +29,7 @@ public sealed partial class LaniakeaBridge
     private void FinishConnect(BridgeServer.Session session, int processId)
     {
         if (!_server.IsCurrent(session)) return;
+        _partialPending = _incomplete = false;
         _session = session;
         Volatile.Write(ref _lastRejectedProtocol, -1);
         lock (_warningGate)
@@ -43,14 +44,14 @@ public sealed partial class LaniakeaBridge
         Interlocked.Exchange(ref _lostPresses, 0);
         _failures.Clear();
         Interlocked.Exchange(ref _connectedAt, Environment.TickCount64);
-        // Hello, then every setting, then ready: the game's features turn on with a complete set.
+        // Send available settings and any partial-sync warning before ready.
         Send(Wire.Line(Wire.Hello, session.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         var count = 0;
         foreach (var setting in _hooks.SettingsFrom(0))
         {
+            if (setting.Failed) SettingSkipped(setting.Name);
             if (!setting.Available) continue;
-            SendSetting(setting.Name, setting.Value);
-            count++;
+            if (SendSetting(setting.Name, setting.Value) == BridgeServer.SendResult.Queued) count++;
         }
 
         if (!_server.IsCurrent(session)) return;
@@ -122,6 +123,9 @@ public sealed partial class LaniakeaBridge
             case Wire.Put:
                 Put(session, fields.At(1), fields.At(2));
                 break;
+            case Wire.Partial:
+                if (ReferenceEquals(_session, session)) _incomplete = true;
+                break;
             case Wire.Beat:
                 break;
             default:
@@ -175,10 +179,19 @@ public sealed partial class LaniakeaBridge
     private BridgeServer.SendResult SendSetting(string name, object? value)
     {
         if (_session is not { } session) return BridgeServer.SendResult.Unavailable;
-        var line = Wire.Line(Wire.Set, name, Text(value));
-        var result = Send(session, line, out var bytes);
+        string line;
+        bool fits;
+        int bytes;
+        try { fits = Wire.TryBoundedLine(Wire.Set, name, Text(value), out line, out bytes); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            SettingSkipped(name);
+            return BridgeServer.SendResult.Skipped;
+        }
+        var result = fits ? Send(session, line, out bytes) : BridgeServer.SendResult.TooLong;
+        if (result == BridgeServer.SendResult.TooLong) MarkIncomplete();
         if (result == BridgeServer.SendResult.TooLong && WarnOnce("too-long:" + name))
-            _hooks.Log.Warn($"Bridge \"{Name}\": the setting \"{name}\" is {bytes / 1024} KB as text, more than the bridge's " +
+            _hooks.Log.Warn($"Bridge \"{Name}\": the setting \"{name}\" is at least {bytes / 1024} KB as text, more than the bridge's " +
                 $"{LineFramer.MaxLineBytes / 1024} KB line limit, so the game doesn't get it (it keeps the last value it had, or its fallback).");
         return result;
     }

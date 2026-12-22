@@ -48,7 +48,9 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         setup.Context.Faults.Errors = _errors;
         Setup = setup;
         _theme = options.Theme;
-        _file = new SettingsFile(setup.Model, options.SettingsPath(), setup.CreateDefaults, setup.Changes)
+        _file = new SettingsFile(setup.Model, options.SettingsPath(), setup.CreateDefaults, setup.Changes,
+            AppContext.TryGetSwitch("Laniakea.KeepSettingsBackup", out var backup) && backup
+                ? new BackgroundWriter { KeepPrevious = true } : null)
         {
             Version = options.SettingsVersion,
             Migrate = options.OnMigrate,
@@ -57,6 +59,8 @@ public sealed partial class LaniakeaApp<TSettings> : IDisposable where TSettings
         Config = new ConfigCodes(setup.Sharing, OnMenuThread);
         Pages = new PageList(setup.Model, OnMenuThreadState);
         Log = new LaniakeaLog(options.LogSize, options.LogPath());
+        _file.Values.Unreadable = Log.RecordUnreadableValue;
+        _file.LeftOut = Log.RecordLeftOutValue;
         // Errors in your handlers, OnDraw, panels and controls are reported, logged and survived (Host/Faults.cs).
         setup.Changes.Fault = (where, error) => Faults.Report(setup.Context.Faults, where, error);
         setup.Context.Faults.Logged = (where, error) => Log.Error(where + " failed", error);

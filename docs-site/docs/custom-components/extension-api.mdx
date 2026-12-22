@@ -287,8 +287,17 @@ Every method is called on your render thread.
 
 ```csharp
 var frame = menu.Attach(myBackend);   // on your render thread, before the first frame
-// every frame, between ImGui.NewFrame() and ImGui.Render():
-frame.Draw();
+// Every frame after ImGui.NewFrame(). On failure discard the draw data.
+try
+{
+    frame.Draw();
+    ImGui.Render();
+    renderer.Render(ImGui.GetDrawData());
+}
+finally
+{
+    frame.CompleteFrame();
+}
 ```
 
 | `ILaniakeaBackend` member | You do |
@@ -297,11 +306,12 @@ frame.Draw();
 | `DestroyTexture(texture)` | Free a texture from `CreateTexture`. Called a frame after its last use. |
 | `RebuildFonts(addFonts)` | Before the next frame: clear `ImGui.GetIO().Fonts`, call `addFonts` (it adds Laniakea UI's fonts), then build and upload the atlas. Return false if an earlier request is still waiting; Laniakea UI asks again later. |
 | `DpiScale` | Optional (default `1`). Windows' scaling of the monitor the menu is on: `1.5` at 150 %, for example `GetDpiForWindow(hwnd) / 96f`. Read every frame. See [Screen scale](../features/options.mdx#screen-scale). |
-| `Close()` | End your overlay: the user pressed Unload or the panic key, or your code called `Stop`. |
+| `Close()` | End your overlay: the user pressed Exit app or the panic key, or your code called `Stop`. |
 
 | `LaniakeaFrame` member | Meaning |
 |---|---|
 | `Draw()` | Draws one frame of Laniakea UI (your `OnDraw`, the menu, notifications) into the current ImGui frame. |
+| `CompleteFrame()` | Call on the render thread after submitting or discarding the draw data. This lets pending texture releases and shutdown finish. |
 | `IsRunning` | False once the menu has closed; `Draw` then does nothing. |
 
 Input comes from ImGui's IO as your backend fills it; keys are also read from

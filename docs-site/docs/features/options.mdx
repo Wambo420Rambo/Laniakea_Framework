@@ -34,6 +34,7 @@ var options = new LaniakeaOptions
 | `Title` | `string` | `"Overlay"` | Name at the top of the sidebar, in the window title and in the watermark. |
 | `MenuKey` | `Key` | `Insert` | Shows and hides the menu. Can't be `None`: it is the only way back to a hidden menu. |
 | `PanicKey` | `Key` | `None` | Closes the whole app at once. `None`: no panic key; `End` is a good one. Can't be `Delete` or `Backspace`. |
+| `KeyboardNavigation` | `bool` | `false` | `true`: arrow keys and Tab move through the menu. Off, so that game input doesn't. Text entry, search, gamepad and shortcuts work either way. `menu.KeyboardNavigation` changes it while the menu runs. |
 | `StartHidden` | `bool` | `false` | Start with the menu closed; the overlay (`OnDraw`, HUD panels) runs. |
 | `BindsWhileMenuOpen` | `bool` | `true` | `false`: no `Bind` is active while the menu is showing. |
 | `ExcludeFromCapture` | `bool` | `false` | Leaves the overlay out of screenshots, recordings and screen sharing. Windows 10 2004 or later. |
@@ -56,7 +57,7 @@ MenuParts = MenuParts.All & ~(MenuParts.UnloadButton | MenuParts.Notices),
 
 | `MenuParts` flag | What it is | Without it |
 |---|---|---|
-| `UnloadButton` | **Exit app** (called **Unload** in 1.5.0) at the bottom of the sidebar. A second click confirms. | The app closes through the panic key, `Stop`, your own button or `CloseWhenTargetExits`. |
+| `UnloadButton` | **Exit app** at the bottom of the sidebar. A second click after 300 ms, within three seconds, confirms. | The app closes through the panic key, `Stop`, your own button or `CloseWhenTargetExits`. |
 | `CloseButton` | The X in the top bar; hides the menu. | Only the menu key (or `menu.Visible = false`) hides it. |
 | `Search` | The search field in the sidebar and Ctrl+K. | The page list starts right under the title. |
 | `Undo` | Ctrl+Z undoes the last change. | Ctrl+Z does nothing. |
@@ -69,7 +70,6 @@ To draw the sidebar or the whole frame yourself, set one of these. See
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `DrawSidebar` | `Action<MenuShell>?` | `null` | Draws your own sidebar. The top bar and the pages stay. |
-| `KeyboardNavigation` | `bool` | `false` | Opt into general keyboard navigation. Does not disable text entry, search, gamepad or configured shortcuts. |
 | `DrawLayout` | `Action<MenuShell>?` | `null` | Draws the whole frame: you place the navigation, the top bar and the page. |
 
 ## Overlay extras
@@ -144,7 +144,7 @@ Without a configured target, the overlay covers the main screen. A connected
 Bridge can then follow the game's window automatically. An explicit process
 name, process ID or window handle takes precedence.
 
-**Since 1.5.0:** When tracking a process by name, ID or Bridge, the overlay can
+When tracking a process by name, ID or Bridge, the overlay can
 switch from a hidden window to a matching visible window of the same process.
 A minimised window waits for restore. An explicit `TargetWindow` stays tied
 to its handle.
@@ -157,13 +157,14 @@ overlay notices exclusive fullscreen (Windows' own `SHQueryUserNotificationState
 asked once a second; with a `Target`, only while the game is in front): it
 shows a notification, writes a warning to the log and raises
 `menu.ExclusiveFullscreen` (`true` when it starts, `false` when it ends), so
-you can tell the user your own way, through the bridge for example.
+you can tell the user your own way. For example, let the plugin show it in the
+game:
 
 ```csharp
-menu.ExclusiveFullscreen += on =>
-{
-    if (on) menu.Bridge?.Note("Switch the game to borderless to see the menu.");
-};
+// In Settings: [Saved] public bool OverlayHidden;
+menu.ExclusiveFullscreen += on => menu.Set(s => s.OverlayHidden = on);
+
+// In the plugin: link.Get("OverlayHidden", false)
 ```
 :::
 
@@ -184,7 +185,7 @@ var options = new LaniakeaOptions
   memory starts again), so a dictionary lookup is enough.
 - Keep translations short. A page with one column uses
   the available width. Long labels can be shortened visually. Hover for the
-  full label, or find it with Ctrl+K. The options cog keeps its own space.
+  full label, or find it with Ctrl+K. The gear keeps its own space.
 - An exception falls back to the original text. Laniakea UI logs the
   first exception per translator.
 - Not translated: text you draw on the game (`draw.Text`, `Painter.TextAt`), text in a
@@ -194,8 +195,6 @@ var options = new LaniakeaOptions
   European languages need nothing.
 
 ### Switching the language while the menu runs
-
-**Requires 1.4.0 or later.**
 
 Set `menu.Translate` from any thread. The menu draws the new language from the
 next frame, without a restart, and forgets the old translations:
@@ -311,6 +310,8 @@ the monitor's scaling through
 | `ThemesFolder` is set but empty (`""`) | `LaniakeaOptions.ThemesFolder can't be empty` |
 | `LogFile` is set but empty (`""`) | `LaniakeaOptions.LogFile can't be empty` |
 | `NotificationSeconds` outside 0.5–60, `UiScale` outside 50–200 | `LaniakeaOptions.NotificationSeconds must be between …`, `LaniakeaOptions.UiScale must be between …` |
+| `MaxFrameRate` is neither 0 nor 15–1000 | `LaniakeaOptions.MaxFrameRate must be 0 (no cap) or between …` |
+| `Identity` is `null` | `LaniakeaOptions.Identity can't be null` |
 | `MenuParts`, `ThemePageParts` or `NotificationCorner` with an unknown value | `LaniakeaOptions.MenuParts has an unknown value` (and so on) |
 
 A `null` `Theme` throws `ArgumentNullException`. Errors in the settings class

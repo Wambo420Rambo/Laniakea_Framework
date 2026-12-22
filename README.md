@@ -4,6 +4,10 @@
 
 **Modding Overlay for Singleplayer Games.**
 
+> **Project status** · 1.7.0 is the last version. Laniakea UI is no longer
+> maintained: no new features, fixes or support are planned. The packages,
+> the documentation and the source stay available.
+
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
 [Samples](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/samples) ·

@@ -33,7 +33,8 @@ public abstract partial class Control<T>
         {
             // An explicit null (a missing key never gets here): a reference or Nullable<T>
             // value saved as null loads as null; a plain value type keeps its value.
-            if (!LoadsNull) return false;
+            // A null saved for a value that is null now (an empty [Text] string) matches it.
+            if (!LoadsNull) return member.Get<T>() is null;
             member.Set<T>(default!);
             Sanitize(member);
             return true;

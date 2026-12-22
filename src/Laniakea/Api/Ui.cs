@@ -11,8 +11,8 @@ namespace Laniakea;
 /// use, with the same theme, and small functions that draw widgets compose like components.
 /// <code>menu.Pages.Add("Playground", ui =>
 /// {
-///     ui.Toggle("God mode", ref godMode);
-///     if (ui.Button("Reset")) godMode = false;
+///     ui.Toggle("Immortality", ref immortality);
+///     if (ui.Button("Reset")) immortality = false;
 /// });</code>
 /// Widgets are told apart by their label; give two widgets with the same label an <c>id</c>.
 /// </summary>

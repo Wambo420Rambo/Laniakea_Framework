@@ -58,7 +58,9 @@ cached; an edit to one settings class re-emits only its file.
 ## 6. Keyed changes are coalesced, not bounded
 
 **Chosen:** one waiting change per setting for `Set(s => s.X, v)` and its
-relatives; no hard limit on the menu's work queue.
+relatives, within each run of keyed changes; no hard limit on the menu's work
+queue. An unkeyed `Set(s => ...)` separates runs so it cannot be jumped by a
+later keyed change.
 **Why:** a hard limit without coalescing would drop edits; coalescing removes
 the real cause of growth (a game loop setting a value every frame) and keeps
 every final value.

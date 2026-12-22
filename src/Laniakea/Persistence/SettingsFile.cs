@@ -77,8 +77,8 @@ internal sealed partial class SettingsFile(MenuModel model, string? path, Func<o
 
     private string? _problem;
     /// <summary>
-    /// Set when the file couldn't be read at start-up. It was kept under
-    /// <see cref="BrokenCopy"/> instead of being overwritten; shown in the footer.
+    /// Set when the file couldn't be read at start-up. The original stays in place
+    /// with writes disabled or is preserved under <see cref="BrokenCopy"/>.
     /// </summary>
     public string? LoadProblem { get; private set; }
 

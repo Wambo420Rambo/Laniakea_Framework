@@ -5,7 +5,7 @@ namespace MockMemory;
 
 /// <summary>
 /// One method per feature, the way a first cheat project is usually laid out:
-/// Esp(), Aimbot(), GodMode(), NoRecoil(), InfiniteAmmo(), SpeedHack().
+/// Esp(), Aimbot(), Immortality(), NoRecoil(), InfiniteAmmo(), SpeedHack().
 /// Each one is a mock: it reads and writes <see cref="MockProcess"/>'s fake memory and
 /// nothing else. The point is the wiring: menu setting -> feature method -> "memory" -> drawing.
 /// </summary>
@@ -50,7 +50,7 @@ public sealed class GameHook
         LastHealth = Memory.Read(Layout.LocalHealth, 0f);
         LastAmmo = Memory.Read(Layout.LocalAmmo, 0);
 
-        if (_settings.GodMode) GodMode();
+        if (_settings.Immortality) Immortality();
         if (_settings.InfiniteAmmo) InfiniteAmmo();
         NoRecoil(); // also writes the stock recoil back when it is off
         SpeedHack(); // also writes the normal speed back when it is off
@@ -118,8 +118,8 @@ public sealed class GameHook
         Memory.Write(Layout.ViewY, next.Y);
     }
 
-    /// <summary>Mock god mode: writes full health back every tick.</summary>
-    public void GodMode() => Memory.Write(Layout.LocalHealth, 100f);
+    /// <summary>Mock immortality: writes full health back every tick.</summary>
+    public void Immortality() => Memory.Write(Layout.LocalHealth, 100f);
 
     /// <summary>Mock infinite ammo: keeps the magazine full.</summary>
     public void InfiniteAmmo() => Memory.Write(Layout.LocalAmmo, 30);

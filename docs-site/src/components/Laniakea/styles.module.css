@@ -442,8 +442,12 @@
 .listItem { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; margin-bottom: 4px; border-radius: 5px;
   background: var(--v-surface2); border: 1px solid var(--v-line); font-size: 13px; }
 .listItem:hover { border-color: var(--v-line2); }
-.listItem .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.iconBtn { all: unset; cursor: pointer; color: var(--v-ink3); width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
+.listOpen { appearance: none; background: none; border: 0; margin: 0; padding: 0; font: inherit; text-align: inherit; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; line-height: 28px; box-sizing: border-box; color: var(--v-ink2); }
+.listOpen:hover, .listOpen:focus-visible { color: var(--v-ink); }
+.listOpen:focus-visible { outline: 1px solid var(--v-accent); outline-offset: -2px; }
+.listTitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* No "all: unset" here: the minifier moves align-items in front of it and the glyphs lose their centring. */
+.iconBtn { appearance: none; background: none; border: 0; margin: 0; padding: 0; font: inherit; text-align: inherit; cursor: pointer; color: var(--v-ink3); width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
 .iconBtn:hover { background: var(--v-hover); color: var(--v-ink); }
 .iconBtn:disabled { opacity: 0.3; cursor: default; }
 .iconGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

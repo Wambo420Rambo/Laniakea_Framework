@@ -6,7 +6,7 @@ namespace MockMemory;
 // The menu. Each toggle switches one GameHook method on or off (see Program.cs):
 //   Esp        -> GameHook.Esp(draw)        every overlay frame
 //   Aimbot     -> GameHook.Aimbot()         every hook tick
-//   GodMode    -> GameHook.GodMode()        ...
+//   Immortality -> GameHook.Immortality()        ...
 // Labels at the top read GameHook's numbers, so you see the mock calls happen.
 public sealed class Settings
 {
@@ -63,7 +63,7 @@ public sealed class Settings
 
     [Page("Player", Group = "Features", Icon = Icon.User)]
     [Section("Player", Icon = Icon.User)]
-    [Toggle(Label = "God mode", Hotkey = Key.F3)] public bool GodMode;
+    [Toggle(Label = "Immortality", Hotkey = Key.F3)] public bool Immortality;
     [Toggle(Label = "Speed hack")]             public bool  SpeedHack;
     [Slider(1, 4, Step = 0.25f, Format = "0.00x", Label = "Speed", ShowIf = nameof(SpeedHack))] public float Speed = 2;
 

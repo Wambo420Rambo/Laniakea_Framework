@@ -7,7 +7,7 @@ using System.Numerics;
 // This is a real two-process named pipe test, without opening a desktop window.
 internal static class PackagePair
 {
-    internal static int Run<T>(LaniakeaApp<T> menu, Func<bool> enabled) where T : class
+    internal static int Run<T>(LaniakeaApp<T> menu, Func<bool> enabled, bool checkCollections = false) where T : class
     {
         var context = ImGui.CreateContext();
         try
@@ -30,6 +30,7 @@ internal static class PackagePair
             };
             start.ArgumentList.Add(pipe);
             start.ArgumentList.Add(initial.ToString());
+            if (checkCollections) start.ArgumentList.Add("--collections");
             using var child = Process.Start(start) ?? throw new InvalidOperationException("Could not start the packaged game process.");
             try
             {

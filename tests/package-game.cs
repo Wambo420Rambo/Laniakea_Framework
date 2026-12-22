@@ -2,7 +2,8 @@ using System.Diagnostics;
 using Laniakea.Bridge;
 
 // This executable references only the packaged game library, not the menu.
-if (args.Length != 2 || !bool.TryParse(args[1], out var initial)) return 2;
+var collections = args.Length == 3 && args[2] == "--collections";
+if ((!collections && args.Length != 2) || !bool.TryParse(args[1], out var initial)) return 2;
 
 try
 {
@@ -11,9 +12,25 @@ try
     if (link.Get("Enabled", !initial) != initial)
         throw new InvalidOperationException("The startup setting did not reach the game process.");
 
+    if (collections) CheckCollections("before");
     link.Set("Enabled", !initial);
     WaitFor(() => link.Get("Enabled", initial) != initial, "The changed setting did not echo back to the game process.");
+    if (collections)
+    {
+        WaitFor(() => link.Get("Recent", "").Contains("after") && link.Get("Profiles", "").Contains("after"),
+            "AOT collection updates did not arrive.");
+        CheckCollections("after");
+    }
     return 0;
+
+    void CheckCollections(string expected)
+    {
+        var recent = link.Get("Recent", "");
+        var profiles = link.Get("Profiles", "");
+        if (!recent.Contains(expected) || !profiles.Contains(expected) ||
+            profiles.Contains("Local") || profiles.Contains("private-path"))
+            throw new InvalidOperationException("The AOT bridge collection projection was incorrect.");
+    }
 
     void WaitFor(Func<bool> done, string failure)
     {

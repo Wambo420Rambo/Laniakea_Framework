@@ -19,7 +19,7 @@ public sealed class FileLimitsTests : IDisposable
             byte[] expected = File.ReadAllBytes(path);
             Assert.Equal(text, FileLimits.ReadText(path, expected.Length, "test"));
             Assert.Equal(expected, FileLimits.ReadBytes(path, expected.Length, "test"));
-            Assert.Throws<IOException>(() => FileLimits.ReadBytes(path, expected.Length - 1, "test"));
+            Assert.Throws<FileLimits.TooLargeException>(() => FileLimits.ReadBytes(path, expected.Length - 1, "test"));
         }
         finally { File.Delete(path); }
     }
@@ -72,7 +72,7 @@ public sealed class FileLimitsTests : IDisposable
     {
         var path = Path.Combine(_folder, "Huge.json");
         using (var file = File.Create(path)) file.SetLength(FileLimits.ConfigBytes + 1);
-        var error = Assert.Throws<IOException>(() => FileLimits.ReadText(path, FileLimits.ConfigBytes, "config"));
+        var error = Assert.Throws<FileLimits.TooLargeException>(() => FileLimits.ReadText(path, FileLimits.ConfigBytes, "config"));
         Assert.Contains("Huge.json is", error.Message);
     }
 
@@ -81,7 +81,7 @@ public sealed class FileLimitsTests : IDisposable
     {
         var path = Path.Combine(_folder, "Huge.ogg");
         using (var file = File.Create(path)) file.SetLength(FileLimits.SoundBytes + 1);
-        var error = Assert.Throws<IOException>(() => FileLimits.ReadBytes(path, FileLimits.SoundBytes, "sound"));
+        var error = Assert.Throws<FileLimits.TooLargeException>(() => FileLimits.ReadBytes(path, FileLimits.SoundBytes, "sound"));
         Assert.Contains("Huge.ogg is", error.Message);
     }
 }

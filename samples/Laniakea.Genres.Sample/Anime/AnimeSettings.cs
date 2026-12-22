@@ -88,7 +88,7 @@ public sealed class AnimeSettings
         new() { Name = "Hikari", Role = Role.Healer, Level = 70 },
         new() { Name = "Ren", Role = Role.Mage, Level = 68 },
     ];
-    [Section("Party options", Icon = Icon.Cog, Column = 1)]
+    [Section("Party options", Icon = Icon.Gear, Column = 1)]
     [Toggle(Label = "Follow leader")]          public bool FollowLeader = true;
     [Toggle(Label = "Share buffs")]            public bool ShareBuffs = true;
     [Dropdown(Label = "Formation")]            public Formation Formation = Formation.Wedge;
@@ -179,7 +179,7 @@ public sealed class AnimeSettings
     [Section("Profile", Icon = Icon.User)]
     [Profile]                                  public UserProfile Profile = new() { Name = "Sora", Tagline = "Asia · main account" };
 
-    [Section("Code redeemer", Icon = Icon.Cog, Column = 1)]
+    [Section("Code redeemer", Icon = Icon.Gear, Column = 1)]
     [Label]                                    public string  Server => "Asia · UID 7241903";
     [Label]                                    public string  DailyReset => $"{23 - DateTime.Now.Hour} h {59 - DateTime.Now.Minute} min";
     [TextList(Placeholder = "redeem code", Label = "Codes", MaxItems = 12)] public List<string> Codes = ["SAKURA2026"];

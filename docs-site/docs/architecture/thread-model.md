@@ -24,7 +24,9 @@ Your code may call `menu.Set` and `menu.Setting(...).Set` from any thread. A
 change is queued for `render` and runs between two frames, so it never races a
 user edit. A keyed change (`Set(s => s.Fov, v)`, `Set("Fov", v)`,
 `Setting(...).Set(v)`) keeps one waiting change per setting: a newer value
-replaces the waiting one. `Set(s => ...)` queues every call.
+replaces the waiting one, unless an unkeyed change was queued in between.
+`Set(s => ...)` queues every call and splits the keyed coalescing window, so
+the action sees the earlier value and later keyed changes run after it.
 `menu.Setting(...).Value` reads the live member with the same thread rules as
 reading the field directly; use `menu.Snapshot()` for related values.
 
@@ -70,9 +72,10 @@ so it cannot overlap the final save.
 
 1. `AppLifecycle.LateGate`: held by the closing app while it writes the final
    save, and by a late change while it applies and saves.
-2. `AppLifecycle._queueGate`: the work queue and the lifecycle state.
-3. `LaniakeaApp._pendingGate`: the waiting keyed changes. It is taken alone,
-   never with the two above.
+2. `LaniakeaApp._pendingGate`: the waiting keyed changes and their ordering
+   relative to unkeyed changes. Queue insertion is ordered under this lock;
+   callbacks release it before running user code.
+3. `AppLifecycle._queueGate`: the work queue and the lifecycle state.
 4. `LaniakeaContext._translated`: the translation cache and current translator.
    The user translator runs outside it.
 
@@ -85,9 +88,14 @@ so it cannot overlap the final save.
 | The thread that calls `Poll` (the game's) | Running every callback: `On`, `Changed`, `MenuConnected`, `MenuLost`, `MenuToggled`, `Log` | — |
 
 `Get`, `Get<T>`, `Setting<T>().Value`, `Publish`, `Set` and `Note` work from any
-thread. They read the received settings under `_gate`. **Tests:**
+thread. Received settings are read under `_gate`. `Publish` and `Set` format
+values on the caller's thread, outside the connection lock, so call them on the
+thread allowed to read the supplied object and avoid passing live, mutable game
+graphs. A formatting failure or oversized value is skipped and reported in
+`Log` inside `Poll`, without dropping the connection. **Tests:**
 `BridgeGameSideTests` (reads cost 0 bytes, handles follow reconnects),
-`LinkOnFrameworkTests` (callbacks run only in `Poll`), `BridgeQueueTests`.
+`LinkOnFrameworkTests` (callbacks run only in `Poll`), `BridgeQueueTests`,
+`BridgeSerializationLimitTests` (both runtimes).
 
 Lock order on the game side: `_gate` (settings, warnings, ready session), then
 `_queueGate` (callbacks for `Poll`). `Poll` runs callbacks without holding

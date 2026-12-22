@@ -100,6 +100,52 @@ public sealed class LatestChangeTests : IDisposable
     }
 
     [Fact]
+    public void Whole_settings_changes_split_keyed_changes_into_ordered_windows()
+    {
+        var (app, frame) = Running();
+        var handle = app.Setting(s => s.Fov);
+        var observed = new List<float>();
+        var changes = new List<float>();
+        app.Changed += change => { if (change.Name == "Fov") changes.Add((float)change.NewValue!); };
+
+        app.Set(s => s.Fov, 10f);
+        app.Set("Fov", 11f);
+        app.Set(s => { observed.Add(s.Fov); s.Fov = 20; });
+        handle.Set(30f);
+        app.Set(s => s.Fov, 31f);
+        app.Set(s => { observed.Add(s.Fov); s.Fov = 40; });
+        app.Set("Fov", 50f);
+        Assert.Equal(3, app.PendingChanges);
+
+        for (var i = 0; i < 50 && app.PendingChanges > 0; i++) Draw(frame);
+        Assert.Equal(0, app.PendingChanges);
+        Assert.Equal([11f, 31f], observed);
+        Assert.Equal([11f, 20f, 31f, 40f, 50f], changes);
+        Assert.Equal(50f, app.Settings.Fov);
+    }
+
+    [Fact]
+    public void A_late_set_is_not_lost_in_a_slot_discarded_by_the_shutdown_drain()
+    {
+        var (app, _) = Running();
+        Action<SettingChange> repeat = change =>
+        {
+            if (change.Name == "Fov") app.Set(s => s.Fov, (float)change.NewValue! + 1);
+        };
+        app.Changed += repeat;
+        app.Set(s => s.Fov, 1f);
+        var faults = new List<Exception>();
+        app.Lifecycle.Drain(faults.Add);
+        app.Changed -= repeat;
+        Assert.Single(faults);
+        Assert.True(app.Lifecycle.Drained);
+
+        app.Set(s => s.Fov, 500f);
+        Assert.Equal(500f, app.Settings.Fov);
+        Assert.Equal(0, app.PendingChanges);
+    }
+
+    [Fact]
     public void Before_the_menu_runs_a_set_applies_at_once()
     {
         _app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions

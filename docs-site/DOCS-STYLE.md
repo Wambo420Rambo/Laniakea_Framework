@@ -82,7 +82,7 @@ Use `Syntax`, `SyntaxRow`, `K`, `P`, `SyntaxDefs`, `Def` from
 
 - Every example is a setting someone would really build, and related rows
   belong together: *ESP* with *Show names* (`EnableIf = nameof(Esp)`), not
-  *Infinite ammo* hidden behind *God mode*.
+  *Infinite ammo* hidden behind *Immortality*.
 - Names, labels and values in the demo, its C# and its readout are the same.
 - One topic per card: aim settings in "Aim", visuals in "ESP".
 

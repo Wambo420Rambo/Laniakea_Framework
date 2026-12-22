@@ -56,6 +56,135 @@ public sealed class BridgeFormatTests
         Assert.Equal(expected, fromGame.Select(id => (id.Id, id.SignedCode)));
     }
 
+    [Fact]
+    public void Menu_side_collection_json_is_bounded_and_other_settings_remain_available()
+    {
+        var settings = new BoundedSettings();
+        var setup = Laniakea.Builtin.MenuSetup.Build(settings, new LaniakeaOptions());
+        var game = new GameSettings(setup, () => { });
+        settings.Raw = Enumerable.Repeat(new string('x', 100_000), 12).ToList();
+        settings.Throw = true;
+
+        Assert.Throws<InvalidDataException>(() => BridgeText.Format(settings.Raw));
+        var slots = game.SlotsFrom(0).ToArray();
+        Assert.True(Assert.Single(slots, slot => slot.Name == nameof(BoundedSettings.Raw)).Failed);
+        Assert.True(Assert.Single(slots, slot => slot.Name == nameof(BoundedSettings.Unstable)).Failed);
+        var valid = Assert.Single(slots, slot => slot.Name == nameof(BoundedSettings.Valid));
+        Assert.True(valid.Available);
+        Assert.Equal(true, valid.Value);
+    }
+
+    public sealed class BoundedSettings
+    {
+        [Saved] public List<string> Raw = ["small"];
+        public bool Throw;
+        [Toggle] public bool Unstable { get => Throw ? throw new InvalidOperationException("failed") : false; set { } }
+        [Toggle] public bool Valid = true;
+    }
+
+    public sealed class ExpandingNode
+    {
+        public static int Reads;
+        public int Depth;
+        public ExpandingNode? Left => Child();
+        public ExpandingNode? Right => Child();
+        private ExpandingNode? Child()
+        {
+            if (++Reads > 200_000) throw new InvalidOperationException("Excessive validation traversal.");
+            return Depth > 0 ? new ExpandingNode { Depth = Depth - 1 } : null;
+        }
+    }
+
+    public sealed class IncomingSettings
+    {
+        [Saved] public List<ExpandingNode> Nodes = [];
+        [Saved] public List<float> Numbers = [4];
+        [Saved] public List<string> Names = [];
+        [Toggle] public bool Valid;
+    }
+
+    [Fact]
+    public void Incoming_validation_is_bounded_before_replacing_the_setting()
+    {
+        var settings = new IncomingSettings();
+        var setup = Laniakea.Builtin.MenuSetup.Build(settings, new LaniakeaOptions());
+        var game = new GameSettings(setup, () => { });
+        ExpandingNode.Reads = 0;
+        Assert.Contains("line limit", game.Put(nameof(settings.Nodes), """[{"Depth":25}]"""));
+        Assert.Empty(settings.Nodes);
+        // Some registered collection codecs refuse named floats during parsing,
+        // others parse them and are refused by the disk validation step.
+        Assert.NotNull(game.Put(nameof(settings.Numbers), """[1,"NaN"]"""));
+        Assert.Equal([4f], settings.Numbers);
+        Assert.Null(game.Put(nameof(settings.Names), """["NaN"]"""));
+        Assert.Equal(["NaN"], settings.Names);
+        Assert.Null(game.Put(nameof(settings.Valid), "true"));
+        Assert.True(settings.Valid);
+    }
+
+    private sealed class RepeatingConverter : System.Text.Json.Serialization.JsonConverter<ExpandingNode>
+    {
+        public override ExpandingNode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            => throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, ExpandingNode value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            for (var i = 0; i < 200_000; i++) writer.WriteStringValue("0123456789");
+            throw new InvalidOperationException("Excessive converter output.");
+        }
+    }
+
+    [Fact]
+    public void A_custom_converter_cannot_fill_the_JSON_writer_before_the_stream_is_flushed()
+    {
+        var options = new JsonSerializerOptions { TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver() };
+        options.Converters.Add(new RepeatingConverter());
+        var value = new ExpandingNode();
+        var info = options.GetTypeInfo(typeof(ExpandingNode));
+        Assert.Throws<InvalidDataException>(() => BoundedJson.Write(value, info, LineFramer.MaxLineBytes));
+        Assert.Throws<InvalidDataException>(() => BoundedJson.Validate(value, info, LineFramer.MaxLineBytes));
+        var fits = new string('a', LineFramer.MaxLineBytes - 2);
+        Assert.Equal(fits.Length + 2, BoundedJson.Write(fits, options.GetTypeInfo(typeof(string)), LineFramer.MaxLineBytes).Length);
+    }
+
+    // Like Unity's Color and Vector3: computed properties return a new struct of the same kind.
+    public struct GameColor
+    {
+        public float r, g, b, a;
+        public GameColor(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+        public readonly GameColor linear => new(r * 0.5f, g * 0.5f, b * 0.5f, a);
+        public readonly GameColor gamma => new(r * 2, g * 2, b * 2, a);
+        public readonly float grayscale => (r + g + b) / 3;
+        public readonly GameVector direction => new() { x = r, y = g, z = b };
+    }
+
+    public struct GameVector
+    {
+        public float x, y, z;
+        public readonly GameVector normalized => this;
+        public readonly GameColor color => new(x, y, z, 1); // back to the outer type
+    }
+
+    [Fact]
+    public async Task A_list_of_structs_with_self_returning_properties_is_written_at_once()
+    {
+        var colors = Enumerable.Range(0, 8).Select(i => new GameColor(i / 8f, 0.5f, 1, 1)).ToList();
+        var write = Task.Run(() => Laniakea.Bridge.Values.Format(colors), TestContext.Current.CancellationToken);
+        var done = await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.True(done == write, "Writing the list did not finish.");
+        var text = await write;
+        Assert.DoesNotContain("linear", text);
+        Assert.DoesNotContain("gamma", text);
+        Assert.DoesNotContain("\"color\"", text);
+        using var json = JsonDocument.Parse(text);
+        var first = json.RootElement[0];
+        Assert.Equal(1f, first.GetProperty("b").GetSingle());
+        Assert.Equal(0.5f, first.GetProperty("direction").GetProperty("y").GetSingle());
+        Assert.True(BridgeText.TryParse(text, out List<GameColor> back));
+        Assert.Equal(colors.Select(c => (c.r, c.g, c.b, c.a)), back.Select(c => (c.r, c.g, c.b, c.a)));
+    }
+
     public static TheoryData<object> Values() => new()
     {
         42, -7L, 0.25f, 1.5e-3, true, false, "text with spaces, commas, \"quotes\" and é", "", Mode.Hard,

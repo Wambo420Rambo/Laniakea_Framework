@@ -12,27 +12,30 @@ import {Syntax, SyntaxRow, K, P, SyntaxDefs, Def} from '@site/src/components/Syn
 The game side of a Laniakea UI menu. Connect once when your mod loads, call `Poll`
 from the game's update loop, and read the menu's settings.
 
-## Example: read the menu's Log test toggle
+## Example: react to a setting
+
+The menu has a `[Toggle] public bool Immortality;`, as in the
+[tutorial](../getting-started/bepinex.mdx). The plugin applies it when it
+connects and whenever it changes:
 
 ```csharp title="Inside the game plugin, after Connect"
-link.MenuConnected += () => ApplyLogTest();
+link.MenuConnected += () => ApplyImmortality();
 link.Changed += (name, _) =>
 {
-    if (name == "LogTest") ApplyLogTest();
+    if (name == "Immortality") ApplyImmortality();
 };
 
-void ApplyLogTest()
+void ApplyImmortality()
 {
-    bool enabled = link.Get("LogTest", false);
-    Logger.LogInfo(enabled ? "Log test: ON" : "Log test: OFF");
+    bool enabled = link.Get("Immortality", false);
+    Logger.LogInfo(enabled ? "Immortality: on" : "Immortality: off");
     // Optional: report the value the game actually applied.
-    link.Publish("LogTestApplied", enabled);
+    link.Publish("ImmortalityApplied", enabled);
 }
 ```
 
 Call `link.Poll()` in the game's update loop. The menu can read the optional
-confirmation with [`bridge.Value`](./laniakea-bridge.mdx). The [starter](../getting-started/bepinex.mdx)
-runs without the confirmation line.
+confirmation with [`bridge.Value`](./laniakea-bridge.mdx).
 
 ## Syntax
 
@@ -80,7 +83,7 @@ connected, has no such setting, or the value doesn't convert, and the new menu's
 value after a reconnect. The tests in `BridgeGameSideTests` measure 0 bytes per
 read for both access methods when reading a cached scalar.
 
-**Since 1.5.0:** Collection handles also return a fresh list or array on each
+Collection handles also return a fresh list or array on each
 read. The parser preserves 64-bit integer values in collections without
 rounding them through `double`.
 
@@ -96,14 +99,28 @@ rounding them through `double`.
 | `Get(string name)` | `string` | A setting as text (`"true"`, `"42.5"`, `"Red"`), or `null`. |
 | `GetBind(string name, LinkBind fallback = default)` | `LinkBind` | A `[Keybind]` as key name and mode, or `fallback`. |
 | `On(string name, Action action)` | `IDisposable` | Runs `action` inside `Poll` when the menu's button `name` is pressed. Dispose the result to stop. |
-| `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected. |
-| `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected. A value over 1 MB as text is not sent; `Log` says so once per name. |
+| `Set(string name, object value)` | `void` | Asks the menu to change a setting. See [Changing settings from the game](./overview.mdx#changing-settings-from-the-game). Dropped while not connected, or if formatting fails or the line is too large. |
+| `Publish(string name, object value)` | `void` | Sends a live value to the menu. Dropped while not connected, or if formatting fails or the line exceeds 1 MiB. |
 | `Note(string text, LinkNotice kind = Info)` | `void` | Shows a notification in the menu; at most 5 a second, the rest are only logged. Dropped while not connected. Over 1 MB it is not sent, like `Publish`. |
 | `Dispose()` | `void` | Disconnects and stops reconnecting. Waits up to 2 s for the link's threads to end. Safe to call twice and from a callback running in `Poll`. |
 
-**Since 1.5.0:** Pending `Publish` calls for the same name coalesce to the
+Pending `Publish` calls for the same name coalesce to the
 latest sample. `Publish` is for live state, not for individual events that
 must all be delivered.
+
+You can pass a single Unity `Vector2`, `Vector3`, `Vector4`, `Color` or
+`Color32` to `Set` and `Publish`. The menu reads it as a `System.Numerics`
+vector, for example `bridge.Value("Position", Vector3.Zero)`; a colour is a
+`Vector4` and fits a `[Color]` setting.
+
+Both `Set` and `Publish` format the value on the calling thread. Prefer small,
+flat data snapshots rather than live game-object graphs. Collection JSON is
+bounded as it is written; oversized values and throwing getters or enumerators
+are skipped, with a warning once per operation and name in `Log` (delivered
+in `Poll`). The link stays connected. The complete escaped UTF-8 line, including
+the command and name, must still fit within 1 MiB. Dictionary keys must be
+scalar text, not collections. The bound controls emitted JSON, not the work
+of user-defined getters, enumerators or converters; keep them quick.
 
 ## Properties
 
@@ -111,7 +128,7 @@ must all be delivered.
 |---|---|---|
 | `Connected` | `bool` | True while the menu is connected. |
 | `MenuOpen` | `bool` | True while the menu is showing. |
-| `Problem` | `string?` | Why the connection failed, in plain language, or `null` if no failure was reported. `Log` may include technical details. |
+| `Problem` | `string?` | Why the connection failed, otherwise `null`. It also reports an incomplete sync, so check it even while `Connected` is true. See [wire limits](./wire-protocol.mdx). |
 | `LogTraffic` | `bool` | When true, `Log` also gets every line sent (`→`) and received (`←`) on the pipe, heartbeats left out. Off by default. |
 | `Heartbeat` | `TimeSpan` | How often this link says it is alive. Starts as `HeartbeatInterval`; kept between 50 ms and 5 s, inside the menu's 15 s timeout. Sent from the bridge's own thread, so a paused update loop stays connected. |
 | `HeartbeatInterval` | `TimeSpan` | *static.* The `Heartbeat` a new link starts with. One second by default; changing it doesn't touch existing links. |
@@ -122,12 +139,12 @@ All events are raised **inside `Poll`**, on the thread that calls it.
 
 | Event | Arguments | Raised when |
 |---|---|---|
-| `MenuConnected` | — | The initial shared-settings sync completed. Check `Connected` if you need the current state when you poll. |
+| `MenuConnected` | — | The initial ready marker arrived. Check `Problem` for skipped settings. Check `Connected` if you need the current state when you poll. |
 | `MenuLost` | — | The ready session ended. Use this to undo game-side effects that a fallback value cannot undo. The link may already have reconnected by the time you poll. |
 | `MenuToggled` | `bool open` | The menu opens (`true`) or closes (`false`). |
 | `Changed` | `string name, string value` | A setting changes in the menu. |
 | `CallbackFailed` | `Exception error` | One of the callbacks throws. The others still run. |
-| `Log` | `string line` | The link did something or something didn't work: waiting for the menu, connecting, the menu going away, a `Get` for a setting the menu doesn't have (with the closest name), a value that doesn't convert, a button press with no `On`, a `Set` the menu refused, a `Publish` or `Note` too long to send. Each warning once per connection (per name for `Set`, `Publish`). |
+| `Log` | `string line` | The link did something or something didn't work: waiting for the menu, connecting, the menu going away, a `Get` for a setting the menu doesn't have (with the closest name), a value that doesn't convert, a button press with no `On`, a `Set` the menu refused, a `Set` or `Publish` that couldn't be formatted, or a line too long to send. Each warning once per connection (per name for `Set`, `Publish`). |
 
 ```csharp
 link.Log += line => Logger.LogInfo(line);   // BepInEx

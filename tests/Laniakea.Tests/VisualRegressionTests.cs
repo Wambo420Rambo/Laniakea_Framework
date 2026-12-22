@@ -53,6 +53,8 @@ internal sealed class WarpCanvas : ILaniakeaBackend, IDisposable
 
     public int Height { get; }
 
+    public float DpiScale { get; set; } = 1f;
+
     public int Closes { get; private set; }
 
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height) => _renderer.CreateTexture(rgba, width, height);
@@ -306,6 +308,7 @@ public sealed class VisualRegressionTests : IDisposable
     [Theory]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
     [InlineData(3840, 2160)]
     public void Keyboard_search_opens_translated_suboptions_across_live_language_changes(int width, int height)
     {
@@ -396,6 +399,38 @@ public sealed class VisualRegressionTests : IDisposable
         Compare("sample-aimbot-125", pixels);
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(125)]
+    [InlineData(150)]
+    public void The_sample_menu_at_1440p_fits_and_exports_a_native_resolution_capture(int dpi)
+    {
+        using var canvas = TryCanvas(2560, 1440);
+        if (canvas is null) return;
+        canvas.DpiScale = dpi / 100f;
+        using var app = SampleMenu(canvas, out var frame);
+        app.ShowPage("Aimbot");
+        Notifications.Clear();
+        Settle(canvas, frame, 5);
+        // The font rebuild debounce uses wall time, independent of simulated frames.
+        Thread.Sleep(350);
+        var pixels = Settle(canvas, frame, 120);
+        var runtime = app.Runtime!;
+        Assert.Equal(MathF.Max(1440f / 1080f, canvas.DpiScale), runtime.Menu.Scale, 3);
+        Assert.Equal(runtime.Menu.Scale, runtime.Context.Fonts.Scale, 3);
+        var bounds = app.Runtime!.Menu.ScreenBounds;
+        Directory.CreateDirectory(OutputFolder);
+        var name = $"sample-aimbot-1440p-{dpi}";
+        Save(Path.Combine(OutputFolder, name + ".actual.png"), pixels, 2560, 1440);
+        if (File.Exists(Path.Combine(BaselineFolder, name + ".png")) || Environment.GetEnvironmentVariable(UpdateSwitch) == "1")
+            Compare(name, pixels, 2560, 1440);
+        frame.CompleteFrame();
+        AssertNativeCaption(canvas, runtime.Menu.Scale);
+        Assert.Null(app.Error);
+        Assert.True(bounds.X >= 0 && bounds.Y >= 0 && bounds.Right <= 2560 && bounds.Bottom <= 1440);
+        Assert.Contains(pixels.Where((_, i) => i % 4 != 3), value => value > 60);
+    }
+
     [Fact]
     public void The_sample_menu_on_a_720p_screen_is_whole_and_looks_like_its_baseline()
     {
@@ -421,6 +456,39 @@ public sealed class VisualRegressionTests : IDisposable
 
         Assert.True(lit > (bounds.Bottom - bounds.Y) * 0.5f, $"Only {lit} pixels of the menu's right edge were drawn: it is cut off.");
         Compare("sample-aimbot-720p", pixels, 1280, 720);
+    }
+
+    // Compare the scaled painter to the same atlas drawn at native size, in one readback.
+    private static void AssertNativeCaption(WarpCanvas canvas, float scale)
+    {
+        const string text = "Menu 1440p Ag 012345";
+        canvas.BeforeFrame();
+        ImGui.NewFrame();
+        var list = ImGui.GetForegroundDrawList();
+        var font = Fonts.Get(TextStyle.Caption);
+        UiScale.Begin(new Vector2(100), scale);
+        try
+        {
+            UiScale.Track(list);
+            var box = new Laniakea.Rendering.Rect(101, 101, 450, Fonts.LayoutSize(font));
+            new Painter(list).Literal(TextStyle.Caption, box, text, Vector4.One);
+        }
+        finally { UiScale.End(); }
+        var reference = new Vector2(MathF.Round(100 + scale)) + new Vector2(0, 80);
+        list.AddText(font, font.FontSize, reference, uint.MaxValue, text);
+        ImGui.Render();
+        var image = canvas.Render(Background);
+        long error = 0, signal = 0;
+        for (var y = 96; y < 160; y++)
+        for (var x = 96; x < 620; x++)
+        {
+            var i = (y * 2560 + x) * 4;
+            var expected = image[i + 80 * 2560 * 4];
+            signal += Math.Abs(expected - BackgroundByte(Background.X));
+            error += Math.Abs(image[i] - expected);
+        }
+        Assert.True(signal > 2000, "Native caption is missing.");
+        Assert.True(error < signal * 0.02, $"Caption pixel error {error} against signal {signal}.");
     }
 
     private static int BackgroundByte(float channel) => (int)MathF.Round(channel * 255f);

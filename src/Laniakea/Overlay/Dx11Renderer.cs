@@ -30,11 +30,16 @@ internal sealed unsafe class Dx11Renderer : IDisposable
     /// <summary>Uploads <paramref name="width"/> × <paramref name="height"/> RGBA pixels. Returns the ImGui texture id.</summary>
     public IntPtr CreateTexture(ReadOnlySpan<byte> rgba, int width, int height)
     {
-        if (width <= 0 || height <= 0 || rgba.Length < width * height * 4)
+        if (!HasCompletePixels(rgba.Length, width, height))
             throw new ArgumentException("The picture's size doesn't match its pixels.", nameof(rgba));
         fixed (byte* pixels = rgba)
             return Upload(pixels, width, height);
     }
+
+    // Validate before pinning the byte span and handing it to native DX11.
+    // Multiplying three ints can overflow and mistakenly accept an empty span.
+    internal static bool HasCompletePixels(int bytes, int width, int height) =>
+        width > 0 && height > 0 && (long)width * height <= bytes / 4;
 
     public void DestroyTexture(IntPtr texture)
     {

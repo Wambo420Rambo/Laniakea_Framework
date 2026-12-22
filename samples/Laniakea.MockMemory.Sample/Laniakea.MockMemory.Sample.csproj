@@ -3,7 +3,7 @@
   <!--
     A menu wired to a pretend "memory hook". Everything is simulated in this one process:
     MockProcess keeps a fake game's values in a dictionary, MockGame moves fake players,
-    GameHook has one method per feature (Esp, Aimbot, GodMode...) that only reads and
+    GameHook has one method per feature (Esp, Aimbot, Immortality...) that only reads and
     writes those fake values and logs what it did. No other process is opened or touched.
   -->
   <PropertyGroup>

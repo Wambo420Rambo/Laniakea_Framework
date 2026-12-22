@@ -14,6 +14,8 @@ internal sealed partial class ListProjection
 {
     internal const string LocalOnly = "Lists with local-only or untyped fields cannot be replaced here. Edit the list items in the menu.";
 
+    internal static bool IsKeyType(Type? type) => type == typeof(Key) || type == typeof(Key?) || type == typeof(Bind);
+
     private const ListTransfer All = ListTransfer.Disk | ListTransfer.Code | ListTransfer.CodeWithoutKeys | ListTransfer.Bridge;
     private const ListTransfer Shared = All & ~ListTransfer.Disk;
 
@@ -68,9 +70,6 @@ internal sealed partial class ListProjection
 
     public bool Protects(ListTransfer transfer) => (_protected & transfer) != 0;
 
-    /// <summary>True when any item field carries a [NotSaved], [NotShared] or key rule (a plain value type has none).</summary>
-    public bool HasFieldRules => _shapes.Values.Any(shape => shape.Fields.Count > 0);
-
     private readonly Type _root;
 
     public JsonSerializerOptions For(ListTransfer transfer)
@@ -120,7 +119,7 @@ internal sealed partial class ListProjection
             {
                 if (member.IsStatic || member.Kind == MemberKind.Method) continue;
                 var mask = member.Has<NotSavedAttribute>() ? All : member.Has<NotSharedAttribute>() ? Shared : 0;
-                if (member.Has<KeybindAttribute>() || member.ValueType == typeof(Key)) mask |= ListTransfer.CodeWithoutKeys;
+                if (member.Has<KeybindAttribute>() || IsKeyType(member.ValueType)) mask |= ListTransfer.CodeWithoutKeys;
                 if (mask != 0)
                 {
                     var name = member.Attribute<JsonPropertyNameAttribute>()?.Name ?? member.Name;
@@ -134,6 +133,8 @@ internal sealed partial class ListProjection
                     shape.Children.Add(member.ValueType);
             }
 
+        if (IsKeyType(info.ElementType) || IsKeyType(info.KeyType))
+            shape.Protected |= ListTransfer.CodeWithoutKeys;
         if (info.ElementType is { } element) shape.Children.Add(shape.Element = element);
         if (info.KeyType is { } key) shape.Children.Add(key);
         if (info.PolymorphismOptions is { } polymorphic)
@@ -150,6 +151,10 @@ internal sealed partial class ListProjection
     private void Filter(JsonTypeInfo info, ListTransfer transfer)
     {
         if (!_shapes.TryGetValue(info.Type, out var shape) || (shape.Protected & transfer) == 0) return;
+        // Removing individual keys would change collection identity. Omit
+        // the complete payload on a keyless export.
+        if (transfer == ListTransfer.CodeWithoutKeys && (IsKeyType(info.ElementType) || IsKeyType(info.KeyType)))
+            throw Unavailable();
         if (info.KeyType is { } key && _shapes.TryGetValue(key, out var keyShape) && (keyShape.Protected & transfer) != 0)
             throw Unavailable(); // a JSON object key cannot be projected as an object
         if (info.Kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary) return;

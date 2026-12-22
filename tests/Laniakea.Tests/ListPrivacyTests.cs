@@ -249,15 +249,52 @@ public sealed class ListPrivacyTests : IDisposable
         var game = new GameSettings(app.Setup, () => { });
         Assert.DoesNotContain(game.SlotsFrom(0), setting => setting.Name == rowName && setting.Available);
 
-        const string previous = """{"settings":{"Toggle":false}}""";
-        File.WriteAllText(app.SettingsStore.Path!, previous);
-        Assert.False(app.SettingsStore.Save());
-        Assert.Equal(previous, File.ReadAllText(app.SettingsStore.Path!));
+        // The file is still saved, without this one value: it never goes out unfiltered.
+        File.WriteAllText(app.SettingsStore.Path!, """{"settings":{"Toggle":false}}""");
+        Assert.True(app.SettingsStore.Save());
+        var saved = JsonNode.Parse(File.ReadAllText(app.SettingsStore.Path!))!["settings"]!.AsObject();
+        Assert.False(saved.ContainsKey(rowName));
+        Assert.True(saved.ContainsKey(nameof(AmbiguousSettings.Toggle)));
     }
 
     public sealed class ScalarPayloads
     {
         [ListOf(typeof(DynamicItem))] public List<DynamicItem> Items = [new() { Payload = 42 }];
+    }
+
+    public sealed class LocalOnlyItem
+    {
+        [NotShared] public string Local = "local";
+    }
+
+    public sealed class RecoverySettings
+    {
+        [Saved] public object Untyped = new Child();
+        [Saved] public List<LocalOnlyItem> Local = [new()];
+        [Toggle] public bool Enabled;
+    }
+
+    [Fact]
+    public void An_unfilterable_default_does_not_disable_saving_other_settings()
+    {
+        var path = Path.Combine(_folder, "recovery.json");
+        using var app = LaniakeaMenu.Create(new RecoverySettings(), new LaniakeaOptions { AutoSave = true, SettingsFile = path });
+        File.WriteAllText(path, """{"settings":{"Untyped":{"Transient":"old private data"},"Local":"future-list-format"}}""");
+        var file = app.SettingsStore;
+        var leftOut = new List<string>();
+        file.LeftOut = leftOut.Add;
+        file.Load();
+        Assert.False(file.IsReadOnly);
+        app.Settings.Enabled = true;
+        Assert.True(file.Save(), file.Problem);
+        var saved = JsonNode.Parse(File.ReadAllText(path))!["settings"]!.AsObject();
+        Assert.False(saved.ContainsKey(nameof(RecoverySettings.Untyped)));
+        Assert.Equal("future-list-format", saved["Local"]!.GetValue<string>());
+        Assert.True(saved["Enabled"]!.GetValue<bool>());
+        Assert.Contains(nameof(RecoverySettings.Untyped), leftOut);
+        app.Settings.Untyped = 42;
+        Assert.True(file.Save(), file.Problem);
+        Assert.Equal(42, JsonNode.Parse(File.ReadAllText(path))!["settings"]!["Untyped"]!.GetValue<int>());
     }
 
     [Fact]
@@ -339,19 +376,21 @@ public sealed class ListPrivacyTests : IDisposable
     }
 
     [Fact]
-    public void Protected_list_codec_failure_keeps_the_old_file_and_hides_converter_detail()
+    public void Protected_list_codec_failure_leaves_the_list_out_and_hides_converter_detail()
     {
         using var app = LaniakeaMenu.Create(new UnstableSettings(), new LaniakeaOptions
             { AutoSave = true, SettingsFile = Path.Combine(_folder, "previous.json") });
-        const string previous = """{"settings":{"Items":[]}}""";
-        File.WriteAllText(app.SettingsStore.Path!, previous);
+        File.WriteAllText(app.SettingsStore.Path!, """{"settings":{"Items":[]}}""");
         FailingConverter.Fail = true;
         try
         {
-            Assert.False(app.SettingsStore.Save());
-            Assert.NotNull(app.SettingsStore.Problem);
-            Assert.DoesNotContain("do-not-log", app.SettingsStore.Problem);
-            Assert.Equal(previous, File.ReadAllText(app.SettingsStore.Path!));
+            Assert.True(app.SettingsStore.Save());
+            var saved = File.ReadAllText(app.SettingsStore.Path!);
+            Assert.DoesNotContain("Items", saved);
+            Assert.DoesNotContain("do-not-log", saved);
+            var log = string.Join("\n", app.Log.Entries.Select(entry => entry.Text));
+            Assert.Contains("'Items' can't be filtered safely", log);
+            Assert.DoesNotContain("do-not-log", log);
         }
         finally { FailingConverter.Fail = false; }
     }
@@ -385,8 +424,10 @@ public sealed class ListPrivacyTests : IDisposable
             AutoSave = true,
             SettingsFile = Path.Combine(_folder, "opaque.json"),
         });
-        Assert.False(app.SettingsStore.Save());
-        Assert.False(File.Exists(app.SettingsStore.Path));
+        Assert.True(app.SettingsStore.Save());
+        var file = File.ReadAllText(app.SettingsStore.Path!);
+        Assert.DoesNotContain("opaque-secret", file);
+        Assert.DoesNotContain(nameof(OpaqueSettings.Items), file);
         var sharing = new ConfigSharing(() => app.SettingsStore.UserRows, "opaque");
         Assert.Null(sharing.Read(sharing.ToCode(false), out var settings));
         Assert.False(settings.ContainsKey(nameof(OpaqueSettings.Items)));

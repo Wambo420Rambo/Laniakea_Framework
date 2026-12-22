@@ -19,7 +19,7 @@
     "LaniakeaVersion": {
       "type": "parameter",
       "datatype": "text",
-      "defaultValue": "1.6.0",
+      "defaultValue": "1.7.0",
       "replaces": "LANIAKEA_VERSION",
       "description": "The Laniakea package version to use."
     }

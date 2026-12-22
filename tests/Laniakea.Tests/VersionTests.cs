@@ -84,7 +84,6 @@ public class VersionTests
         Assert.Contains($"published stable release, **{StableVersion()}**", installation);
         Assert.Contains("stable-version.txt", config);
         Assert.True(Version.Parse(StableVersion()) <= Version.Parse(version.Split('-')[0]));
-        Assert.Contains("Requires 1.4.0 or later", File.ReadAllText(Path.Combine(Root(), "docs-site/docs/features/options.mdx")));
     }
 
     // release.ps1 dates "## Unreleased (<version>)" in the release commit and refuses a version without notes.

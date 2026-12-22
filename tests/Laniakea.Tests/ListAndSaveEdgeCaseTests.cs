@@ -340,4 +340,144 @@ public sealed class ListAndSaveEdgeCaseTests : IDisposable
     public void A_write_only_TitleFrom_is_refused_at_start() =>
         Assert.Throws<NotSupportedException>(() =>
             new ListOfAttribute(typeof(WriteOnly)) { TitleFrom = nameof(WriteOnly.Label) }.CreateControl(typeof(List<WriteOnly>)));
+
+    private sealed class SavedListAndFov
+    {
+        [Saved] public List<Dto> Items = [new() { Secret = "token", Local = "C:/me" }];
+        [Slider(1, 179)] public float Fov = 90;
+    }
+
+    // One unreadable protected value is left out; it no longer stops every other setting from saving.
+    [Fact]
+    public void An_unreadable_protected_payload_is_left_out_and_the_rest_still_saves()
+    {
+        var settings = new SavedListAndFov();
+        var file = new SettingsFile(MenuModel.Build(settings), FilePath, null);
+        var leftOut = new List<string>();
+        file.LeftOut = leftOut.Add;
+        File.WriteAllText(FilePath, """{"settings":{"Items":{"Secret":"stale"},"Fov":80}}""");
+        file.Load();
+        settings.Fov = 100;
+        Assert.True(file.Save());
+        Assert.True(file.Save()); // logged once, not on every save
+        var first = File.ReadAllText(FilePath);
+        Assert.Contains("100", first);
+        Assert.DoesNotContain("Items", first);
+        Assert.DoesNotContain("stale", first);
+        Assert.Equal(["Items"], leftOut);
+        settings.Items[0].Name = "repaired";
+        Assert.True(file.Save());
+        var saved = File.ReadAllText(FilePath);
+        Assert.Contains("repaired", saved);
+        Assert.DoesNotContain("Secret", saved);
+        Assert.DoesNotContain("stale", saved);
+    }
+
+    private sealed class UntypedSaved
+    {
+        [Saved] public List<object> Items = [new Dto()];
+    }
+
+    [Fact]
+    public void Untyped_saved_dtos_cannot_bypass_field_exclusions()
+    {
+        var model = MenuModel.Build(new UntypedSaved());
+        var code = SettingsJson.Write(model.AllRows, hotkeys: false, shareLists: true);
+        Assert.False(code.ContainsKey("Items"));
+        const string original = """{"settings":{}}""";
+        File.WriteAllText(FilePath, original);
+        var file = new SettingsFile(model, FilePath, null);
+        var leftOut = new List<string>();
+        file.LeftOut = leftOut.Add;
+        file.Load();
+        Assert.True(file.Save()); // the value that can't be filtered is left out, not the whole file
+        Assert.False(JsonNode.Parse(File.ReadAllText(FilePath))!["settings"]!.AsObject().ContainsKey("Items"));
+        Assert.Equal(["Items"], leftOut);
+    }
+
+    private sealed class EmptyText
+    {
+        [Text] public string? Nickname;
+        [Text] public string Motto = "hi";
+    }
+
+    // An empty [Text] field is saved as null. Loading it back is not an unreadable value.
+    [Fact]
+    public void A_null_text_field_loads_back_without_a_warning()
+    {
+        Assert.True(new SettingsFile(MenuModel.Build(new EmptyText()), FilePath, null).Save());
+        Assert.Contains("\"Nickname\": null", File.ReadAllText(FilePath));
+        var warnings = new List<string>();
+        var loaded = new EmptyText();
+        var file = new SettingsFile(MenuModel.Build(loaded), FilePath, null);
+        file.Values.Unreadable = warnings.Add;
+        Assert.Equal(2, file.Load());
+        Assert.Empty(warnings);
+        Assert.Null(loaded.Nickname);
+
+        // A null where the field has a value still keeps that value, and is reported.
+        File.WriteAllText(FilePath, """{"settings":{"Motto":null}}""");
+        file.Load();
+        Assert.Equal("hi", loaded.Motto);
+        Assert.Equal(["Motto"], warnings);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Invalid_saved_values_survive_other_edits_until_explicitly_replaced(bool early)
+    {
+        var warnings = new List<string>();
+        var values = new SavedValues { Unreadable = warnings.Add };
+        if (early) values.Get("bad", 7);
+        var original = JsonNode.Parse("""{"bad":{"future":1},"empty":null,"ok":2}""")!.AsObject();
+        values.Read(original);
+        var bad = values.Get("bad", 7);
+        var empty = values.Get("empty", 4);
+        var ok = values.Get("ok", 1);
+        Assert.Equal(2, ok.Value);
+        ok.Value = 3;
+        var written = values.Write();
+        Assert.True(JsonNode.DeepEquals(original["bad"], written["bad"]));
+        Assert.True(written.ContainsKey("empty"));
+        Assert.Null(written["empty"]);
+        Assert.Equal(3, written["ok"]!.GetValue<int>());
+        Assert.Equal(2, warnings.Count);
+        bad.Value = 7;
+        empty.Value = 4;
+        Assert.Equal(7, values.Write()["bad"]!.GetValue<int>());
+        Assert.Equal(4, values.Write()["empty"]!.GetValue<int>());
+    }
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(ThrowingSavedConverter))]
+    public sealed record ThrowingSavedValue(int Number);
+
+    public sealed class ThrowingSavedConverter : System.Text.Json.Serialization.JsonConverter<ThrowingSavedValue>
+    {
+        public override ThrowingSavedValue Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+            => throw new ArgumentException("A custom converter could not read this value.");
+
+        public override void Write(System.Text.Json.Utf8JsonWriter writer, ThrowingSavedValue value, System.Text.Json.JsonSerializerOptions options)
+            => writer.WriteNumberValue(value.Number);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Throwing_saved_value_converter_does_not_break_other_settings(bool early)
+    {
+        var warnings = new List<string>();
+        var values = new SavedValues { Unreadable = warnings.Add };
+        var fallback = new ThrowingSavedValue(7);
+        if (early) values.Get("bad", fallback);
+        var original = JsonNode.Parse("""{"bad":{"future":1},"ok":2}""")!.AsObject();
+        values.Read(original);
+        var bad = values.Get("bad", fallback);
+        Assert.Equal(fallback, bad.Value);
+        Assert.Equal(2, values.Get("ok", 1).Value);
+        Assert.Equal(["bad"], warnings);
+        Assert.True(JsonNode.DeepEquals(original["bad"], values.Write()["bad"]));
+        bad.Value = new ThrowingSavedValue(8);
+        Assert.Equal(8, values.Write()["bad"]!.GetValue<int>());
+    }
 }

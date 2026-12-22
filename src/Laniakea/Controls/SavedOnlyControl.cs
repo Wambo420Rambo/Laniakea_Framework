@@ -19,12 +19,11 @@ internal sealed class SavedOnlyControl<T> : Control<T>, IListTransfer
     {
         try
         {
-            var projection = new ListProjection(typeof(T));
-            return projection.HasFieldRules ? projection : null;
+            return new ListProjection(typeof(T));
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return null; // a type it can't inspect is saved as before
+            return null; // Treat failed inspection as protected on every external path.
         }
     });
 
@@ -34,15 +33,15 @@ internal sealed class SavedOnlyControl<T> : Control<T>, IListTransfer
 
     public override void Draw(ControlContext context, ref T value) { }
 
-    bool IListTransfer.Protects(ListTransfer transfer) => Projection.Value?.Protects(transfer) == true;
+    bool IListTransfer.Protects(ListTransfer transfer) => Projection.Value?.Protects(transfer) ?? true;
 
-    bool IListTransfer.LacksKeys(JsonNode json) => Projection.Value?.LacksKeys(json) == true;
+    bool IListTransfer.LacksKeys(JsonNode json) => Projection.Value?.LacksKeys(json) ?? true;
 
     JsonNode? IListTransfer.ExternalJson(MemberBinding member, ListTransfer transfer)
     {
         try
         {
-            return JsonSerializer.SerializeToNode(member.Get<T>(), ValueJson.Info<T>(Projection.Value!.For(transfer)));
+            return JsonSerializer.SerializeToNode(member.Get<T>(), ValueJson.Info<T>((Projection.Value ?? throw ListProjection.Unavailable()).For(transfer)));
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -53,7 +52,7 @@ internal sealed class SavedOnlyControl<T> : Control<T>, IListTransfer
     bool IListTransfer.TryLoadDisk(MemberBinding member, JsonNode json)
     {
         T? loaded;
-        try { loaded = json.Deserialize(ValueJson.Info<T>(Projection.Value!.For(ListTransfer.Disk))); }
+        try { loaded = json.Deserialize(ValueJson.Info<T>((Projection.Value ?? throw ListProjection.Unavailable()).For(ListTransfer.Disk))); }
         catch (Exception error) when (error is not OutOfMemoryException) { return false; }
         if (loaded is null) return false;
         var value = loaded;
@@ -62,12 +61,12 @@ internal sealed class SavedOnlyControl<T> : Control<T>, IListTransfer
         return true;
     }
 
-    bool IListTransfer.TryBridgeText(MemberBinding member, out string value)
+    bool IListTransfer.TryBridgeText(MemberBinding member, int maxBytes, out string value)
     {
         try
         {
             var live = member.Get<T>();
-            value = live is null ? "" : JsonSerializer.Serialize(live, ValueJson.Info<T>(Projection.Value!.For(ListTransfer.Bridge)));
+            value = live is null ? "" : BoundedJson.Write(live, ValueJson.Info<T>((Projection.Value ?? throw ListProjection.Unavailable()).For(ListTransfer.Bridge)), maxBytes);
             return true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)

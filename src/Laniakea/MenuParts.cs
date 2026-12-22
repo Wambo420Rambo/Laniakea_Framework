@@ -12,7 +12,7 @@ public enum MenuParts
     None = 0,
 
     /// <summary>
-    /// The Exit app button at the bottom of the sidebar; the second click confirms exit.
+    /// The Exit app button at the bottom of the sidebar; a second click after 300 ms, within three seconds, confirms exit.
     /// Without it, the app closes through the panic key, <c>Stop</c> or your own button.
     /// </summary>
     UnloadButton = 1,

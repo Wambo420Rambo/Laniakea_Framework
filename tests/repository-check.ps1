@@ -24,7 +24,7 @@ try {
     Invoke-Check 'whitespace' { git diff --check }
 
     if ($Full) {
-        Invoke-Check 'packages, template and Native AOT' { & './tests/package-smoke.ps1' }
+        Invoke-Check 'packages, template and Native AOT' { & './tests/package-smoke.ps1' -AotRestartCheck:$Desktop -DesktopExitCheck:$Desktop }
         Invoke-Check 'documentation examples' { & './tests/docs-snippets.ps1' }
         $before = @{}
         Get-ChildItem 'docs-site/docs/api' -File | ForEach-Object { $before[$_.FullName] = [IO.File]::ReadAllText($_.FullName) }

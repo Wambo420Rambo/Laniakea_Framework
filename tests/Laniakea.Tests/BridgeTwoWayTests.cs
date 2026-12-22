@@ -20,6 +20,8 @@ public sealed class BridgeTwoWayTests : IDisposable
         [Dropdown] public Mode Range;
         [Toggle, NotShared] public bool Secret;
         [Slider(1, 10, EnableIf = nameof(Esp))] public float Smooth = 5;
+        [Color] public Vector4 Tint = Vector4.One;
+        [Saved] public Vector3 Spot;
         [Button("Go")] public void Go() { }
     }
 
@@ -68,6 +70,23 @@ public sealed class BridgeTwoWayTests : IDisposable
     }
 
     [Fact]
+    public void A_single_unity_vector_or_colour_reaches_the_menu()
+    {
+        var (app, frame, _) = Menu();
+        var link = Link();
+        UntilLink(() => link.Connected, frame, link);
+
+        link.Set("Tint", new UnityEngine.Color(1, 0.5f, 0, 0.25f));
+        link.Set("Spot", new UnityEngine.Vector3(1.5f, -2, 3));
+        link.Publish("Position", new UnityEngine.Vector3(4, 5.25f, 6));
+        UntilLink(() => app.Settings.Spot != default && app.Bridge!.Value("Position") is not null, frame, link);
+
+        Assert.Equal(new Vector4(1, 0.5f, 0, 0.25f), app.Settings.Tint);
+        Assert.Equal(new Vector3(1.5f, -2, 3), app.Settings.Spot);
+        Assert.Equal(new Vector3(4, 5.25f, 6), app.Bridge!.Value("Position", Vector3.Zero));
+    }
+
+    [Fact]
     public void A_change_the_menu_cant_take_is_refused_and_the_game_is_told_why()
     {
         var (app, frame, _) = Menu();
@@ -83,6 +102,46 @@ public sealed class BridgeTwoWayTests : IDisposable
         Assert.Contains(logged, line => line.Contains("Set(\"Esp\")") && line.Contains("\"maybe\" isn't a bool"));
         Assert.False(app.Settings.Secret);
         Assert.Contains(app.Log.Entries, entry => entry.Text.Contains("asked to set \"Fvo\""));
+    }
+
+    public sealed class NumberSettings
+    {
+        [Slider(0, 100)] public float Fov = 50;
+        [Number] public float Free = 1;
+        [Saved] public double Precise = 2;
+        [Saved] public float? Maybe = 3;
+        [Saved] public Vector3 Spot = Vector3.One;
+        [Saved] public List<float> Many = [4];
+        [Saved] public List<string> Names = [];
+        [Saved] public int Marker;
+    }
+
+    // JSON has no NaN or infinity: one of them in a setting would stop every later save.
+    [Fact]
+    public void Nan_and_infinity_from_the_game_are_refused_and_saving_goes_on()
+    {
+        var (app, frame, _) = Menu(new NumberSettings());
+        var link = Link(out var logged);
+        UntilLink(() => link.Connected, frame, link);
+
+        link.Set("Fov", float.NaN);
+        link.Set("Free", float.PositiveInfinity);
+        link.Set("Precise", double.NegativeInfinity);
+        link.Set("Maybe", float.NaN);
+        link.Set("Spot", new UnityEngine.Vector3(1, float.NaN, 3));
+        link.Set("Many", new[] { 1f, float.NaN });
+        link.Set("Names", new[] { "NaN" }); // a text, not a number
+        link.Set("Marker", 42);
+        UntilLink(() => app.Settings.Marker == 42 && logged.Count(line => line.Contains("refused")) == 6, frame, link);
+        Assert.Contains(logged, line => line.Contains("Set(\"Spot\")") && line.Contains("NaN or infinite"));
+
+        var settings = app.Settings;
+        Assert.Equal((50f, 1f, 2d, 3f, Vector3.One), (settings.Fov, settings.Free, settings.Precise, settings.Maybe, settings.Spot));
+        Assert.Equal([4f], settings.Many);
+        Assert.Equal(["NaN"], settings.Names);
+        app.Dispose();
+        Assert.Contains("42", File.ReadAllText(Path.Combine(_folder, "s.json")));
+        Assert.DoesNotContain(app.Log.Entries, entry => entry.Text.Contains("Couldn't save"));
     }
 
     // What the menu shows as locked, the game can't change either.
@@ -144,6 +203,28 @@ public sealed class BridgeTwoWayTests : IDisposable
     public sealed class KeySettings
     {
         [Keybind] public Bind Trigger = new(Key.Mouse4, BindMode.Toggle);
+    }
+
+    public sealed class ThrowingSettings
+    {
+        [Toggle] public bool Unstable { get => false; set { if (value) throw new InvalidOperationException("private error detail"); } }
+        [Toggle] public bool Valid;
+    }
+
+    [Fact]
+    public void A_throwing_menu_setter_is_refused_and_the_next_setting_still_works()
+    {
+        var (app, frame, _) = Menu(new ThrowingSettings());
+        var link = Link(out var logged);
+        UntilLink(() => link.Connected, frame, link);
+        link.Set("Unstable", true);
+        UntilLink(() => logged.Any(line => line.Contains("refused") && line.Contains("setting handler failed")), frame, link);
+        link.Set("Valid", true);
+        UntilLink(() => link.Get("Valid", false), frame, link);
+        Assert.False(app.Settings.Unstable);
+        Assert.True(app.Settings.Valid);
+        Assert.True(link.Connected);
+        Assert.DoesNotContain(logged, line => line.Contains("private error detail"));
     }
 
     // Audit N12: the game sets a keybind as "Key:Mode" text or as a LinkBind.

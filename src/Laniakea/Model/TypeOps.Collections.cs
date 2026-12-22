@@ -30,6 +30,18 @@ internal sealed class ArrayOps<TItem> : TypeOps<TItem[]>
         JsonMetadataServices.CreateArrayInfo<TItem>(options, new JsonCollectionInfoValues<TItem[]>());
 }
 
+/// <summary>A queue saved in dequeue order and restored in that same order.</summary>
+internal sealed class QueueOps<TItem> : TypeOps<Queue<TItem>>
+{
+    public QueueOps() => Add<TItem>();
+
+    public override bool IsCollection => true;
+
+    public override JsonTypeInfo? Json(JsonSerializerOptions options) =>
+        JsonMetadataServices.CreateQueueInfo<Queue<TItem>, TItem>(options,
+            new JsonCollectionInfoValues<Queue<TItem>> { ObjectCreator = static () => new Queue<TItem>() });
+}
+
 /// <summary>A <c>HashSet&lt;TItem&gt;</c>.</summary>
 internal sealed class SetOps<TItem> : TypeOps<HashSet<TItem>>
 {

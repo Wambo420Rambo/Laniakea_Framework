@@ -62,6 +62,7 @@ export function RangeSlider({value, onChange, min, max, step = 1, suffix = ''}) 
       <span
         ref={track}
         className={s.track}
+        style={{width: 92}}
         onPointerDown={(e) => {
           const v = toValue(e.clientX);
           const which = Math.abs(v - value[0]) <= Math.abs(v - value[1]) ? 0 : 1;
@@ -274,8 +275,19 @@ export function ZonePicker({value, onChange, heading = 'Aim point', zones = ['He
   );
 }
 
-/** [ListOf(typeof(T))] on a List<T>: add, remove and reorder. */
-export function ListEditor({items, onChange, titleOf, make, max = 8}) {
+/**
+ * [ListOf(typeof(T))] on a List<T>: add, remove, reorder and edit. A click on an
+ * item opens its rows, and a new item starts open, as in ListControl.cs.
+ * rows(item, set) draws them; set('x', 5) changes one member.
+ */
+export function ListEditor({items, onChange, titleOf, make, rows, max = 8}) {
+  const [open, setOpen] = useState([]);
+  const flip = (id) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  const add = () => {
+    const item = make();
+    setOpen((o) => [...o, item.id]);
+    onChange([...items, item]);
+  };
   const move = (i, d) => {
     const next = [...items];
     [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -284,23 +296,31 @@ export function ListEditor({items, onChange, titleOf, make, max = 8}) {
   return (
     <div>
       {items.map((it, i) => (
-        <div key={it.id} className={s.listItem}>
+        <React.Fragment key={it.id}>
+        <div className={s.listItem}>
           <VIcon name="Move" size={14} style={{color: 'var(--v-ink3)'}} />
-          <span className="grow" style={{flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
-            {titleOf(it)}
-          </span>
-          <button type="button" className={s.iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up">
-            <VIcon name="ChevronUp" size={12} />
+          <button type="button" className={s.listOpen} aria-expanded={open.includes(it.id)} title="Click to edit" onClick={() => flip(it.id)}>
+            <span className={s.listTitle}>{titleOf(it) || `Item ${i + 1}`}</span>
+            <VIcon name={open.includes(it.id) ? 'ChevronUp' : 'ChevronDown'} size={12} />
           </button>
-          <button type="button" className={s.iconBtn} disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="Down">
-            <VIcon name="ChevronDown" size={12} />
+          <button type="button" className={s.iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up" title="Move up">
+            ↑
+          </button>
+          <button type="button" className={s.iconBtn} disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="Down" title="Move down">
+            ↓
           </button>
           <button type="button" className={s.iconBtn} onClick={() => onChange(items.filter((x) => x !== it))} aria-label="Remove">
             ✕
           </button>
         </div>
+        {open.includes(it.id) && (
+          <div className={s.optionsBlock} style={{marginBottom: 6}}>
+            {rows(it, (key, value) => onChange(items.map((x) => (x.id === it.id ? {...x, [key]: value} : x))))}
+          </div>
+        )}
+        </React.Fragment>
       ))}
-      <button type="button" className={s.vbutton} style={{width: '100%', marginTop: 4}} disabled={items.length >= max} onClick={() => onChange([...items, make()])}>
+      <button type="button" className={s.vbutton} style={{width: '100%', marginTop: 4}} disabled={items.length >= max} onClick={add}>
         + Add {items.length >= max ? `(max ${max})` : ''}
       </button>
     </div>

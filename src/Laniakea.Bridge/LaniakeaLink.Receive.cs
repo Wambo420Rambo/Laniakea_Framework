@@ -57,10 +57,18 @@ public sealed partial class LaniakeaLink
                 Queue(CallbackKind.Lifecycle, () => Deliver(MenuConnected));
                 if (_menuOpen) Queue(CallbackKind.Lifecycle, () => Deliver(MenuToggled, true));
                 break;
+            case Wire.Partial:
+                _incomplete = true;
+                break;
             case Wire.Set:
                 var (name, value) = (fields.At(1), fields.At(2));
                 bool accepted;
-                lock (_gate) accepted = Store(name, value);
+                lock (_gate)
+                {
+                    var warned = _saidSettingLimit;
+                    accepted = Store(name, value);
+                    if (!warned && _saidSettingLimit) session.Outgoing.TryAdd(Wire.Partial, null);
+                }
                 if (accepted && phase == StartupPhase.Ready) QueueChanged(name, value);
                 break;
             case Wire.Press:

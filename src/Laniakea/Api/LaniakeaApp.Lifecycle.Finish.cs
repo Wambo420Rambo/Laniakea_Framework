@@ -42,6 +42,8 @@ public sealed partial class LaniakeaApp<TSettings>
             }
         }
 
+        // An attached host can close before the first frame reports a load error.
+        if (_file.TakeLoadProblem() is { } load) Log.RecordShutdownFailure(load);
         if (Error is not null) _errors.Fatal(Error, ErrorReport.CrashText(Error));
 
         try

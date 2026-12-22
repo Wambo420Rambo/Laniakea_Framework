@@ -879,4 +879,46 @@ public sealed class BridgeTests : IDisposable
         Assert.Contains("the game publishes \"Enemies\"", menuLog);
         Assert.DoesNotContain("→", menuLog); // traffic stays out unless asked
     }
+
+    public sealed class Profile
+    {
+        public string Name = "first";
+        [NotShared] public string Local = "private-path";
+        [NotSaved] public string Secret = "private-token";
+    }
+
+    public sealed class ProtectedSettings
+    {
+        [Saved] public List<Profile> Profiles = [new()];
+    }
+
+    [Fact]
+    public void Hidden_saved_lists_use_the_same_projection_on_connect_and_live_changes()
+    {
+        var app = LaniakeaMenu.Create(new ProtectedSettings(), new LaniakeaOptions
+            { Title = _name, DataDirectory = _folder, AutoSave = false });
+        _cleanup.Add(app);
+        var bridge = app.OpenBridge(_name);
+        var frame = app.Attach(new FakeBackend());
+        Fonts.UseBuiltIn();
+        var link = Link();
+        Until(() => link.Connected, frame, link);
+        void Check(string name)
+        {
+            var json = link.Get("Profiles", "");
+            Assert.Contains(name, json);
+            Assert.DoesNotContain("private-", json);
+            Assert.DoesNotContain("Secret", json);
+            Assert.DoesNotContain("Local", json);
+        }
+        Check("first");
+        var received = new List<string>();
+        link.Changed += (key, value) => { if (key == "Profiles") received.Add(value); };
+        app.Set(s => s.Profiles[0].Name = "second");
+        Until(() => received.Count != 0, frame, link);
+        Check("second");
+        Assert.All(received, value => Assert.DoesNotContain("private-", value));
+        Assert.False(bridge.SyncIncomplete);
+        Assert.Null(link.Problem);
+    }
 }

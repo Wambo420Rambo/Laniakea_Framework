@@ -31,6 +31,103 @@ public sealed class StateAuditTests : IDisposable
     };
 
     [Fact]
+    public void A_read_lock_that_allows_rename_must_not_move_healthy_settings()
+    {
+        var path = Path.Combine(_folder, "healthy.json");
+        File.WriteAllText(path, """{"settings":{"Speed":77}}""");
+        var original = File.ReadAllBytes(path);
+        var sample = new Sample();
+        var file = new SettingsFile(MenuModel.Build(sample), path, null);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Delete))
+            Assert.Equal(0, file.Load());
+        Assert.True(file.IsReadOnly);
+        Assert.NotNull(file.LoadProblem);
+        Assert.Null(file.BrokenCopy);
+        sample.Speed = 44;
+        file.MarkChanged(0);
+        file.Flush();
+        Assert.False(file.Save());
+        Assert.Equal(original, File.ReadAllBytes(path));
+        var restarted = new SettingsFile(MenuModel.Build(sample), path, null);
+        Assert.Equal(1, restarted.Load());
+        Assert.Equal(77, sample.Speed);
+        Assert.False(restarted.IsReadOnly);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_second_config_writer_cannot_lose_its_update_during_serialization(int version)
+    {
+        var path = Path.Combine(_folder, "Race.json");
+        File.WriteAllText(path, """{"version":1,"settings":{"Speed":1}}""");
+        var first = MenuModel.Build(new Sample());
+        var second = MenuModel.Build(new Sample { Speed = 77 });
+        var winner = new ConfigStore(() => second.AllRows, _folder) { Version = version };
+        var stale = new ConfigStore(() =>
+        {
+            Assert.Null(winner.SaveExisting("Race"));
+            return first.AllRows;
+        }, _folder);
+        Assert.NotNull(stale.SaveExisting("Race"));
+        var result = JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.Equal(version, result["version"]!.GetValue<int>());
+        Assert.Equal(77, result["settings"]!["Speed"]!.GetValue<int>());
+        Assert.False(File.Exists(path + ".lock"));
+    }
+
+    [Fact]
+    public void A_busy_config_refuses_replacement_and_deletion()
+    {
+        var model = MenuModel.Build(new Sample());
+        var store = new ConfigStore(() => model.AllRows, _folder);
+        Assert.Null(store.Save("Busy"));
+        var path = Path.Combine(_folder, "Busy.json");
+        var original = File.ReadAllBytes(path);
+        using (File.Create(path + ".lock"))
+        {
+            Assert.NotNull(store.SaveExisting("Busy"));
+            Assert.NotNull(store.Delete("Busy"));
+        }
+        Assert.Equal(original, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_theme_save_refuses_collisions_and_oversize_content()
+    {
+        var path = Path.Combine(_folder, "ocean.json");
+        const string original = """{"name":"Ocean","Accent":"#33AAFF"}""";
+        ThemeEditor.SaveNew(path, original);
+        Assert.ThrowsAny<IOException>(() => ThemeEditor.SaveNew(path, "{}"));
+        Assert.Equal(original, File.ReadAllText(path));
+        var other = Path.Combine(_folder, "other.json");
+        Assert.Throws<IOException>(() => ThemeEditor.SaveNew(other, new string('ä', (int)FileLimits.ThemeBytes)));
+        Assert.False(File.Exists(other));
+        Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
+        var registry = new ThemeRegistry(new Theme(), null, _folder, _ => { });
+        registry.Tick(10_000);
+        Assert.NotNull(registry.Get("Ocean"));
+    }
+
+    private sealed class PictureOnly
+    {
+        [Picture] public string? Background = "old.png";
+    }
+
+    [Fact]
+    public void A_single_explicit_null_can_clear_a_shared_picture()
+    {
+        var sample = new PictureOnly { Background = null };
+        var model = MenuModel.Build(sample);
+        var sharing = new ConfigSharing(() => model.AllRows, ShareCode.AppId("picture"));
+        var code = sharing.ToCode(false);
+        sample.Background = "old.png";
+        Assert.Null(sharing.Read(code, out var json));
+        Assert.Equal(1, sharing.Apply(sharing.Prepare(json)));
+        Assert.Null(sample.Background);
+    }
+
+    [Fact]
     public void A_closed_app_cannot_overwrite_an_unrelated_value_saved_by_its_successor()
     {
         var options = Options();
@@ -351,5 +448,67 @@ public sealed class StateAuditTests : IDisposable
             }
             owner.Join(TimeSpan.FromSeconds(5));
         }
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData("{\"settings\":{},\"settings\":{}}")]
+    [InlineData("{}")]
+    [InlineData("{\"settings\":[]}")]
+    public void Invalid_config_structure_survives_overwrite(string original)
+    {
+        var model = MenuModel.Build(new Sample());
+        var store = new ConfigStore(() => model.AllRows, _folder);
+        var path = Path.Combine(_folder, "Ocean.json");
+        File.WriteAllText(path, original);
+        Assert.NotNull(store.SaveExisting("Ocean"));
+        Assert.Equal(original, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Confirmation_expires_when_the_same_filename_gets_new_contents()
+    {
+        var model = MenuModel.Build(new Sample());
+        var store = new ConfigStore(() => model.AllRows, _folder);
+        var control = new ConfigsControl();
+        Assert.Null(store.Save("Ocean"));
+        var revision = store.Revision("Ocean");
+        Assert.False(control.ConfirmOverwrite("Ocean", 1, revision));
+        var path = Path.Combine(_folder, "Ocean.json");
+        const string changed = """{"settings":{"Speed":17}}""";
+        File.WriteAllText(path, changed);
+        var next = store.Revision("Ocean");
+        Assert.False(control.ConfirmOverwrite("Ocean", 2, next));
+        Assert.NotNull(store.SaveExisting("Ocean", revision));
+        Assert.Equal(changed, File.ReadAllText(path));
+        Assert.True(control.ConfirmOverwrite("Ocean", 3, next));
+        Assert.Null(store.SaveExisting("Ocean", next));
+    }
+
+    [Fact]
+    public void A_theme_is_only_confirmed_after_the_registry_can_read_it()
+    {
+        var themes = new ThemeRegistry(new Theme(), null, _folder, _ => { });
+        var path = Path.Combine(_folder, "Ocean.json");
+        ThemeEditor.SaveNew(path, """{"name":"Ocean","Accent":"#33AAFF"}""");
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(ThemeEditor.ReloadSaved(themes, "Ocean"));
+        Assert.True(ThemeEditor.ReloadSaved(themes, "Ocean"));
+    }
+
+    [Fact]
+    public void Closing_before_draw_reports_the_newer_file_and_keeps_it_intact()
+    {
+        var options = Options();
+        const string original = """{"version":99,"settings":{}}""";
+        File.WriteAllText(options.SettingsFile!, original);
+        using var app = LaniakeaMenu.Create(new Sample(), options);
+        app.Attach(new FakeBackend());
+        app.Dispose();
+        Assert.Contains(app.Log.Entries, entry => entry.Text.Contains("version 99"));
+        Assert.Null(app.Error);
+        Assert.Equal(original, File.ReadAllText(options.SettingsFile!));
     }
 }

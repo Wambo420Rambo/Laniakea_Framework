@@ -10,21 +10,21 @@ are documented so you can read a log or build a client in another language.
 
 <p className="ref-header">Internal wire identifier <code>4</code> (oldest still spoken: <code>3</code>) · named pipe <code>Laniakea.Bridge.&lt;name&gt;</code> (default; a prefix both sides pass changes it) · <code>src/Laniakea.Bridge/Wire.cs</code></p>
 
-## Example: turn on Log test
+## Example: turn on immortality
 
-In the [BepInEx starter](../getting-started/bepinex.mdx), the menu's
-`LogTest` toggle starts off. These are selected **menu → game** lines from
+In the [tutorial](../getting-started/bepinex.mdx), the menu's
+`Immortality` toggle starts off. These are selected **menu → game** lines from
 a fresh session. `[TAB]` represents an actual tab on the wire.
 
 ```text
-set[TAB]LogTest[TAB]false
+set[TAB]Immortality[TAB]false
 ready
-set[TAB]LogTest[TAB]true
+set[TAB]Immortality[TAB]true
 ```
 
 `ready` marks the end of the initial settings. The last line is sent when
-you turn the toggle on. The plugin handles it with `link.Get("LogTest", false)`
-inside its `Changed` callback. You don't write the wire lines yourself.
+you turn the toggle on. The plugin then gets a `Changed` callback, and
+`link.Get("Immortality", false)` returns `true`. You don't write the wire lines yourself.
 
 ## Format
 
@@ -44,8 +44,38 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 - A line longer than 1 MiB drops the connection, and the link connects again.
   Neither side sends a line that long: the menu skips the setting and warns
   once in `menu.Log`, so the game keeps the value it had (or its fallback);
-  the game skips the `Publish` or `Note` and warns once in `link.Log`.
+  the game skips the `Set`, `Publish` or `Note` and warns once in `link.Log`.
 - A list value nested deeper than 64 levels is not read.
+- Game-side collection JSON stops growing at the line-size limit while being
+  written. Cycles on the current path and deeper collections are written as
+  `null`; recursive computed struct properties are omitted. Collection-valued
+  dictionary keys are refused rather than formatted as separate JSON. An oversized
+  graph or a value that throws during formatting is not sent at all. The wire
+  limit also counts UTF-8 encoding, escaping, the command, name and newline;
+  large text fields are checked before allocating the escaped line.
+- Menu-side collection JSON is written through a size-limited UTF-8 writer using the same
+  generated metadata and privacy filters. If reading or formatting a setting
+  fails, it is skipped, named in the menu log and the sync is marked incomplete.
+  Before applying an incoming `put`, the menu also validates the saved JSON
+  against the same size budget, so computed properties cannot expand an
+  incoming setting indefinitely during validation. This also bounds bytes
+  written directly by a custom JSON converter to the writer before it returns.
+- If a menu setting handler throws while applying a `put`, the menu sends a
+  generic refusal (`no`) without the exception text. Other requests can still
+  be processed. Refusal does not roll back side effects of a user setter.
+
+## Incomplete settings sync
+
+Either side can send the optional `partial` line after hello.
+The menu reports serialization failures and settings above the line limit.
+The plugin reports rejected updates beyond 10,000 names or its 8 MiB
+retained settings budget. The warning is local first. Delivery to the other
+endpoint is best effort. Older versions can ignore or log an unknown line.
+
+The connection can still reach `ready`. Check `link.Problem` before using
+a group of settings that must agree. A skipped value may retain its previous
+value or use its fallback. Correct the cause and reconnect to clear the
+warning. An empty warning does not acknowledge individual updates.
 
 ## Messages
 
@@ -54,6 +84,7 @@ inside its `Changed` callback. You don't write the wire lines yourself.
 | → menu | `hello <newest> <pid> <oldest>` | The formats the game speaks and its process id. The menu checks the id against the pipe. |
 | → game | `hello <format>` | The highest format both speak. If there is none, the menu sends `error` instead. |
 | → game | `set <name> <value>` | One setting. Sent for eligible shared settings after `hello` (subject to the line limit), then for changes. |
+| Both | `partial` | One or more settings were skipped during this session. |
 | → game | `ready` | Ends initial sync. The link becomes ready and queues `MenuConnected` for delivery in `Poll`. |
 | → game | `menu open` / `menu closed` | Menu visibility. After initial sync, visibility changes queue `MenuToggled` for delivery in `Poll`. |
 | → game | `press <name>` | A forwarded button press; callbacks registered with `On` are delivered in `Poll`. |
@@ -82,19 +113,18 @@ supported value type in both directions; `Wire.cs`, `Names.cs` and
 | `enum` | The member's name (read case-insensitively) | `Far` |
 | `Vector2` / `Vector3` / `Vector4` | Components joined by commas, each round-trip (`R`) | `1,0.5,0,1` |
 | Colour (`[Color]`) | A `Vector4`: red, green, blue, alpha, each 0–1 | `0.85,0.15,0.15,1` |
+| A single Unity `Vector2`, `Vector3`, `Vector4`, `Color` or `Color32` (game → menu) | The same comma form. `Color32` channels are divided by 255. Inside a list it is a JSON object. | `1.5,-2,3` |
 | `Bind` (`[Keybind]`) | `Key:Mode`; mode is `Hold`, `Toggle`, `Always` or `Off`. Read with `LinkBind.TryParse` | `Mouse4:Hold` |
 | List, array or set (`HashSet<T>`, `ISet<T>`) | JSON. Strings and enum names are quoted; numbers use invariant culture. | `["a","b"]`, `[1,2,3]` |
 | `byte[]` | A JSON array of numbers (the game also reads Base64 from an older menu) | `[1,2,3]` |
 | An object inside a list | A JSON object of its public fields and properties, named by `[JsonPropertyName]` where set | `[{"Name":"A","fov_value":30}]` |
-| A dictionary inside a list item | A JSON object, keys as text | `[{"Counts":{"kills":7}}]` |
+| A dictionary inside a list item | A JSON object, keys as scalar text (not collections) | `[{"Counts":{"kills":7}}]` |
 | `null` | An empty field | `set Target ` |
 
-**Since 1.5.0:** Both sides encode non-finite floats inside collections as
-JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`. In 1.4.0, the game-side
-writer used `null` and the game-side reader did not decode the menu's quoted
-values as floats. Use finite collection values with 1.4.0 game clients.
+Both sides encode non-finite floats inside collections as
+JSON strings: `"NaN"`, `"Infinity"` or `"-Infinity"`.
 
-**Since 1.6.0:** On the game side, `[JsonIgnore]` counts as it does in
+On the game side, `[JsonIgnore]` counts as it does in
 System.Text.Json: without a condition (or `Always`) the member is left out,
 `WhenWritingNull` and `WhenWritingDefault` leave out only a `null` or default
 value, and `Never` keeps it. A `[JsonPropertyName]` that repeats another
@@ -105,10 +135,13 @@ Numbers are read with the invariant culture and allow thousands separators:
 tested (`BridgeValueParsingTests`); send numbers as the writer above does.
 
 A value the other side can't read as the setting's type is refused (`put`) or
-ignored and the fallback kept (`Get`). Nesting deeper than 64 levels is not
+ignored and the fallback kept (`Get`). A `put` with `NaN` or infinity, alone or
+inside a vector, list or object, is refused too: a settings file can't hold it.
+If the value's saved JSON exceeds the line limit or fails serialization, the
+menu also refuses it before replacing the old value.
+Nesting deeper than 64 levels is not
 read on either side, so the game side writes a list, map or object below that
 depth as `null`, and an object that contains itself as `null` where it repeats.
-Before 1.6.0 the game side wrote `null` below 8 levels.
 
 ## A session
 
@@ -118,17 +151,17 @@ sequenceDiagram
     participant M as Menu (LaniakeaBridge)
     G->>M: hello 4 4812 3
     M->>G: hello 4
-    M->>G: set Immortal false
+    M->>G: set Immortality false
     M->>G: set Speed 1
     M->>G: ready
     M->>G: menu closed
     Note over G: MenuConnected
     G->>M: pub Enemies 7
-    M->>G: set Immortal true
-    Note over G: Changed("Immortal", "true")
-    M->>G: press AddRevives
-    Note over G: On("AddRevives") runs in Poll
-    G->>M: note Success Revives added
+    M->>G: set Immortality true
+    Note over G: Changed("Immortality", "true")
+    M->>G: press AddGold
+    Note over G: On("AddGold") runs in Poll
+    G->>M: note Success Gold added
     G->>M: put Speed 2
     M->>G: set Speed 2
     Note over G: Changed("Speed", "2")
@@ -156,9 +189,9 @@ sequenceDiagram
 | `note` from the game | at most 5 notifications a second; the rest are only logged |
 | Lines waiting for the game (menu side) | 4,096; past that lines are dropped and logged once (and shown, since button presses are lost), then every setting is sent again, in parts of 2,048 as the game reads; a `ready` that was dropped follows the last part |
 | Lines waiting for the menu (game side) | 1,024; past that `Publish` and `Note` are dropped and logged once per connection |
-| Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Publish` or `Note` longer than that isn't sent, with one warning; the game's `Get` keeps returning the last value it had, or its fallback |
+| Longest line | 1 MiB; a longer one drops the connection. Neither side sends one: a setting, `Set`, `Publish` or `Note` longer than that isn't sent, with one warning; the receiver keeps its previous value, or its fallback |
 
-**Since 1.5.0:** Both send queues also limit estimated retained data to
+Both send queues also limit estimated retained data to
 8 MiB, and the callback queue has a 4 MiB limit. Waiting `Publish` updates to
 the same name keep only the latest sample; this does not add a per-value
 receipt or change the wire format. See [Security](../features/security.md).

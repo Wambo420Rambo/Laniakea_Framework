@@ -20,7 +20,7 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 | What is searched | How it ranks |
 |---|---|
 | Page names | Scored like labels, plus a small bonus: a page wins over a setting with the same kind of match, but a setting whose label *starts with* the text still comes before a page that only *contains* it. |
-| Setting labels, options under a cog included | The whole label starting with the text ranks highest, then a word starting with it, then a match inside a word. |
+| Setting labels, options behind a gear included | The whole label starting with the text ranks highest, then a word starting with it, then a match inside a word. |
 | Card titles | "filters" finds every row of the *Filters* card. |
 | `Description` texts | From 3 characters on, below label matches. |
 
@@ -28,9 +28,9 @@ Press **Ctrl+K** (or click the search box in the sidebar) and type.
 - Search follows the active language, including translated
   descriptions. Scroll with the wheel or arrow keys to reach later matches.
   Selecting a result expands its parent options and list entry.
-- **Since 1.5.0:** Search finds rows in nested `[ListOf]` editors before the
+- Search finds rows in nested `[ListOf]` editors before the
   list has been opened. Selecting a result opens all containing items and
-  the option cogs needed to bring the row into view.
+  the gears needed to bring the row into view.
 - Rows and cards hidden by `ShowIf` are left out. A nested list result is also
   left out when a containing row or item is hidden by a condition.
 - **Up**/**Down** pick a result, **Enter** jumps to it (page, tab and card),

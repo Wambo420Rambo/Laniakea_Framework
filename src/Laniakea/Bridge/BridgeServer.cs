@@ -40,7 +40,7 @@ internal sealed partial class BridgeServer : IDisposable
 
     private volatile Session? _session;
     public bool IsCurrent(Session session) => ReferenceEquals(_session, session);
-    internal enum SendResult { Unavailable, Queued, Full, TooLong }
+    internal enum SendResult { Unavailable, Queued, Full, TooLong, Skipped }
     private volatile NamedPipeServerStream? _current;
 
     /// <summary>How long <see cref="Dispose"/> waits for the bridge's threads to end.</summary>

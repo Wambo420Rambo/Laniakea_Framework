@@ -422,4 +422,120 @@ public sealed class ReviewRegressionTests : IDisposable
         Assert.False(DateControl.CanMove(new DateOnly(9999, 12, 1), 1));
         Assert.True(DateControl.CanMove(new DateOnly(2026, 12, 1), 1));
     }
+
+    [Fact]
+    public void Unreadable_rows_and_hotkeys_survive_unrelated_saves_but_yield_to_edits()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var sample = new Sample();
+        var model = MenuModel.Build(sample);
+        var file = new SettingsFile(model, path, () => new Sample());
+        var warnings = new List<string>();
+        file.Values.Unreadable = warnings.Add;
+        File.WriteAllText(path, """{"settings":{"Strength":"future","Content":{"next":1},"Enabled.hotkey":"FutureKey"}}""");
+        file.Load();
+        Assert.Equal(3, warnings.Count);
+        sample.Enabled = true;
+        Assert.True(file.Save());
+        JsonNode Read() => JsonNode.Parse(File.ReadAllText(path))!["settings"]!;
+        Assert.Equal("future", Read()["Strength"]!.GetValue<string>());
+        Assert.Equal(1, Read()["Content"]!["next"]!.GetValue<int>());
+        Assert.Equal("FutureKey", Read()["Enabled.hotkey"]!.GetValue<string>());
+        sample.Content = "changed";
+        sample.Strength = 30;
+        Assert.True(file.Save());
+        Assert.Equal("changed", Read()["Content"]!.GetValue<string>());
+        Assert.Equal(30, Read()["Strength"]!.GetValue<int>());
+        file.Reset(10);
+        Assert.True(file.Save());
+        Assert.Equal("F6", Read()["Enabled.hotkey"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Unreadable_values_and_hotkeys_yield_to_edits_even_when_reverted_before_saving()
+    {
+        using var app = App();
+        var file = app.SettingsStore;
+        File.WriteAllText(file.Path!, """{"settings":{"Strength":"future","Enabled.hotkey":"FutureKey"}}""");
+        file.Load();
+        var changes = app.Setup.Changes;
+        var hotkey = app.Setup.Model.AllRows.Single(row => row.Hotkey != null).Hotkey!;
+        app.Settings.Strength = 30;
+        hotkey.Key = Key.F8;
+        Assert.Equal(2, changes.CheckAndSettle(ChangeReason.User).Count);
+        app.Settings.Strength = 10;
+        hotkey.Key = Key.F6;
+        Assert.Equal(2, changes.CheckAndSettle(ChangeReason.User).Count);
+        Assert.True(file.Save());
+        var saved = JsonNode.Parse(File.ReadAllText(file.Path!))!["settings"]!;
+        Assert.Equal(10, saved["Strength"]!.GetValue<int>());
+        Assert.Equal("F6", saved["Enabled.hotkey"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Backup_keeps_only_the_previous_published_settings()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var backup = path + ".laniakea.bak";
+        var writer = new BackgroundWriter { KeepPrevious = true };
+        Assert.True(writer.Write(path, "one", SettingsFile.CloseWait));
+        Assert.False(File.Exists(backup));
+        Assert.True(writer.Write(path, "two", SettingsFile.CloseWait));
+        Assert.Equal("one", File.ReadAllText(backup));
+        Assert.True(writer.Write(path, "three", SettingsFile.CloseWait));
+        Assert.Equal("two", File.ReadAllText(backup));
+        Assert.Equal("three", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Delete_refuses_new_content_under_the_confirmed_filename()
+    {
+        var model = MenuModel.Build(new Sample());
+        var store = new ConfigStore(() => model.AllRows, _folder);
+        var list = new ConfigList(store) { Active = "Build", Autoload = "Build" };
+        Assert.Null(store.Save("Build"));
+        var revision = store.Revision("Build");
+        var path = Path.Combine(_folder, "Build.json");
+        const string replacement = """{"settings":{"Enabled":true}}""";
+        File.WriteAllText(path, replacement);
+        Assert.NotNull(ConfigsControl.Delete(list, "Build", revision));
+        Assert.Equal(replacement, File.ReadAllText(path));
+        Assert.Equal("Build", list.Active);
+        Assert.Equal("Build", list.Autoload);
+        Assert.Null(ConfigsControl.Delete(list, "Build", store.Revision("Build")));
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void Published_share_example_previews_then_applies_in_the_matching_menu()
+    {
+        const string code = "CFG1-Guide17-iw6AeyJFbmFibGVkIjp0cnVlLCJTdHJlbmd0aCI6NzV9Aw-679ab224";
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+            { ConfigsPage = true, DataDirectory = _folder, Identity = new RuntimeIdentity { AppId = "Guide17" } });
+        var pages = app.Setup.Pages!;
+        pages.ReadConfigCode(code);
+        Assert.Equal(2, pages.ImportSummary.Length);
+        pages.CancelImport();
+        Assert.Equal(10, app.Settings.Strength);
+        Assert.False(app.Settings.Enabled);
+        pages.ReadConfigCode(code);
+        pages.ApplyImport();
+        Assert.Equal(75, app.Settings.Strength);
+        Assert.True(app.Settings.Enabled);
+    }
+
+    [Fact]
+    public void Stale_preview_cancels_the_whole_import_before_any_edit()
+    {
+        using var app = LaniakeaMenu.Create(new Sample(), new LaniakeaOptions
+            { ConfigsPage = true, DataDirectory = _folder });
+        var pages = app.Setup.Pages!;
+        pages.ReadConfigCode("""{"settings":{"Enabled":true,"Strength":90}}""");
+        Assert.True(pages.ImportPending);
+        app.Settings.Strength = 50;
+        pages.ApplyImport();
+        Assert.False(pages.ImportPending);
+        Assert.False(app.Settings.Enabled);
+        Assert.Equal(50, app.Settings.Strength);
+    }
 }

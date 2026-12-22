@@ -37,13 +37,42 @@ internal static class Migration
         if (document?["version"] is not { } node) return true; // absent or null
         if (node is not JsonValue value || node.GetValueKind() != JsonValueKind.Number) return false;
         if (value.TryGetValue<int>(out version)) return version >= 1;
-        // 2.0 is a whole number too; 99.5 and 2147483648 aren't one this app can hold.
-        if (value.TryGetValue<double>(out var number) && number == Math.Floor(number) && number is >= 1 and <= int.MaxValue)
+        // A double can round 1.0000000000000001 to 1. Count decimal places
+        // in the original JSON token before accepting a decimal or exponent.
+        var token = value.ToJsonString().AsSpan();
+        var e = token.IndexOfAny('e', 'E');
+        var exponent = 0;
+        if (e >= 0)
         {
-            version = (int)number;
-            return true;
+            if (!int.TryParse(token[(e + 1)..], System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out exponent)) return false;
+            token = token[..e];
         }
-        return false;
+        var dot = token.IndexOf('.');
+        var fraction = dot < 0 ? 0 : token.Length - dot - 1;
+        long digits = 0;
+        var zeros = 0;
+        foreach (var c in token)
+        {
+            if (c == '.') continue;
+            if (c == '-') return false;
+            if (c == '0') { zeros++; continue; }
+            if (digits != 0)
+            {
+                if (zeros > 9) return false;
+                for (var i = 0; i < zeros; i++) digits *= 10;
+                if (digits > int.MaxValue) return false;
+            }
+            zeros = 0;
+            digits = digits * 10 + (c - '0');
+            if (digits > int.MaxValue) return false;
+        }
+        var power = (long)exponent - fraction + zeros;
+        if (digits == 0 || power is < 0 or > 9) return false;
+        for (var i = 0; i < power; i++) digits *= 10;
+        if (digits > int.MaxValue) return false;
+        version = (int)digits;
+        return true;
     }
 
     // Named config files and pasted JSON use the same schema rules. Compact codes do not have a document version.
@@ -78,7 +107,7 @@ internal static class Migration
         if (from >= version) return document;
         try
         {
-            return migrate(document, from);
+            return migrate(document, from) ?? throw new InvalidOperationException("Expected a JSON object, got null.");
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

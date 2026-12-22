@@ -34,7 +34,7 @@ var link = LaniakeaLink.Connect("Bloodshed");
             link.On("AddRevives", () => player.Revives += 3); // a [Button] in the menu
             // every frame, on the game's thread:
             link.Poll();
-            if (link.Get("Immortal", false)) player.Health = player.MaxHealth;
+            if (link.Get("Immortality", false)) player.Health = player.MaxHealth;
             link.Publish("Enemies", enemies.Count);            // shown in the menu
             link.Note("Saved");                                 // a notification in the menu
 ```
@@ -142,7 +142,7 @@ settings sends one line each when it connects.
 
 #### `public event Action? MenuConnected`
 
-Raised in `Poll` when the menu connects (all settings have arrived by then).
+Raised in `Poll` when the menu reaches ready. Check `Problem` for skipped settings.
 
 #### `public event Action? MenuLost`
 
@@ -186,13 +186,14 @@ is not run later.
 
 #### `public string? Problem { get; }`
 
-Why the connection failed, in plain language, or null if no failure was
-reported. `Log` may include technical details.
+Connection failure or incomplete settings sync, otherwise null.
+Check this even while connected. `Log` may include technical details.
 
 #### `public void Publish(string name, object? value)`
 
 Sends a live value to the menu (read there with `menu.Bridge.Value`). Dropped while not connected.
-A value over 1 MB as text is not sent (the menu would drop the connection); `Log` says so once per name.
+A value that cannot be formatted, or exceeds the 1 MB line limit, is not sent;
+`Log` says so once per name. The connection stays open.
 
 #### `public void Set(string name, object? value)`
 
@@ -202,6 +203,7 @@ Asks the menu to change a setting. The menu applies it like its own code would
 `Changed` callbacks. Setting the current value is not acknowledged separately.
 Dropped while not connected. A refusal (no such setting, a value that doesn't
 fit, or the menu turned this off) is written to `Log` once per name.
+A value that cannot be formatted, or exceeds the line limit, is not sent.
 
 #### `public Laniakea.Bridge.LinkSetting<T?> Setting<T>(string name, T? fallback = default)`
 

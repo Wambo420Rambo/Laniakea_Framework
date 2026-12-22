@@ -69,7 +69,8 @@ internal static class ShareCode
         if (last < 0) return NotACode(theme);
         var knownPrefix = accepted.Any(pair => parts[0].Equals(pair.Prefix, StringComparison.OrdinalIgnoreCase));
         if (!knownPrefix) return NotACode(theme);
-        if (!accepted.Any(pair => parts[1].Equals(pair.AppId, StringComparison.OrdinalIgnoreCase)))
+        if (!accepted.Any(pair => parts[0].Equals(pair.Prefix, StringComparison.OrdinalIgnoreCase)
+            && parts[1].Equals(pair.AppId, StringComparison.OrdinalIgnoreCase)))
             return "That code is for a different app.";
         var data = parts[2][..last];
         if (!uint.TryParse(parts[2][(last + 1)..], System.Globalization.NumberStyles.HexNumber, null, out var checksum)

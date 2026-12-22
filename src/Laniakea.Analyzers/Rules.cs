@@ -43,6 +43,12 @@ internal static class Rules
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
         description: "Rows are ordered by the line and file the compiler fills in. A custom control attribute's constructor needs [CallerLineNumber] int line = 0, [CallerFilePath] string file = \"\" and passes both to the base constructor.");
 
+    public static readonly DiagnosticDescriptor SavedContainer = new(
+        "LUI008", "Saved type has no generated JSON metadata",
+        "Laniakea cannot generate JSON for '{0}' in this saved value; use a supported type or an accessible non-generic record",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true,
+        description: "Trimmed and Native AOT builds require a supported saved type, including nested collection arguments.");
+
     public static readonly DiagnosticDescriptor SettingsRoot = new(
         "LUI007", "Settings root cannot be generated for trimming or Native AOT",
         "Laniakea cannot generate a description for settings root '{0}'; use a public or internal non-generic class with supported settings members",

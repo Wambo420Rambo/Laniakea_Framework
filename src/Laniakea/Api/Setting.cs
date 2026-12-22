@@ -44,7 +44,8 @@ public sealed class Setting<TValue>
     /// Changes the setting: like <c>menu.Set(s =&gt; s.Fov, value)</c>. Safe from any
     /// thread; kept in range, reported as <see cref="ChangeReason.Code"/>, saved.
     /// While a nested settings object is <c>null</c>, it does nothing. While a change
-    /// waits for the menu thread, a newer one replaces it: the newest value wins.
+    /// waits for the menu thread, a newer one replaces it: the newest value wins,
+    /// unless a whole-settings <c>menu.Set(s =&gt; ...)</c> was queued in between.
     /// </summary>
     /// <exception cref="ArgumentException">The member can't be written (a get-only property or a readonly field).</exception>
     public void Set(TValue value) => _onMenuThread(_member.Problem is { } problem

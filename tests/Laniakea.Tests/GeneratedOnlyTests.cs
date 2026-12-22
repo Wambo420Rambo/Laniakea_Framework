@@ -15,6 +15,36 @@ public sealed class GeneratedOnlyTests
 {
     private static readonly JsonSerializerOptions GeneratedOnly = ValueJson.Make(bridge: false, reflection: false);
 
+    public sealed record HistoryEntry(string Label, int? Count);
+    public sealed class HistorySettings
+    {
+        [Saved] public Queue<HistoryEntry> Recent = new();
+    }
+
+    [Fact]
+    public void Queued_records_keep_order_and_nulls_without_reflection()
+    {
+        var settings = new HistorySettings();
+        settings.Recent.Enqueue(new HistoryEntry("first", null));
+        settings.Recent.Enqueue(new HistoryEntry("second", 7));
+        var info = ValueJson.Info<Queue<HistoryEntry>>(GeneratedOnly);
+        var json = JsonSerializer.Serialize(settings.Recent, info);
+        Assert.Equal(JsonSerializer.Serialize(settings.Recent), json);
+        var restored = JsonSerializer.Deserialize(json, info)!;
+        Assert.Equal(new HistoryEntry("first", null), restored.Dequeue());
+        Assert.Equal(new HistoryEntry("second", 7), restored.Dequeue());
+        Assert.Empty(restored);
+    }
+
+    [Fact]
+    public void Missing_saved_metadata_identifies_the_key_before_a_write()
+    {
+        var error = Assert.Throws<NotSupportedException>(() =>
+            Saved<LinkedList<int>>.RequireMetadata("recent", GeneratedOnly));
+        Assert.Contains("recent", error.Message);
+        Assert.IsType<NotSupportedException>(error.InnerException);
+    }
+
     public static TheoryData<Type> Menus() => new() { typeof(global::Settings), typeof(global::RouteSettings), typeof(global::Waypoint) };
 
     [Theory]
