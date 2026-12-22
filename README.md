@@ -4,9 +4,7 @@
 
 **Modding Overlay for Singleplayer Games.**
 
-> **Project status** · 1.7.0 is the last version. Laniakea UI is no longer
-> maintained: no new features, fixes or support are planned. The packages,
-> the documentation and the source stay available.
+> **Project status** · 1.7.0 is the "last" version. I'm not actively maintaining this anymore.  What started as a fun vacation project came from my interest in learning game modding and cheating. Having to build a new UI every single time wasn't exactly enjoyable (I hate writing UIs), so I decided to build something fun instead and this is the result. My goal was to create an easy-to-use UI framework that lets you build interfaces quickly without overthinking the design, while still giving you the freedom to be creative. I've tried to iron out as many bugs as possible to make it feel like a proper framework. Did I actually pull that off? No clue. I'd never built a framework before, and thankfully, AI helped me achieve something I wouldn't have thought possible in such a short amount of time. I hope you Enjoy it i am open to any Feedback just Create a Githb Issue thanks.
 
 [Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
 [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
