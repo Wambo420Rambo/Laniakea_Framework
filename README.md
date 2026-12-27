@@ -7,7 +7,7 @@
   <p><strong><a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0">v1.7.0</a> &nbsp;&middot;&nbsp; .NET 10 &nbsp;&middot;&nbsp; Windows x64 &nbsp;&middot;&nbsp; <a href="LICENSE">MIT</a></strong></p>
   <p>
     <a href="https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra"><strong>Try live preview</strong></a> &nbsp;·&nbsp;
-    <a href="#quickstart"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
+    <a href="#quick-start"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
     <a href="https://wambo420rambo.github.io/Laniakea_Framework/">Documentation</a> &nbsp;·&nbsp;
     <a href="#made-with-laniakea-ui">Made with Laniakea</a>
   </p>
@@ -40,12 +40,12 @@ support or future releases are planned; feedback is welcome through GitHub issue
 > inject code or supply gameplay modifications. Your mod's game integration
 > is your responsibility.
 
-## Quickstart
+## Quick start
 
 Requires the .NET 10 SDK and Windows x64 (Windows 11 baseline).
 
 ```powershell
-dotnet new install Laniakea.Templates@1.7.0
+dotnet new install Laniakea.Templates
 dotnet new laniakea -n MyMod
 cd MyMod
 dotnet run -c Release
@@ -59,7 +59,7 @@ The template opens a working overlay with sample settings and a HUD. Press
 For a minimal menu in a `net10.0-windows` project, install the main package:
 
 ```powershell
-dotnet add package Laniakea --version 1.7.0
+dotnet add package Laniakea
 ```
 
 ```csharp
@@ -121,7 +121,7 @@ The menu does not need to be loaded into older Unity runtimes.
 Install the Bridge in the game plugin, not as a replacement for the main menu package:
 
 ```powershell
-dotnet add package Laniakea.Bridge --version 1.7.0
+dotnet add package Laniakea.Bridge
 ```
 
 Use matching menu and Bridge versions. See the [Bridge guide](https://wambo420rambo.github.io/Laniakea_Framework/bridge/overview).
