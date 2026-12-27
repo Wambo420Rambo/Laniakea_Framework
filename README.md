@@ -1,16 +1,10 @@
 <!-- Laniakea UI -->
 <div align="center">
-  <img src="assets/icon.png" alt="Laniakea UI logo" width="104" />
+  <img src="assets/icon.png" alt="Laniakea UI logo" width="64" />
   <h1>Laniakea UI</h1>
   <p><strong>Build the mod. Not the UI.</strong></p>
   <p>An attribute-driven C# UI framework for custom mod menus, settings interfaces and overlays in single-player Windows games.</p>
-  <p>
-    <a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0"><img alt="Release 1.7.0" src="https://img.shields.io/badge/release-1.7.0-5965D8?style=flat-square"/></a>
-    <a href="https://www.nuget.org/packages/Laniakea/1.7.0"><img alt="NuGet Laniakea" src="https://img.shields.io/badge/NuGet-Laniakea-004880?style=flat-square&amp;logo=nuget"/></a>
-    <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&amp;logo=dotnet"/></a>
-    <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1677B6?style=flat-square"/>
-    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3A936A?style=flat-square"/></a>
-  </p>
+  <p><strong><a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0">v1.7.0</a> &nbsp;&middot;&nbsp; .NET 10 &nbsp;&middot;&nbsp; Windows x64 &nbsp;&middot;&nbsp; <a href="LICENSE">MIT</a></strong></p>
   <p>
     <a href="https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra"><strong>Try live preview</strong></a> &nbsp;·&nbsp;
     <a href="#quickstart"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
