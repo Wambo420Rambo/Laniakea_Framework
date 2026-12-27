@@ -1,45 +1,136 @@
-# Laniakea UI
+<!-- Laniakea UI -->
+<div align="center">
+  <img src="assets/icon.png" alt="Laniakea UI logo" width="104" />
+  <h1>Laniakea UI</h1>
+  <p><strong>Build the mod. Not the UI.</strong></p>
+  <p>An attribute-driven C# UI framework for custom mod menus, settings interfaces and overlays in single-player Windows games.</p>
+  <p>
+    <a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0"><img alt="Release 1.7.0" src="https://img.shields.io/badge/release-1.7.0-5965D8?style=flat-square"/></a>
+    <a href="https://www.nuget.org/packages/Laniakea/1.7.0"><img alt="NuGet Laniakea" src="https://img.shields.io/badge/NuGet-Laniakea-004880?style=flat-square&amp;logo=nuget"/></a>
+    <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&amp;logo=dotnet"/></a>
+    <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1677B6?style=flat-square"/>
+    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3A936A?style=flat-square"/></a>
+  </p>
+  <p>
+    <a href="https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra"><strong>Try live preview</strong></a> &nbsp;·&nbsp;
+    <a href="#quickstart"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
+    <a href="https://wambo420rambo.github.io/Laniakea_Framework/">Documentation</a> &nbsp;·&nbsp;
+    <a href="#made-with-laniakea-ui">Made with Laniakea</a>
+  </p>
+</div>
 
-<img src="assets/icon.png" alt="Laniakea UI" width="88" align="right" />
+[![Astra - a custom game mod menu with character overview, navigation and settings](docs-site/static/img/samples/customization-astra.png)](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra)
 
-**Modding Overlay for Singleplayer Games.**
+<p align="center"><em>Astra interactive browser demo — a UI simulation, not a native overlay test.</em></p>
 
-> **Project status** · 1.7.0 is the "last" version. I'm not actively maintaining this project anymore. What started as a fun vacation project came from my interest in learning game modding and cheating. Having to build a new UI every single time wasn't exactly enjoyable (I hate writing UIs), so I decided to build something fun instead, and this is the result.
->
-> My goal was to create an easy-to-use UI framework that lets you build interfaces quickly without overthinking the design, while still giving you the freedom to be creative. I've tried to fix as many bugs as possible before going into "maintenance mode."
->
-> Did I actually make a good and easy-to-use framework? I don't know, since this is my first time building one. AI helped me achieve this goal, which would otherwise have taken me months or even years to accomplish without major bugs.
->
-> I hope you enjoy it! I'm open to any feedback, so feel free to create a GitHub issue. Thanks!
+## Why Laniakea?
 
-[Documentation](https://wambo420rambo.github.io/Laniakea_Framework/) ·
-[Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) ·
-[Samples](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/samples) ·
-[Custom layouts](https://wambo420rambo.github.io/Laniakea_Framework/features/custom-layouts) ·
-[Made with Laniakea UI](#made-with-laniakea-ui) ·
-[API reference](https://wambo420rambo.github.io/Laniakea_Framework/api/laniakea)
+Laniakea turns a C# settings model into a working menu. Annotate fields with
+attributes, then choose a generated layout or draw your own. The framework
+handles common UI infrastructure so you can focus on the mod itself.
+
+| Define | Customize | Connect |
+|---|---|---|
+| 20+ controls, pages, search, undo and saving | Themes, custom layouts, HUD panels, fonts and notifications | Optional two-way Bridge for data and commands between a separate menu and a game plugin |
+
+**Best suited to:** developers building a richer single-player game mod menu
+with custom navigation, persistent settings, presets or HUDs; especially those
+who do not want to implement the UI infrastructure themselves.
+
+**Project status:** 1.7.0 is the final planned release. No active maintenance,
+support or future releases are planned; feedback is welcome through GitHub issues.
 
 > [!WARNING]
-> **Recommended only for single-player games without anti-cheat.**
-> Laniakea UI is not designed to be undetected. It makes no attempt to evade
-> anti-cheat, integrity checks or detection systems. Using it in multiplayer
-> games or games protected by anti-cheat can get your account banned.
+> Use only with single-player games without anti-cheat. Laniakea does not
+> bypass anti-cheat or integrity systems, and it does not read game memory,
+> inject code or supply gameplay modifications. Your mod's game integration
+> is your responsibility.
 
-[![Laniakea UI sample menu](docs-site/static/img/samples/overlay.png)](https://wambo420rambo.github.io/Laniakea_Framework/)
+## Quickstart
 
-Write a settings class, mark its fields with attributes, and Laniakea UI draws
-the complete menu: pages, cards, more than twenty controls, search, undo,
-saving, configs, themes, HUD panels, notifications and sounds. If the menu
-runs separately, the optional `Laniakea.Bridge` package connects a mod to it.
+Requires the .NET 10 SDK and Windows x64 (Windows 11 baseline).
 
-- **Try it in your browser:** [Wayfinder preview](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-wayfinder). It is a UI preview, not a native overlay test.
-- **Build a menu:** [Stable installation and version pins](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) and [First UI](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/first-menu). The menu targets Windows x64; use the .NET 10 SDK to build it.
-- **Play a mod:** Follow that mod's install instructions. The framework release ZIP supplies a NuGet package feed; it is not a mod installer.
+```powershell
+dotnet new install Laniakea.Templates@1.7.0
+dotnet new laniakea -n MyMod
+cd MyMod
+dotnet run -c Release
+```
 
-If a BepInEx plugin already has a few settings and doesn't need a custom menu,
-[BepInEx ConfigurationManager](https://github.com/BepInEx/BepInEx.ConfigurationManager)
-is the simpler way to display them. Laniakea is for a menu with its own
-navigation, presets, or HUD.
+The template opens a working overlay with sample settings and a HUD. Press
+**Insert** to show or hide it. No game or mod loader is required for this step.
+
+### Describe the UI in C#
+
+For a minimal menu in a `net10.0-windows` project, install the main package:
+
+```powershell
+dotnet add package Laniakea --version 1.7.0
+```
+
+```csharp
+using Laniakea;
+
+return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
+{
+    Title = "Practice Timer",
+    AutoSave = true,
+});
+
+public sealed class Settings
+{
+    [Page("Practice", Icon = Icon.User)]
+    [Section("Timer")]
+    [Toggle] public bool Enabled;
+    [Slider(1, 60, Step = 1)] public float Duration = 15;
+}
+```
+
+This creates a settings interface without hand-writing each widget.
+The controls store values; they do not implement timer or game logic.
+
+[First UI tutorial](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/first-menu) ·
+[Installation and version pins](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation)
+
+## Pick the right approach
+
+Laniakea is not the best tool for every UI. Choose based on what your project needs.
+
+| If you need… | Consider… |
+|---|---|
+| A generated mod menu with saving, navigation, presets and a custom HUD | **Laniakea UI** |
+| A simple editor for existing BepInEx configuration entries | [BepInEx ConfigurationManager](https://github.com/BepInEx/BepInEx.ConfigurationManager) |
+| Full control of a low-level immediate-mode UI and your own rendering integration | [ImGui.NET](https://github.com/ImGuiNET/ImGui.NET) |
+| Native Unity runtime interfaces built around Unity's UI system | [Unity UI Toolkit](https://docs.unity3d.com/Manual/UIElements.html) |
+
+## Compatibility and integration
+
+| Scenario | Approach |
+|---|---|
+| Standalone Windows overlay | `Laniakea` (`net10.0-windows`) |
+| Compatible .NET 10 Windows game host | Reference `Laniakea`; create the menu and call `Start()` without blocking the host |
+| Unity / BepInEx Mono or IL2CPP plugin | Separate .NET 10 menu plus optional `Laniakea.Bridge` on the game side |
+| Existing compatible ImGui render loop | Attach a compatible backend with `menu.Attach(yourBackend)` |
+
+The Bridge targets `netstandard2.0` and has no additional dependencies.
+Actual game/plugin compatibility depends on the loader, runtime and integration.
+The menu does not need to be loaded into older Unity runtimes.
+
+### NuGet packages
+
+| Package | Purpose |
+|---|---|
+| [Laniakea](https://www.nuget.org/packages/Laniakea/1.7.0) | Generated and custom menus |
+| [Laniakea.Bridge](https://www.nuget.org/packages/Laniakea.Bridge/1.7.0) | Optional game-side communication |
+| [Laniakea.Templates](https://www.nuget.org/packages/Laniakea.Templates/1.7.0) | Starter project template |
+
+Install the Bridge in the game plugin, not as a replacement for the main menu package:
+
+```powershell
+dotnet add package Laniakea.Bridge --version 1.7.0
+```
+
+Use matching menu and Bridge versions. See the [Bridge guide](https://wambo420rambo.github.io/Laniakea_Framework/bridge/overview).
 
 ## Samples
 
@@ -62,88 +153,47 @@ The previews show sample runs.
 
 [How both mods draw their menus](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/made-with)
 
-## Install
+## What's included
 
-Start with the template (.NET 10 SDK on Windows):
-
-```powershell
-dotnet new install Laniakea.Templates
-dotnet new laniakea -n MyMod
-cd MyMod
-dotnet run -c Release
-```
-
-For an existing `net10.0-windows` menu or host project:
-
-```powershell
-dotnet add package Laniakea
-```
-
-Only if a **separate** menu needs to talk to the game, add the companion
-package to the **game plugin** project:
-
-```powershell
-dotnet add package Laniakea.Bridge
-```
-
-See [Installation](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/installation) for the current stable version pins and project setup. When using the Bridge, use matching versions for the menu and game plugin.
-
-## Quick start
-
-```csharp
-using Laniakea;
-
-return LaniakeaMenu.Run(new Settings(), new LaniakeaOptions
-{
-    Title = "My Mod",
-    AutoSave = true,
-});
-
-public sealed class Settings
-{
-    [Page("Player", Icon = Icon.User)]
-    [Section("Movement")]
-    [Toggle] public bool Enabled;
-    [Slider(1, 10, Step = 0.5f)] public float Speed = 1;
-}
-```
-
-Press **Insert** to show or hide the menu. Without a target, shortcuts are global.
-For a game, set `Target` to its executable name to scope input to that window.
-The X hides the menu. The sidebar action exits the app (**Exit app** since 1.5.1, **Unload** in 1.5.0).
-
-## Three ways to use it
-
-| Your project | How |
+| Area | Features |
 |---|---|
-| A compatible .NET 10 Windows host that can load the menu in its process | Reference `Laniakea` only. In a game plugin, keep the menu from `LaniakeaMenu.Create` and call `Start()` so you don't block waiting for it to close. |
-| A standalone menu in a separate process | Use `Laniakea` for the menu. If it needs data or actions from the game, add `Laniakea.Bridge` (`netstandard2.0`, no dependencies) to the game plugin, even if both use .NET 10. |
-| An existing compatible ImGui loop | `menu.Attach(yourBackend)` draws Laniakea UI in your loop. |
+| UI controls | Toggles, sliders, ranges, selectors, key binds, colours, numbers, text, lists, buttons, images, progress bars and custom controls |
+| Settings | Search, undo/reset, optional automatic saving, named configurations, share codes and versioned settings migration |
+| Styling | Five themes, theme editor, custom fonts, backgrounds and per-monitor DPI handling |
+| Overlay & HUD | Custom panels, drawing callbacks, window tracking, notifications, sounds and watermark |
+| Integration | Two-way settings, actions, live values and notes over the optional Bridge |
+| Deployment | Source-generated settings metadata, trimming and Native AOT support, with documented supported shapes |
 
-Older runtimes used by many Unity/BepInEx games can't load the .NET 10 menu
-in-process. Use the separate menu for those hosts; add the Bridge only for
-game communication. `Target` tracks the game window, not game data.
+## Frequently asked questions
 
-Laniakea UI is a **UI and transport framework**. It has no memory reading,
-offsets, hooks or injection. Your game code stays your own.
+**Can I use Laniakea with BepInEx or Unity?**<br>
+Yes, using the separate menu and Bridge approach where appropriate. The
+CloverPit and Bloodshed examples demonstrate Mono and IL2CPP integrations.
+Laniakea is not a mod loader.
 
-## What you get
+**Do I need to write ImGui code?**<br>
+Not for an attribute-generated settings menu. Custom controls and layouts are
+available when you need more control over the design.
 
-- **Controls:** toggles, sliders, ranges, numbers, dropdowns, flags, key binds,
-  colours, text, dates, times, volume, pictures, lists, a body-zone picker,
-  progress bars, labels, buttons and your own controls.
-- **Saving:** settings file, versioned migration, named configs, share codes,
-  per-user storage when the exe folder is read-only.
-- **Look:** five themes, theme files, a live editor, background pictures, custom
-  fonts and per-monitor DPI.
-- **Over the game:** HUD panels, `OnDraw`, watermark, notifications, sounds,
-  target-window tracking and exclusive-fullscreen detection.
-- **Bridge:** two-way settings, buttons, live values and notes between the menu
-  and a game-side mod.
-- **Ready for trimming and Native AOT:** a source generator describes settings
-  classes at compile time; the public API is documented and tested.
+**Does Laniakea access game memory or automatically modify a game?**<br>
+No. It generates interfaces and optionally transports data between cooperating
+processes. Implement your own game logic through the appropriate mod APIs.
+
+**Can I distribute a menu without asking players to install .NET 10?**<br>
+Yes, when publishing the Windows menu as self-contained. See
+[Shipping a mod](https://wambo420rambo.github.io/Laniakea_Framework/features/shipping).
+Players should follow the individual mod's installation instructions; the
+framework release ZIP is a NuGet package feed, not a ready-to-play mod.
+
+**Why isn't my overlay visible?**<br>
+Run the game borderless or windowed, not in exclusive fullscreen. Press Insert
+to toggle the menu. For a targeted overlay, configure `Target` with the game
+executable name. See the [FAQ](https://wambo420rambo.github.io/Laniakea_Framework/getting-started/faq).
 
 ## Performance
+
+<details>
+<summary>Historical benchmark results and reproduction commands</summary>
 
 <!-- performance:start -->
 
@@ -221,6 +271,8 @@ The full run, including every scenario and its notes, is in [PERFORMANCE.md](PER
 
 <!-- performance:end -->
 
+</details>
+
 ## Documentation
 
 | Read | For |
@@ -255,6 +307,20 @@ dotnet test --project tests/Laniakea.Tests -c Release
 `.\release.ps1` is for maintainers preparing a release:
 by default it creates a version commit and a local Git tag, not just packages.
 It does not push or publish them.
+
+## About the project
+
+Laniakea started as a vacation project, driven by my interest in game modding.
+I wanted a way to create interfaces quickly without rewriting the same UI
+infrastructure for every mod, while still having the freedom to design
+something unique.
+
+This is my first framework, and AI helped me build it. I've tried to address
+as many issues as possible before the final planned release, 1.7.0.
+I'm no longer actively developing or maintaining it, but I hope you find it
+useful. Feedback via GitHub issues is welcome.
+
+Thanks for checking it out!
 
 ## License
 
