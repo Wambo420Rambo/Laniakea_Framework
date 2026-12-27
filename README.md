@@ -5,11 +5,11 @@
   <p><strong>Build the mod. Not the UI.</strong></p>
   <p>A C# UI framework for mod menus, settings and overlays in single-player Windows games.</p>
   <p>
-    <a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0"><img alt="Release 1.7.0" src="https://img.shields.io/badge/release-1.7.0-5965D8?style=flat-square" /></a>
-    <a href="https://www.nuget.org/packages/Laniakea"><img alt="NuGet: Laniakea" src="https://img.shields.io/badge/NuGet-Laniakea-004880?style=flat-square&amp;logo=nuget" /></a>
-    <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&amp;logo=dotnet" /></a>
-    <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1677B6?style=flat-square" />
-    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3A936A?style=flat-square" /></a>
+    <a href="https://github.com/Wambo420Rambo/Laniakea_Framework/releases/tag/v1.7.0"><img alt="Release 1.7.0" src="assets/badges/release.svg" /></a>
+    <a href="https://www.nuget.org/packages/Laniakea"><img alt="NuGet: Laniakea" src="assets/badges/nuget.svg" /></a>
+    <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img alt=".NET 10" src="assets/badges/dotnet.svg" /></a>
+    <img alt="Windows x64" src="assets/badges/platform.svg" />
+    <a href="LICENSE"><img alt="MIT license" src="assets/badges/license.svg" /></a>
   </p>
   <p>
     <a href="https://wambo420rambo.github.io/Laniakea_Framework/getting-started/sample-astra">Try live preview</a> &nbsp;·&nbsp;
