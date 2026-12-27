@@ -53,12 +53,23 @@ public sealed class BridgeGameSideTests : IDisposable
     public void Reading_a_number_every_frame_allocates_nothing_after_the_first_read()
     {
         var (_, link) = Connected(("Fov", "90"), ("Immortal", "true"), ("Shade", "Blue"));
+        const int reads = 10_000;
         var sink = 0f;
-        Assert.Equal(0, Allocated(10_000, () => sink += link.Get("Fov", 0f)));
-        Assert.Equal(0, Allocated(10_000, () => sink += link.Get("Immortal", false) ? 1 : 0));
-        Assert.Equal(0, Allocated(10_000, () => sink += (int)link.Get("Shade", BridgeValueParsingTests.Shade.Red)));
-        Assert.Equal(0, Allocated(10_000, () => sink += link.Get<string>("Shade")!.Length));
-        Assert.Equal(10_001 * (90f + 1 + 2 + 4), sink);
+        Action[] everyFrame =
+        [
+            () => sink += link.Get("Fov", 0f),
+            () => sink += link.Get("Immortal", false) ? 1 : 0,
+            () => sink += (int)link.Get("Shade", BridgeValueParsingTests.Shade.Red),
+            () => sink += link.Get<string>("Shade")!.Length,
+        ];
+        foreach (var read in everyFrame)
+        {
+            // Warm the same delegate for a full batch so tiered JIT setup is
+            // outside the measured steady-state reads.
+            _ = Allocated(reads, read);
+            Assert.Equal(0, Allocated(reads, read));
+        }
+        Assert.Equal(2 * (reads + 1) * (90f + 1 + 2 + 4), sink);
     }
 
     [Fact]
